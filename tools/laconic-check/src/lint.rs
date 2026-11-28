@@ -3987,6 +3987,58 @@ mod tests {
     }
 
     #[test]
+    fn masks_a_paragraph_of_unclosed_links_in_linear_time() {
+        // Each `[` and `](` once scanned to the paragraph's end for its `]` or `)`, so 4 times
+        // a paragraph of unclosed links took about 16 times as long. Linear time gives about 4;
+        // each shape is timed alone, so a fast shape cannot hide a slow one.
+        let slow: Vec<String> = ["[a", "](a", "[a](b c ", "](a(", "[a](b "]
+            .iter()
+            .filter_map(|unit| {
+                let fastest = |chars: usize| {
+                    let text = unit.repeat(chars / unit.len());
+                    (0..3)
+                        .map(|_| {
+                            let start = std::time::Instant::now();
+                            prose_paragraphs(&text);
+                            start.elapsed()
+                        })
+                        .min()
+                        .unwrap()
+                };
+                let (small, large) = (fastest(16_000), fastest(64_000));
+                (large >= small * 8).then(|| {
+                    format!(
+                        "{unit:?}: 4 times the input took {:.1} times as long ({small:?} to {large:?})",
+                        large.as_secs_f64() / small.as_secs_f64()
+                    )
+                })
+            })
+            .collect();
+        assert!(slow.is_empty(), "{slow:#?}");
+    }
+
+    #[test]
+    fn masks_only_the_links_commonmark_reads() {
+        // A valid link's brackets and destination are markup; text that only looks like a link
+        // stays prose for the rules to read.
+        let masked = |text: &str| prose_paragraphs(text).concat();
+        let gap = |n: usize| " ".repeat(n);
+        assert_eq!(
+            masked("See [a](b.md) now."),
+            format!("See  a{}now.", gap(8))
+        );
+        assert_eq!(masked("See ![a](b.png)."), format!("See   a{}.", gap(8)));
+        assert_eq!(masked("Read [docs](docs.md)."), format!("Read{}.", gap(16)));
+        assert_eq!(masked("Then x](b.md) y."), format!("Then x]{}y.", gap(7)));
+        assert_eq!(masked("Your [name](see below)."), "Your [name](see below).");
+        assert_eq!(masked("Use [a](<#b\nc>)."), "Use [a](<#b c>).");
+        assert_eq!(
+            masked("Use [a [b] c](d)."),
+            format!("Use  a [b] c{}.", gap(4))
+        );
+    }
+
+    #[test]
     fn checks_acronym_definitions_in_linear_time() {
         // Each '(ACRONYM)' once read its whole paragraph back to the start, so 8 times the
         // definitions in one paragraph took about 64 times as long.

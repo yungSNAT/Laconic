@@ -436,6 +436,46 @@ fn unclosed_links_and_definitions_are_read_in_linear_time() {
 }
 
 #[test]
+fn a_ladder_of_backtick_runs_is_read_in_linear_time() {
+    // Runs of 1, 2, 3 ... backticks, none closed: each once searched the rest of the text for
+    // a run of its length, so 16 times the input took about 64 times as long. Linear time
+    // gives about 16.
+    let ladder = |chars: usize| {
+        let mut text = String::new();
+        let mut run = 1;
+        while text.len() < chars {
+            text.push_str(&"`".repeat(run));
+            text.push('a');
+            run += 1;
+        }
+        text.chars().collect::<Vec<_>>()
+    };
+    let fastest = |chars: &[char]| {
+        (0..3)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                code_spans(chars);
+                start.elapsed()
+            })
+            .min()
+            .unwrap()
+    };
+    let (small, large) = (fastest(&ladder(64_000)), fastest(&ladder(1_024_000)));
+    assert!(
+        large < small * 32,
+        "16 times the input took {:.1} times as long ({small:?} to {large:?})",
+        large.as_secs_f64() / small.as_secs_f64()
+    );
+    // Spans still pair runs of equal length, past longer and shorter runs between them.
+    let spans = |text: &str| code_spans(&text.chars().collect::<Vec<_>>());
+    assert_eq!(spans("`a`` b ``` c` d"), [(0, 13)]);
+    assert_eq!(spans("``a` b`` `c`"), [(0, 8), (9, 12)]);
+    assert_eq!(spans("\\``a` b`"), [(2, 5)]);
+    assert!(spans("\\`a`").is_empty());
+    assert_eq!(spans("`a ``b`` c"), [(3, 8)]);
+}
+
+#[test]
 fn an_inline_link_ends_at_its_title_and_closing_parenthesis() {
     // Each of these links names a heading the file lacks, so each that is read as a link is
     // reported once.

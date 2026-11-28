@@ -271,6 +271,10 @@ fn markdown_links_labelled_todo_or_tbd_do_not_trigger_ai_placeholder() {
     assert_eq!(count(r"See [TODO](a\(b) later."), 0);
     assert_eq!(count(r"See [TODO](<a\>b>) later."), 0);
     assert_eq!(count("See [TODO]() later."), 0);
+    // Text shaped like a link that CommonMark does not read as one is still a placeholder.
+    assert_eq!(count("Sign [your name](see below) here."), 1);
+    assert_eq!(count("Sign [Insert name](<a\nb>) here."), 1);
+    assert_eq!(count("Sign [your name](https://example.com) here."), 0);
 }
 
 #[test]

@@ -245,26 +245,43 @@ fn rules_for(rule: &str, text: &str) -> Vec<&'static str> {
         .collect()
 }
 
-/// Casual prose a person writes: chat messages, a short email and a forum reply. Their
-/// lower-case starts, contractions, slang and exclamations are the writer's voice.
+/// Casual prose a person writes: chat messages, a short email and a forum reply, with
+/// lower-case starts, a typo, an emoji, fragments and no end punctuation. These 8 samples
+/// raise no finding from any rule, default or opt-in. Chatbot closers such as "Hope this
+/// helps!" are flagged by the `closer` rule by design (see `closers_are_flagged_only_by_closer`).
 const INFORMAL: &[&str] = &[
     "hey, running 10 mins late, traffic's a nightmare on the M1. grab us a table?",
     "no worries! see you at the pub at 6 then",
     "lol yeah I saw that. reckon they'll fix it by Friday?",
-    "Hi Jo,\n\nThanks heaps for sending the photos through. The kids loved them. We're thinking of heading up the coast again in March if you're keen. Let me know what works.\n\nCheers,\nSam",
-    "Had the same issue with my router last week. Turned out the firmware update hadn't finished, so it kept dropping out. Unplug it for a minute, plug it back in and check the version on the settings page. Worked for me, anyway. Good luck!",
-    "Sorry for the slow reply, it's been a crazy week. Happy to chat Thursday arvo if that suits?",
+    "omg thx for the photos!! the kids loved them \u{1F602} we might head up the coast agian in march, u keen?",
+    "late again. traffic on the M1. start without me, back in 10",
+    "cheers mate, got the parcel this morning, all good no dramas",
+    "Had the same issue with my router last week. Turned out the firmware update hadn't finished, so it kept dropping out. I unplugged it for a minute and it came good. Worth a go before you ring the provider.",
+    "Sorry for the slow reply, it's been a crazy week. Yep Thursday arvo suits me, heaps better than Friday",
 ];
 
 #[test]
 fn informal_text_has_no_findings() {
-    // No rule, opt-in rules included, asks casual prose to read more formally.
     for text in INFORMAL {
+        let found = lint_all(text);
         assert!(
-            lint_all(text).is_empty(),
-            "finding in casual prose {text:?}: {:?}",
-            lint_all(text)
+            found.is_empty(),
+            "finding in casual prose {text:?}: {found:?}"
         );
+    }
+}
+
+#[test]
+fn closers_are_flagged_only_by_closer() {
+    for text in [
+        "Had the same issue with my router last week. Unplug it for a minute and plug it back in. Hope this helps!",
+        "Great question! Honestly, I'd just go with the cheaper one.",
+    ] {
+        let rules: Vec<_> = lint_all(text)
+            .into_iter()
+            .map(|f| f.rule.house().unwrap().name())
+            .collect();
+        assert_eq!(rules, ["closer"], "{text:?}");
     }
 }
 

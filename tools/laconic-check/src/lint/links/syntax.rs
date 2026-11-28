@@ -289,7 +289,8 @@ pub(in crate::lint) fn comment_spans(text: &str) -> Vec<(Place, Place)> {
             match open {
                 None if at("<!--") && !in_code[i] => {
                     open = Some((index + 1, i + 1));
-                    i += 4;
+                    // `<!-->` and `<!--->` close at once.
+                    i += 2;
                 }
                 Some(start) if at("-->") => {
                     spans.push((start, (index + 1, i + 3)));

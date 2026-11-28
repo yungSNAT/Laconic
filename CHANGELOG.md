@@ -67,6 +67,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### laconic-check: fixed
 
+- The link rules read HTML blocks of CommonMark types 1 to 5 as CommonMark does: `<!-->` and `<!--->` are whole comments, a fence line inside an open block opens no fence, an open block's lines hold no links or definitions, and a block in a list item or alert is tracked there and ends with its container.
 - The opt-in rules take time in proportion to a paragraph's length: `ai-placeholder` compared each character with every link in its paragraph, so a single paragraph of 16,000 lines of links took about a minute in a release build.
 - `ai-placeholder` reads a link's destination and title as CommonMark does, so a `[TODO]` or `[TBD]` link label is no longer flagged when its title holds `)` or is parenthesised, its destination is in angle brackets with a space, or its destination holds balanced parentheses.
 

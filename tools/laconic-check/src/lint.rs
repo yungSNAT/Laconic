@@ -805,6 +805,8 @@ fn scan(
     let mut fresh = true;
     // The end markers of the HTML block of types 1 to 5 still open.
     let mut html_end: Option<&[&str]> = None;
+    // Where that block opened: in an alert, and in the list item whose content column is given.
+    let mut html_in: (bool, Option<usize>) = (false, None);
     let mut list_indent = None;
     // The indent and length of the current run of bold-label bullets.
     let mut labels = (0, 0);
@@ -864,25 +866,37 @@ fn scan(
         }
         // An HTML block of types 1 to 5 runs, blank lines included, to the line that meets its
         // end condition, whether it opened on that line or earlier. One opened inside an alert
-        // or a list item would end with it, so only a line outside both leaves one open.
-        let outside = !alert && (list_indent.is_none() || indent == 0);
+        // or a list item ends with it: at the first line outside the alert, or the first line
+        // that is not blank and starts left of the item's content.
+        let (in_alert, item) = html_in;
+        if (in_alert && !alert)
+            || item.is_some_and(|column| !trimmed.is_empty() && columns < column)
+        {
+            html_end = None;
+        }
         let lower = if html_end.is_some() || (!code_line && trimmed.starts_with('<')) {
             trimmed.to_ascii_lowercase()
         } else {
             String::new()
         };
-        let html_ended = match html_end
+        // Whether the line is raw HTML, which holds no Markdown links, and whether it ends the
+        // block.
+        let (raw_html, html_ended) = match html_end
             .map(|ends| (ends, 0))
             .or_else(|| html_block_end(&lower))
         {
             Some((ends, from)) => {
+                if html_end.is_none() {
+                    html_in = (alert, list_indent.filter(|&column| columns >= column));
+                }
                 let met = ends.iter().any(|end| lower[from..].contains(end));
-                html_end = (!met && (outside || html_end.is_some())).then_some(ends);
-                met
+                html_end = (!met).then_some(ends);
+                (true, met)
             }
-            None => false,
+            None => (false, false),
         };
-        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+        // A fence line inside the block is raw HTML too.
+        if html_end.is_none() && (trimmed.starts_with("```") || trimmed.starts_with("~~~")) {
             paragraph.flush(
                 &mut findings,
                 &mut document,
@@ -899,7 +913,7 @@ fn scan(
         }
         if trimmed.is_empty() || is_tag_line(trimmed) || trimmed.starts_with('>') {
             // A line of HTML or a quotation can still hold a link that leads nowhere.
-            if include_opt_in && !trimmed.is_empty() && prose.is_none() {
+            if include_opt_in && !trimmed.is_empty() && prose.is_none() && !raw_html {
                 let chars: Vec<char> = raw.chars().collect();
                 document.links.collect(&chars, true, |k| (line_no, k + 1));
             }
@@ -989,6 +1003,7 @@ fn scan(
             paragraph.can_define = fresh;
         }
         paragraph.push(raw, line_no);
+        paragraph.raw_html |= raw_html;
         // A hard line break (two trailing spaces or a backslash) also ends the run, and so, for
         // the opt-in link rules only, does the end of an HTML block.
         if single_line
@@ -1366,6 +1381,8 @@ struct Paragraph {
     lines: Vec<(usize, Vec<char>)>,
     /// Whether a link reference definition may open the first line.
     can_define: bool,
+    /// Whether a line is raw HTML, so the paragraph holds no Markdown links.
+    raw_html: bool,
 }
 
 impl Paragraph {
@@ -1405,7 +1422,7 @@ impl Paragraph {
         }
         let (masked, doubles) = mask(&self.chars, true);
         document.collect(&masked, |column| self.at(column));
-        if include_opt_in {
+        if include_opt_in && !self.raw_html {
             document
                 .links
                 .collect(&self.chars, self.can_define, |k| self.at(k + 1));

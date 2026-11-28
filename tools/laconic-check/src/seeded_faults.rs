@@ -245,6 +245,29 @@ fn rules_for(rule: &str, text: &str) -> Vec<&'static str> {
         .collect()
 }
 
+/// Casual prose a person writes: chat messages, a short email and a forum reply. Their
+/// lower-case starts, contractions, slang and exclamations are the writer's voice.
+const INFORMAL: &[&str] = &[
+    "hey, running 10 mins late, traffic's a nightmare on the M1. grab us a table?",
+    "no worries! see you at the pub at 6 then",
+    "lol yeah I saw that. reckon they'll fix it by Friday?",
+    "Hi Jo,\n\nThanks heaps for sending the photos through. The kids loved them. We're thinking of heading up the coast again in March if you're keen. Let me know what works.\n\nCheers,\nSam",
+    "Had the same issue with my router last week. Turned out the firmware update hadn't finished, so it kept dropping out. Unplug it for a minute, plug it back in and check the version on the settings page. Worked for me, anyway. Good luck!",
+    "Sorry for the slow reply, it's been a crazy week. Happy to chat Thursday arvo if that suits?",
+];
+
+#[test]
+fn informal_text_has_no_findings() {
+    // No rule, opt-in rules included, asks casual prose to read more formally.
+    for text in INFORMAL {
+        assert!(
+            lint_all(text).is_empty(),
+            "finding in casual prose {text:?}: {:?}",
+            lint_all(text)
+        );
+    }
+}
+
 #[test]
 fn clean_corpus_has_no_findings() {
     for sentence in CLEAN {

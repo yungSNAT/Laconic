@@ -136,9 +136,31 @@ pub(super) fn inline_target(chars: &[char], from: usize) -> Option<(String, usiz
     Some((chars[start..i].iter().collect(), start, link_end(chars, i)?))
 }
 
-/// A reference definition, `[label]: target`, opening the line at `at` (up to 3 spaces in):
-/// its label, target and the target's start.
+/// Whether the line at `at` is a whole link title: text in quotes or parentheses with nothing
+/// but spaces after it on its line. A title left open at the line's end is not read as one.
+pub(super) fn title_line(chars: &[char], at: usize) -> bool {
+    let Some(&open) = chars.get(at).filter(|c| matches!(c, '"' | '\'' | '(')) else {
+        return false;
+    };
+    let (close, stop) = if open == '(' {
+        (')', &['(', '\n'][..])
+    } else {
+        (open, &['\n'][..])
+    };
+    closing(chars, at + 1, close, stop).is_some_and(|end| {
+        chars[end + 1..]
+            .iter()
+            .take_while(|&&c| c != '\n')
+            .all(|c| c.is_whitespace())
+    })
+}
+
+/// A reference definition, `[label]: target`, opening the line at `at` (up to 3 spaces in,
+/// after a list item's marker if it has one): its label, target and the target's start.
 pub(super) fn definition(chars: &[char], at: usize) -> Option<(String, String, usize)> {
+    let lead = chars[at..].iter().take_while(|&&c| c == ' ').count();
+    let head: String = chars[at + lead..].iter().take(16).collect();
+    let at = crate::lint::list_marker_width(&head).map_or(at, |width| at + lead + width);
     let indent = chars[at..]
         .iter()
         .take(4)

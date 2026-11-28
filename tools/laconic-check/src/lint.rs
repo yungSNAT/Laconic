@@ -948,9 +948,15 @@ fn scan(
         // breaks, setext underlines and indented code lines are one line each; a list item
         // opens a block that its wrapped lines continue.
         let indented_code = paragraph.lines.is_empty() && indent >= 4 && !in_list;
+        // A definition's label alone on its line may take an `<target>` from the next line.
+        let awaits_target = paragraph.lines.last().is_some_and(|(_, line)| {
+            let line: String = line.iter().collect();
+            let line = line.trim();
+            line.starts_with('[') && line.ends_with("]:")
+        });
         let single_line = trimmed.starts_with('#')
             || trimmed.starts_with('|')
-            || trimmed.starts_with('<')
+            || (trimmed.starts_with('<') && !awaits_target)
             || is_break_line(trimmed)
             || indented_code;
         if code_line {
@@ -986,7 +992,8 @@ fn scan(
             labels = (0, 0);
         }
         if paragraph.lines.is_empty() {
-            paragraph.can_define = fresh;
+            // A list item opens a block of its own, so its first line may define.
+            paragraph.can_define = fresh || (list_item && html_end.is_none());
         }
         paragraph.push(raw, line_no);
         // A hard line break (two trailing spaces or a backslash) also ends the run, and so, for
@@ -1005,10 +1012,16 @@ fn scan(
             );
         }
         // A heading, thematic break, setext underline, indented code or a closed HTML block
-        // ends here; a table row or paragraph line, hard break included, runs on.
-        fresh = html_ended
-            || (html_end.is_none()
-                && (indented_code || is_break_line(trimmed) || is_atx_heading(trimmed)));
+        // ends here; a table row or paragraph line, hard break included, runs on. Indented
+        // code cannot interrupt a paragraph, and a line of `=` with none above is text.
+        let block_end = if indented_code {
+            fresh
+        } else if is_break_line(trimmed) && trimmed.starts_with('=') {
+            !fresh
+        } else {
+            is_break_line(trimmed) || is_atx_heading(trimmed)
+        };
+        fresh = html_ended || (html_end.is_none() && block_end);
     }
     paragraph.flush(
         &mut findings,

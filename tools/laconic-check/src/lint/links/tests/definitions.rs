@@ -148,3 +148,51 @@ fn definitions_after_blocks_read_as_commonmark_does() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn titles_targets_and_list_items_read_as_commonmark_does() {
+    let root = tree("titles", &[("README.md", ""), ("x.md", "# X\n")]);
+    let workspace = Workspace::new(&root).unwrap();
+    let folder = workspace.folder_of(&root.join("README.md")).unwrap();
+    let place = Some((&workspace, folder.as_path()));
+    for (text, expected) in [
+        // A title closes on its own line with nothing after it, or it is paragraph text, which
+        // the next line continues.
+        (
+            "[a]: x.md\n\"Title\" junk\n[b]: gone.md\n\n[2][b]\n",
+            &["broken-anchor"][..],
+        ),
+        (
+            "[a]: x.md\n\"Open title\n[b]: gone.md\n\n[2][b]\n",
+            &["broken-anchor"],
+        ),
+        (
+            "[a]: x.md\n'Title' \n[b]: gone.md\n\n[2][b]\n",
+            &["broken-link"],
+        ),
+        // A bare label takes an angle-bracket target from the next line.
+        ("[a]:\n<gone.md>\n\n[x][a]\n", &["broken-link"]),
+        ("[a]:\n<x.md>\n\n[x][a]\n", &[]),
+        // A line of `=` with no paragraph above is text, and an indented line after a hard
+        // break or a table row continues it: neither ends a block.
+        ("===\n[a]: gone.md\n\n[x][a]\n", &["broken-anchor"]),
+        (
+            "Hard break\\n    more\n[a]: gone.md\n\n[x][a]\n",
+            &["broken-anchor"],
+        ),
+        (
+            "| a |\n    more\n[a]: gone.md\n\n[x][a]\n",
+            &["broken-anchor"],
+        ),
+        (
+            "# Heading\n    code\n[a]: gone.md\n\n[x][a]\n",
+            &["broken-link"],
+        ),
+        // A list item opens a block, and may hold a definition.
+        ("- [a]: gone.md\n\n[x][a]\n", &["broken-link"]),
+        ("Para\n1. [a]: x.md\n\n[x][a]\n", &[]),
+    ] {
+        assert_eq!(names(text, place), expected, "{text:?}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}

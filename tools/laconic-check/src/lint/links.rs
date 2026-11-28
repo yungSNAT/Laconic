@@ -22,7 +22,7 @@ mod anchors;
 mod syntax;
 use anchors::*;
 use syntax::*;
-pub(super) use syntax::{Place, code_spans, comment_spans};
+pub(super) use syntax::{Place, code_spans, comment_spans, inline_target, opening_brackets};
 
 /// True when `at` lies inside one of the non-overlapping, ordered HTML `comments`.
 pub(super) fn in_comment(comments: &[(Place, Place)], at: Place) -> bool {

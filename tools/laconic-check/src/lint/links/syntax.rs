@@ -157,19 +157,13 @@ pub(super) fn title_line(chars: &[char], at: usize) -> bool {
 }
 
 /// A reference definition, `[label]: target`, opening the line at `at` (up to 3 spaces in,
-/// after a list item's marker if it has one): its label, target and the target's start.
+/// after a list item's marker if it has one): its label, target and the target's start. A
+/// marker may sit any distance in, as a nested item's does; the caller refuses a line that is
+/// indented code.
 pub(super) fn definition(chars: &[char], at: usize) -> Option<(String, String, usize)> {
-    // A marker indented 4 spaces or more opens indented code, not a list item.
-    let lead = chars[at..]
-        .iter()
-        .take(4)
-        .take_while(|&&c| c == ' ')
-        .count();
+    let lead = chars[at..].iter().take_while(|&&c| c == ' ').count();
     let head: String = chars[at + lead..].iter().take(16).collect();
-    let at = match crate::lint::list_marker_width(&head) {
-        Some(width) if lead <= 3 => at + lead + width,
-        _ => at,
-    };
+    let at = crate::lint::list_marker_width(&head).map_or(at, |width| at + lead + width);
     let indent = chars[at..]
         .iter()
         .take(4)

@@ -897,12 +897,14 @@ fn scan(
             });
             continue;
         }
-        // A definition's label alone on its line may take an `<target>` from the next line.
-        let awaits_target = paragraph.lines.last().is_some_and(|(_, line)| {
-            let line: String = line.iter().collect();
-            let line = line.trim();
-            line.starts_with('[') && line.ends_with("]:")
-        });
+        // A definition's label alone on its line may take an `<target>` from the next line,
+        // unless that line opens an HTML block that interrupts the paragraph.
+        let awaits_target = !opens_html_block(&lower)
+            && paragraph.lines.last().is_some_and(|(_, line)| {
+                let line: String = line.iter().collect();
+                let line = line.trim();
+                line.starts_with('[') && line.ends_with("]:")
+            });
         if trimmed.is_empty()
             || (is_tag_line(trimmed) && !awaits_target)
             || trimmed.starts_with('>')
@@ -946,10 +948,12 @@ fn scan(
         } else {
             list_marker_width(trimmed)
         };
-        let was_in_list = list_indent.is_some();
+        // A marker left of the open item's content starts a sibling item; a block that starts
+        // left of it, after a blank line or another block, ends the list.
+        let left_of_item = list_indent.is_some_and(|content| columns < content);
         if let Some(width) = marker_width {
             list_indent = Some(columns + width);
-        } else if paragraph.lines.is_empty() && indent == 0 {
+        } else if paragraph.lines.is_empty() && left_of_item {
             list_indent = None;
         }
         let list_item = marker_width.is_some();
@@ -998,10 +1002,11 @@ fn scan(
         if paragraph.lines.is_empty() {
             // A list item opens a block of its own, so its first line may define. After paragraph
             // text, only a bullet or an item numbered 1 opens a list, unless it is a sibling in a
-            // list already open.
+            // list already open. Indented code defines nothing.
             let digits: String = trimmed.chars().take_while(char::is_ascii_digit).collect();
-            let opens = was_in_list || digits.is_empty() || digits.parse::<u32>() == Ok(1);
-            paragraph.can_define = fresh || (list_item && html_end.is_none() && opens);
+            let opens = left_of_item || digits.is_empty() || digits.parse::<u32>() == Ok(1);
+            paragraph.can_define =
+                !code_line && (fresh || (list_item && html_end.is_none() && opens));
         }
         paragraph.push(raw, line_no);
         // A hard line break (two trailing spaces or a backslash) also ends the run, and so, for
@@ -1205,6 +1210,88 @@ fn html_block_end(lower: &str) -> Option<(&'static [&'static str], usize)> {
         Some(rest) if rest.starts_with(|c: char| c.is_ascii_alphabetic()) => Some((&[">"], 2)),
         _ => None,
     }
+}
+
+/// The tag names that open an HTML block of CommonMark type 6, sorted.
+const HTML_BLOCK_NAMES: &[&str] = &[
+    "address",
+    "article",
+    "aside",
+    "base",
+    "basefont",
+    "blockquote",
+    "body",
+    "caption",
+    "center",
+    "col",
+    "colgroup",
+    "dd",
+    "details",
+    "dialog",
+    "dir",
+    "div",
+    "dl",
+    "dt",
+    "fieldset",
+    "figcaption",
+    "figure",
+    "footer",
+    "form",
+    "frame",
+    "frameset",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "head",
+    "header",
+    "hr",
+    "html",
+    "iframe",
+    "legend",
+    "li",
+    "link",
+    "main",
+    "menu",
+    "menuitem",
+    "nav",
+    "noframes",
+    "ol",
+    "optgroup",
+    "option",
+    "p",
+    "param",
+    "search",
+    "section",
+    "summary",
+    "table",
+    "tbody",
+    "td",
+    "tfoot",
+    "th",
+    "thead",
+    "title",
+    "tr",
+    "track",
+    "ul",
+];
+
+/// Whether a lower-cased line opens an HTML block of CommonMark types 1 to 6, which can
+/// interrupt a paragraph.
+fn opens_html_block(lower: &str) -> bool {
+    let name = lower
+        .strip_prefix("</")
+        .or_else(|| lower.strip_prefix('<'))
+        .unwrap_or_default();
+    let len = name
+        .find(|c: char| !c.is_ascii_alphanumeric())
+        .unwrap_or(name.len());
+    let after = &name[len..];
+    html_block_end(lower).is_some()
+        || (HTML_BLOCK_NAMES.binary_search(&&name[..len]).is_ok()
+            && (after.is_empty() || after.starts_with([' ', '\t', '>']) || after.starts_with("/>")))
 }
 
 /// A line of HTML tags and comments only, such as `<p align="center">` or `</details>`. A tag
@@ -3002,6 +3089,14 @@ mod tests {
             .into_iter()
             .map(|f| f.rule.house().unwrap().name())
             .collect()
+    }
+
+    #[test]
+    fn html_block_names_are_sorted_and_unique() {
+        // `opens_html_block` searches the table by halves.
+        assert!(HTML_BLOCK_NAMES.windows(2).all(|w| w[0] < w[1]));
+        assert!(opens_html_block("<hr/>") && opens_html_block("<td\tclass=\"x\">"));
+        assert!(!opens_html_block("<hrx>") && !opens_html_block("<span>"));
     }
 
     #[test]

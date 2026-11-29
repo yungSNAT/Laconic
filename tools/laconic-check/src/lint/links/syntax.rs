@@ -253,8 +253,9 @@ pub(super) fn decode(text: &str) -> Option<String> {
 pub(in crate::lint) type Place = (usize, usize);
 
 /// The HTML comments in `text` outside fenced code, from `<!--` to the end of `-->`. A `<!--`
-/// inside a code span opens nothing; a comment left open runs to the end of the text.
-pub(in crate::lint) fn comment_spans(text: &str) -> Vec<(Place, Place)> {
+/// inside a code span opens nothing; a comment left open runs to the end of the text. A fence
+/// line among `html_lines`, the ordered 1-based lines of an HTML block, opens no fence.
+pub(in crate::lint) fn comment_spans(text: &str, html_lines: &[usize]) -> Vec<(Place, Place)> {
     let mut spans = Vec::new();
     let mut open: Option<Place> = None;
     let mut fence: Option<&str> = None;
@@ -267,7 +268,9 @@ pub(in crate::lint) fn comment_spans(text: &str) -> Vec<(Place, Place)> {
                 }
                 continue;
             }
-            if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            if (trimmed.starts_with("```") || trimmed.starts_with("~~~"))
+                && html_lines.binary_search(&(index + 1)).is_err()
+            {
                 fence = Some(&trimmed[..3]);
                 continue;
             }
@@ -289,7 +292,8 @@ pub(in crate::lint) fn comment_spans(text: &str) -> Vec<(Place, Place)> {
             match open {
                 None if at("<!--") && !in_code[i] => {
                     open = Some((index + 1, i + 1));
-                    i += 4;
+                    // `<!-->` and `<!--->` close at once.
+                    i += 2;
                 }
                 Some(start) if at("-->") => {
                     spans.push((start, (index + 1, i + 3)));

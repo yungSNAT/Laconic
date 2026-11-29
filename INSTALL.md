@@ -181,6 +181,68 @@ Use either this hook or the compact rules in `~/.claude/rules/laconic.md`, not b
 
 
 <details>
+<summary><strong>Cline</strong></summary>
+
+Cline reads Agent Skills from its skills folders and rule files from its rules folders. The skills install and the always-on rule are independent.
+
+### Install
+
+Copy both skill folders into Cline's global skills directory (on Windows, `C:\Users\<you>\.cline\skills\`):
+
+```bash
+git clone https://github.com/yungSNAT/laconic
+mkdir -p ~/.cline/skills
+cp -R laconic/skills/laconic ~/.cline/skills/
+cp -R laconic/skills/laconic-prose ~/.cline/skills/
+```
+
+For one project only, use `.cline/skills/` at the project root instead. Skills are enabled when Cline discovers them. In chat, type `/laconic`.
+
+### Verify
+
+Type `/` in chat and confirm `laconic` appears.
+
+### Update
+
+```bash
+git -C laconic pull
+cp -R laconic/skills/laconic ~/.cline/skills/
+cp -R laconic/skills/laconic-prose ~/.cline/skills/
+```
+
+### Uninstall
+
+```bash
+rm -r ~/.cline/skills/laconic ~/.cline/skills/laconic-prose
+```
+
+Or keep the folders and switch each skill off with its toggle.
+
+### Always-on (optional)
+
+Save this as a rule file. For every project, put it in Cline's global rules directory: `~/Documents/Cline/Rules/laconic.md` on macOS, Linux and WSL, or `Documents\Cline\Rules\laconic.md` on Windows. For one project, save it as `.clinerules/laconic.md` (or `.cline/rules/laconic.md`) at the project root. A workspace rule wins over a global rule where they conflict, and each rule has a toggle in Cline's Rules panel.
+
+```markdown
+## Output style
+
+The harness and the user's explicit requirements outrank these rules. Write plainly in Australian English (Style Manual, then Macquarie's first spelling, then British, never American). Lead with the answer or action, then give the explanation the reader needs. Length follows what the reader must decide, do or understand. No preamble, recap or closing offer. Keep the writer's voice and the requested format. Explain fully when asked. Before a destructive action, show a preview and wait for confirmation.
+
+Preserve facts, numbers, negation, scope, conditions, exceptions, uncertainty, caveats, required disclosures and necessary steps. Keep code, quotations, paths, URLs, identifiers, product names and official titles exact. Mark unverified claims and evidence gaps; invent nothing, including typical figures or timeframes. Cut filler, staged contrasts and repetitive summaries. Reread substantial prose once for meaning.
+
+Before sending original prose, check:
+
+- single quotation marks, not double;
+- 'whilst' and 'amongst', not 'while' and 'among';
+- numerals from 2, even 'all 3', except at a sentence start;
+- no serial comma ('logs, metrics and traces') unless it prevents a misreading;
+- no em dashes or unnecessary hyphens; financial years as 2026-27.
+
+This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
+```
+
+</details>
+
+<details>
 <summary><strong>Codex</strong></summary>
 
 ### Install
@@ -705,6 +767,49 @@ omp plugin marketplace remove laconic
 
 </details>
 
+
+<details>
+<summary><strong>Qoder (IDE and CLI)</strong></summary>
+
+This route loads Laconic's compact rules as a Qoder rule file. A rule file with no loading frontmatter is always active.
+
+### Install
+
+Save the text below as a rule file. For Qoder CLI in every project, use `~/.qoder/rules/laconic.md`. For one project, use `.qoder/rules/laconic.md` at the project root, which you can commit to share it, or list in `.gitignore` to keep it local.
+
+```markdown
+## Output style
+
+The harness and the user's explicit requirements outrank these rules. Write plainly in Australian English (Style Manual, then Macquarie's first spelling, then British, never American). Lead with the answer or action, then give the explanation the reader needs. Length follows what the reader must decide, do or understand. No preamble, recap or closing offer. Keep the writer's voice and the requested format. Explain fully when asked. Before a destructive action, show a preview and wait for confirmation.
+
+Preserve facts, numbers, negation, scope, conditions, exceptions, uncertainty, caveats, required disclosures and necessary steps. Keep code, quotations, paths, URLs, identifiers, product names and official titles exact. Mark unverified claims and evidence gaps; invent nothing, including typical figures or timeframes. Cut filler, staged contrasts and repetitive summaries. Reread substantial prose once for meaning.
+
+Before sending original prose, check:
+
+- single quotation marks, not double;
+- 'whilst' and 'amongst', not 'while' and 'among';
+- numerals from 2, even 'all 3', except at a sentence start;
+- no serial comma ('logs, metrics and traces') unless it prevents a misreading;
+- no em dashes or unnecessary hyphens; financial years as 2026-27.
+
+This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
+```
+
+In the Qoder IDE, add the same text as a rule of type **Always Apply** under **Qoder IDE Settings > Rules**, or save the project file above.
+
+### Verify
+
+In Qoder CLI, run `/memory` and confirm `laconic.md` is listed. In the Qoder IDE, open **Qoder IDE Settings > Rules** and confirm the rule is listed.
+
+### Update
+
+Replace the contents of `laconic.md` with the latest text from this file. Qoder CLI picks up an edited rule on the next turn.
+
+### Uninstall
+
+Delete `~/.qoder/rules/laconic.md` or `.qoder/rules/laconic.md`, or remove the rule in **Qoder IDE Settings > Rules**.
+
+</details>
 
 <details>
 <summary><strong>Qwen Code</strong></summary>

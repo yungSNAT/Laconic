@@ -220,7 +220,7 @@ Or keep the folders and switch each skill off with its toggle.
 
 ### Always-on (optional)
 
-Save this as a rule file. For every project, put it in Cline's global rules directory: `~/Documents/Cline/Rules/laconic.md` on macOS, Linux and WSL, or `Documents\Cline\Rules\laconic.md` on Windows. For one project, save it as `.clinerules/laconic.md` (or `.cline/rules/laconic.md`) at the project root. A workspace rule wins over a global rule where they conflict, and each rule has a toggle in Cline's Rules panel.
+Save this as a rule file. For every project, put it in `~/.cline/rules/laconic.md`, Cline's global rules directory, or in `~/Documents/Cline/Rules/laconic.md` (`Documents\Cline\Rules\laconic.md` on Windows), the location its rules page names. For one project, save it as `.clinerules/laconic.md` (or `.cline/rules/laconic.md`) at the project root. A workspace rule wins over a global rule where they conflict, and each rule has a toggle in Cline's Rules panel.
 
 ```markdown
 ## Output style
@@ -771,11 +771,20 @@ omp plugin marketplace remove laconic
 <details>
 <summary><strong>Qoder (IDE and CLI)</strong></summary>
 
-This route loads Laconic's compact rules as a Qoder rule file. A rule file with no loading frontmatter is always active.
+Qoder reads Agent Skills and rule files. This route installs both skills and the compact rules as a rule file.
 
 ### Install
 
-Save the text below as a rule file. For Qoder CLI in every project, use `~/.qoder/rules/laconic.md`. For one project, use `.qoder/rules/laconic.md` at the project root, which you can commit to share it, or list in `.gitignore` to keep it local.
+Copy both skill folders into Qoder's user skills directory (all projects), or into `.qoder/skills/` at a project root:
+
+```bash
+git clone https://github.com/yungSNAT/laconic
+mkdir -p ~/.qoder/skills
+cp -R laconic/skills/laconic ~/.qoder/skills/
+cp -R laconic/skills/laconic-prose ~/.qoder/skills/
+```
+
+Then save the text below as a rule file. For Qoder CLI in every project, use `~/.qoder/rules/laconic.md`. For one project, use `.qoder/rules/laconic.md` at the project root, which you can commit to share it, or list in `.gitignore` to keep it local. In Qoder CLI, a rule file with no loading frontmatter is always active.
 
 ```markdown
 ## Output style
@@ -795,17 +804,27 @@ Before sending original prose, check:
 This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
 ```
 
-In the Qoder IDE, add the same text as a rule of type **Always Apply** under **Qoder IDE Settings > Rules**, or save the project file above.
+In the Qoder IDE, add the same text as a rule of type **Always Apply** under **Qoder IDE Settings > Rules**.
 
 ### Verify
 
-In Qoder CLI, run `/memory` and confirm `laconic.md` is listed. In the Qoder IDE, open **Qoder IDE Settings > Rules** and confirm the rule is listed.
+Start a new Qoder CLI session (a project file loads only in a trusted workspace; a running session loads skills with `/skills reload`). Run `/skills` and confirm `laconic` and `laconic-prose` are listed, then run `/memory` and confirm `laconic.md` is listed. In the Qoder IDE, restart it, type `/` to see the loaded skills, and open **Qoder IDE Settings > Rules** to confirm the rule is listed.
 
 ### Update
+
+```bash
+git -C laconic pull
+cp -R laconic/skills/laconic ~/.qoder/skills/
+cp -R laconic/skills/laconic-prose ~/.qoder/skills/
+```
 
 Replace the contents of `laconic.md` with the latest text from this file. Qoder CLI picks up an edited rule on the next turn.
 
 ### Uninstall
+
+```bash
+rm -r ~/.qoder/skills/laconic ~/.qoder/skills/laconic-prose
+```
 
 Delete `~/.qoder/rules/laconic.md` or `.qoder/rules/laconic.md`, or remove the rule in **Qoder IDE Settings > Rules**.
 

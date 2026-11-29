@@ -87,7 +87,7 @@ pub(super) fn closing(chars: &[char], from: usize, close: char, stop: &[char]) -
 }
 
 /// The index past the `)` that ends an inline link whose destination ends just before `from`,
-/// after an optional title in quotes or parentheses.
+/// after an optional title in quotes or parentheses, which whitespace must precede.
 fn link_end(chars: &[char], from: usize) -> Option<usize> {
     let skip = |mut i: usize| {
         while chars.get(i).is_some_and(|c| c.is_whitespace()) {
@@ -96,7 +96,9 @@ fn link_end(chars: &[char], from: usize) -> Option<usize> {
         i
     };
     let mut i = skip(from);
-    if let Some(&quote) = chars.get(i).filter(|c| matches!(c, '"' | '\'' | '(')) {
+    if i > from
+        && let Some(&quote) = chars.get(i).filter(|c| matches!(c, '"' | '\'' | '('))
+    {
         let (close, stop) = if quote == '(' {
             (')', &['('][..])
         } else {

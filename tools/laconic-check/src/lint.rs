@@ -809,7 +809,8 @@ fn scan(
     let mut html_in: (bool, Option<usize>) = (false, None);
     // Whether that block is `<pre>`, whose HTML tags still render, and the lines of raw HTML.
     let (mut html_pre, mut html_lines) = (false, Vec::new());
-    let mut list_indent = None;
+    // The content column of each open list item, outermost first; each is right of the last.
+    let mut items: Vec<usize> = Vec::new();
     // The indent and length of the current run of bold-label bullets.
     let mut labels = (0, 0);
     // Whether the previous line was a block quotation, and whether that quotation is an alert.
@@ -844,7 +845,16 @@ fn scan(
         // Four columns beyond the current list item's content start form indented code.
         let indent = raw.len() - trimmed.len();
         let columns = indent_columns(&raw[..indent]);
-        let code_line = paragraph.lines.is_empty() && columns >= list_indent.unwrap_or(0) + 4;
+        // A marker left of the innermost item's content starts a sibling item. A line that
+        // does not continue a paragraph sits in the deepest item whose content its indent
+        // reaches (CommonMark 5.2), and ends the items it is left of.
+        let left_of_item = items.last().is_some_and(|&content| columns < content);
+        let depth = items.partition_point(|&content| content <= columns);
+        let item = items[..depth].last().copied().unwrap_or(0);
+        if paragraph.lines.is_empty() && !trimmed.is_empty() && fence.is_none() {
+            items.truncate(depth);
+        }
+        let code_line = paragraph.lines.is_empty() && columns >= item + 4;
         let names = if code_line {
             None
         } else {
@@ -869,13 +879,15 @@ fn scan(
         // An HTML block of types 1 to 5 runs, blank lines included, to the line that meets its
         // end condition, whether it opened on that line or earlier. One opened inside an alert
         // or a list item ends with it: at the first line outside the alert, or the first line
-        // that is not blank and starts left of the item's content. That line opens a new block.
-        let (in_alert, item) = html_in;
+        // that is not blank and starts left of the item's content. That line opens a new block,
+        // in the items its indent reaches.
+        let (in_alert, block_item) = html_in;
         if html_end.is_some()
             && ((in_alert && !alert)
-                || item.is_some_and(|column| !trimmed.is_empty() && columns < column))
+                || block_item.is_some_and(|column| !trimmed.is_empty() && columns < column))
         {
             html_end = None;
+            items.truncate(depth);
             paragraph.flush(
                 &mut findings,
                 &mut document,
@@ -886,7 +898,7 @@ fn scan(
             fresh = true;
         }
         // A block opens only up to 3 columns into its container, after paragraph text too.
-        let opens_here = columns < list_indent.unwrap_or(0) + 4 && trimmed.starts_with('<');
+        let opens_here = columns < item + 4 && trimmed.starts_with('<');
         let lower = if html_end.is_some() || opens_here {
             trimmed.to_ascii_lowercase()
         } else {
@@ -901,7 +913,7 @@ fn scan(
             Some((ends, from)) => {
                 let opens = html_end.is_none();
                 if opens {
-                    html_in = (alert, list_indent.filter(|&column| columns >= column));
+                    html_in = (alert, (depth > 0).then_some(item));
                     html_pre = lower.starts_with("<pre");
                 }
                 let met = ends.iter().any(|end| lower[from..].contains(end));
@@ -929,7 +941,25 @@ fn scan(
             });
             continue;
         }
-        if trimmed.is_empty() || is_tag_line(trimmed) || trimmed.starts_with('>') {
+        // A definition's label alone on its line may take a next line that is one `<target>`
+        // (CommonMark 4.7), unless that line opens an HTML block, which starts at most 3
+        // spaces in and interrupts the paragraph (4.6).
+        let awaits_target = trimmed
+            .strip_prefix('<')
+            .and_then(|target| target.strip_suffix('>'))
+            .is_some_and(|target| !target.contains(['<', '>']))
+            && !(columns < item + 4 && opens_html_block(&lower))
+            && paragraph.lines.last().is_some_and(|(_, line)| {
+                let line: String = line.iter().collect();
+                let line = line.trim();
+                // A list item's label line still holds its marker.
+                let line = &line[list_marker_width(line).unwrap_or(0)..];
+                line.starts_with('[') && line.ends_with("]:")
+            });
+        if trimmed.is_empty()
+            || (is_tag_line(trimmed) && !awaits_target)
+            || trimmed.starts_with('>')
+        {
             // A line of HTML or a quotation can still hold a link that leads nowhere.
             if include_opt_in && !trimmed.is_empty() && prose.is_none() {
                 let chars: Vec<char> = raw.chars().collect();
@@ -970,25 +1000,26 @@ fn scan(
             fresh = html_ended || (html_end.is_none() && (trimmed.is_empty() || code_line));
             continue;
         }
-        let marker_width = if is_break_line(trimmed) {
+        // A marker 4 or more columns past the content of the item it sits in is indented code,
+        // or paragraph text after a paragraph line (CommonMark 4.4 and 5.2).
+        let marker_width = if is_break_line(trimmed) || columns >= item + 4 {
             None
         } else {
             list_marker_width(trimmed)
         };
         if let Some(width) = marker_width {
-            list_indent = Some(columns + width);
-        } else if paragraph.lines.is_empty() && indent == 0 {
-            list_indent = None;
+            items.truncate(depth);
+            items.push(columns + width);
         }
         let list_item = marker_width.is_some();
-        let in_list = list_indent.is_some();
+        let in_list = !items.is_empty();
         // Headings, table rows, lines that open with an HTML tag (`<b>Title</b>`), thematic
         // breaks, setext underlines and indented code lines are one line each; a list item
         // opens a block that its wrapped lines continue.
         let indented_code = paragraph.lines.is_empty() && indent >= 4 && !in_list;
         let single_line = trimmed.starts_with('#')
             || trimmed.starts_with('|')
-            || trimmed.starts_with('<')
+            || (trimmed.starts_with('<') && !awaits_target)
             || is_break_line(trimmed)
             || indented_code;
         if code_line {
@@ -1024,7 +1055,13 @@ fn scan(
             labels = (0, 0);
         }
         if paragraph.lines.is_empty() {
-            paragraph.can_define = fresh;
+            // A list item opens a block of its own, so its first line may define. After paragraph
+            // text, only a bullet or an item numbered 1 opens a list, unless it is a sibling in a
+            // list already open. Indented code defines nothing.
+            let digits: String = trimmed.chars().take_while(char::is_ascii_digit).collect();
+            let opens = left_of_item || digits.is_empty() || digits.parse::<u32>() == Ok(1);
+            paragraph.can_define =
+                !code_line && (fresh || (list_item && html_end.is_none() && opens));
         }
         paragraph.push(raw, line_no);
         paragraph.raw_html = paragraph.raw_html.or(raw_html);
@@ -1044,10 +1081,16 @@ fn scan(
             );
         }
         // A heading, thematic break, setext underline, indented code or a closed HTML block
-        // ends here; a table row or paragraph line, hard break included, runs on.
-        fresh = html_ended
-            || (html_end.is_none()
-                && (indented_code || is_break_line(trimmed) || is_atx_heading(trimmed)));
+        // ends here; a table row or paragraph line, hard break included, runs on. Indented
+        // code cannot interrupt a paragraph, and a line of `=` with none above is text.
+        let block_end = if indented_code {
+            fresh
+        } else if is_break_line(trimmed) && trimmed.starts_with('=') {
+            !fresh
+        } else {
+            is_break_line(trimmed) || is_atx_heading(trimmed)
+        };
+        fresh = html_ended || (html_end.is_none() && block_end);
     }
     paragraph.flush(
         &mut findings,
@@ -1224,6 +1267,88 @@ fn html_block_end(lower: &str) -> Option<(&'static [&'static str], usize)> {
         Some(rest) if rest.starts_with(|c: char| c.is_ascii_alphabetic()) => Some((&[">"], 2)),
         _ => None,
     }
+}
+
+/// The tag names that open an HTML block of CommonMark type 6, sorted.
+const HTML_BLOCK_NAMES: &[&str] = &[
+    "address",
+    "article",
+    "aside",
+    "base",
+    "basefont",
+    "blockquote",
+    "body",
+    "caption",
+    "center",
+    "col",
+    "colgroup",
+    "dd",
+    "details",
+    "dialog",
+    "dir",
+    "div",
+    "dl",
+    "dt",
+    "fieldset",
+    "figcaption",
+    "figure",
+    "footer",
+    "form",
+    "frame",
+    "frameset",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "head",
+    "header",
+    "hr",
+    "html",
+    "iframe",
+    "legend",
+    "li",
+    "link",
+    "main",
+    "menu",
+    "menuitem",
+    "nav",
+    "noframes",
+    "ol",
+    "optgroup",
+    "option",
+    "p",
+    "param",
+    "search",
+    "section",
+    "summary",
+    "table",
+    "tbody",
+    "td",
+    "tfoot",
+    "th",
+    "thead",
+    "title",
+    "tr",
+    "track",
+    "ul",
+];
+
+/// Whether a lower-cased line opens an HTML block of CommonMark types 1 to 6, which can
+/// interrupt a paragraph.
+fn opens_html_block(lower: &str) -> bool {
+    let name = lower
+        .strip_prefix("</")
+        .or_else(|| lower.strip_prefix('<'))
+        .unwrap_or_default();
+    let len = name
+        .find(|c: char| !c.is_ascii_alphanumeric())
+        .unwrap_or(name.len());
+    let after = &name[len..];
+    html_block_end(lower).is_some()
+        || (HTML_BLOCK_NAMES.binary_search(&&name[..len]).is_ok()
+            && (after.is_empty() || after.starts_with([' ', '\t', '>']) || after.starts_with("/>")))
 }
 
 /// A line of HTML tags and comments only, such as `<p align="center">` or `</details>`. A tag
@@ -3043,6 +3168,14 @@ mod tests {
     }
 
     #[test]
+    fn html_block_names_are_sorted_and_unique() {
+        // `opens_html_block` searches the table by halves.
+        assert!(HTML_BLOCK_NAMES.windows(2).all(|w| w[0] < w[1]));
+        assert!(opens_html_block("<hr/>") && opens_html_block("<td\tclass=\"x\">"));
+        assert!(!opens_html_block("<hrx>") && !opens_html_block("<span>"));
+    }
+
+    #[test]
     fn flags_unnecessary_hyphens_but_keeps_meaningful_ones() {
         let f = &lint("We e-mailed the open-source maintainers.")[..];
         assert_eq!(
@@ -3966,6 +4099,26 @@ mod tests {
         // Columns on a wrapped line count from that line's start.
         assert_eq!(fix("The road\n   is five."), wanted(7, "five", "5"));
         assert_eq!(fix("No `color` here."), None);
+    }
+
+    #[test]
+    fn a_paragraph_after_a_nested_item_keeps_its_fixes() {
+        // CommonMark 5.2: after a blank line, a line sits in the deepest open item whose content
+        // its indent reaches, so each pair of lines is one paragraph of an outer item.
+        let fixes = |text: &str| -> Vec<String> {
+            lint(text)
+                .into_iter()
+                .filter_map(|f| f.fix.map(|fix| fix.new))
+                .collect()
+        };
+        assert_eq!(
+            fixes("- a\n  - b\n    - c\n\n    We will organize the\n    colors soon.\n"),
+            ["organise", "colours"]
+        );
+        assert_eq!(
+            fixes("- Outer\n    - nested\n\n    Continuation\n    wraps the colors.\n"),
+            ["colours"]
+        );
     }
 
     #[test]

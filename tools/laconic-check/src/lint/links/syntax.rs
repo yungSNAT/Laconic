@@ -151,9 +151,37 @@ pub(in crate::lint) fn inline_target(
     Some((chars[start..i].iter().collect(), start, link_end(chars, i)?))
 }
 
-/// A reference definition, `[label]: target`, opening the line at `at` (up to 3 spaces in):
-/// its label, target and the target's start.
+/// Whether the line at `at` is a whole link title: text in quotes or parentheses with nothing
+/// but spaces after it on its line. CommonMark lets a title run on to later lines; this reads
+/// only one line, a known limit, so a title left open at the line's end is not read as one.
+pub(super) fn title_line(chars: &[char], at: usize) -> bool {
+    let Some(&open) = chars.get(at).filter(|c| matches!(c, '"' | '\'' | '(')) else {
+        return false;
+    };
+    let (close, stop) = if open == '(' {
+        (')', &['(', '\n'][..])
+    } else {
+        (open, &['\n'][..])
+    };
+    closing(chars, at + 1, close, stop).is_some_and(|end| {
+        chars[end + 1..]
+            .iter()
+            .take_while(|&&c| c != '\n')
+            .all(|c| c.is_whitespace())
+    })
+}
+
+/// A reference definition, `[label]: target`, opening the line at `at` after its indent and a
+/// list item's marker if it has one: its label, target and the target's start. The caller
+/// refuses a line that is indented code, so the indent, however deep, is its list item's or a
+/// paragraph line's, which CommonMark strips.
 pub(super) fn definition(chars: &[char], at: usize) -> Option<(String, String, usize)> {
+    let lead = chars[at..]
+        .iter()
+        .take_while(|&&c| matches!(c, ' ' | '\t'))
+        .count();
+    let head: String = chars[at + lead..].iter().take(16).collect();
+    let at = at + lead + crate::lint::list_marker_width(&head).unwrap_or(0);
     let indent = chars[at..]
         .iter()
         .take(4)
@@ -172,14 +200,25 @@ pub(super) fn definition(chars: &[char], at: usize) -> Option<(String, String, u
     while chars.get(start).is_some_and(|c| c.is_whitespace()) {
         start += 1;
     }
-    let (start, end) = if chars.get(start) == Some(&'<') {
-        (start + 1, closing(chars, start + 1, '>', &['<', '\n'])?)
+    let (start, end, after) = if chars.get(start) == Some(&'<') {
+        let end = closing(chars, start + 1, '>', &['<', '\n'])?;
+        (start + 1, end, end + 1)
     } else {
         let end = (start..chars.len())
-            .find(|&k| chars[k].is_whitespace())
+            .find(|&k| matches!(chars[k], ' ' | '\t' | '\n' | '\r'))
             .unwrap_or(chars.len());
-        (start, end)
+        (start, end, end)
     };
+    // CommonMark 4.7: only spaces, or a title after at least one, may follow the target on its
+    // line; anything else makes the line text, so `[1]: Smith, J. (2020)` defines nothing.
+    let spaces = chars[after..]
+        .iter()
+        .take_while(|&&c| matches!(c, ' ' | '\t' | '\r'))
+        .count();
+    let rest = after + spaces;
+    if !matches!(chars.get(rest), None | Some('\n')) && (spaces == 0 || !title_line(chars, rest)) {
+        return None;
+    }
     (end > start).then(|| (label, chars[start..end].iter().collect(), start))
 }
 

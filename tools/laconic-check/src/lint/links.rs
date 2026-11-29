@@ -241,7 +241,7 @@ impl Links {
             let mut end = line_start;
             let open = (line_start == 0 && can_define) || after_definition;
             let found = open.then(|| definition(chars, line_start)).flatten();
-            let title = after_definition && matches!(chars[line_start], '"' | '\'' | '(');
+            let title = after_definition && title_line(chars, line_start);
             after_definition = found.is_some() || title;
             if let Some((label, target, start)) = found {
                 self.defined.insert(normalise(&label));

@@ -9,7 +9,7 @@ fn a_definition_cannot_interrupt_a_paragraph() {
     let folder = workspace.folder_of(&root.join("README.md")).unwrap();
     let place = Some((&workspace, folder.as_path()));
     // A line shaped like a definition inside a paragraph is prose, and defines nothing.
-    assert!(names("Intro line.\n[Note]: read this first.\n", place).is_empty());
+    assert!(names("Intro line.\n[Note]: read.md\n", place).is_empty());
     assert_eq!(
         names("Intro line.\n[Note]: x.md\n\nSee [a][note].\n", place),
         ["broken-anchor"]
@@ -42,7 +42,7 @@ fn a_definition_opens_only_after_a_block_that_has_ended() {
         "<script>\n\n",
         "#hashtag",
     ] {
-        let text = format!("{before}\n[Note]: read this.\n");
+        let text = format!("{before}\n[Note]: read.md\n");
         assert!(names(&text, place).is_empty(), "{before:?}");
     }
     // A heading, thematic break, setext underline, fence, indented code or closed HTML block
@@ -76,8 +76,8 @@ fn definitions_after_blocks_read_as_commonmark_does() {
     let place = Some((&workspace, folder.as_path()));
     // Each input's result as a CommonMark renderer reads its definitions.
     for (text, expected) in [
-        ("<b>Note</b> text\n[Note]: read this.\n", &[][..]),
-        ("| a | b |\n[Note]: read this.\n", &[]),
+        ("<b>Note</b> text\n[Note]: read.md\n", &[][..]),
+        ("| a | b |\n[Note]: read.md\n", &[]),
         (
             "<div>\nx\n</div>\n\n[a]: gone.md\n\n[x][a]\n",
             &["broken-link"],
@@ -87,13 +87,13 @@ fn definitions_after_blocks_read_as_commonmark_does() {
             "---\ntitle: x\n---\n[a]: gone.md\n\n[x][a]\n",
             &["broken-link"],
         ),
-        ("- item\n[Note]: read this.\n", &[]),
+        ("- item\n[Note]: read.md\n", &[]),
         ("```\ncode\n```\n[a]: gone.md\n\n[x][a]\n", &["broken-link"]),
         (
             "Para\n<!-- c -->\n[a]: gone.md\n\n[x][a]\n",
             &["broken-link"],
         ),
-        ("Para\n<div>\n[Note]: read this.\n", &[]),
+        ("Para\n<div>\n[Note]: read.md\n", &[]),
         (
             "<PRE>x</script>\n[a]: gone.md\n\n[x][a]\n",
             &["broken-link"],
@@ -101,8 +101,8 @@ fn definitions_after_blocks_read_as_commonmark_does() {
         ("    <!-- x -->\n[a]: gone.md\n\n[x][a]\n", &["broken-link"]),
         ("# Heading\n[a]: gone.md\n\n[x][a]\n", &["broken-link"]),
         ("Title\n===\n[a]: gone.md\n\n[x][a]\n", &["broken-link"]),
-        ("> Quoted\n[Note]: read this.\n", &[]),
-        ("<div>\n</div>\n[Note]: read this.\n", &[]),
+        ("> Quoted\n[Note]: read.md\n", &[]),
+        ("<div>\n</div>\n[Note]: read.md\n", &[]),
         (
             "[a]: x.md\n[b]: gone.md\n\n[1][a] [2][b]\n",
             &["broken-link"],
@@ -115,7 +115,7 @@ fn definitions_after_blocks_read_as_commonmark_does() {
             "[a]: x.md\nProse here.\n[b]: gone.md\n\n[2][b]\n",
             &["broken-anchor"],
         ),
-        ("Intro line.\n[Note]: read this first.\n", &[]),
+        ("Intro line.\n[Note]: read.md\n", &[]),
         ("[t][a]\n\n[a]:\nmissing.md\n", &["broken-link"]),
         ("[a](<#x\ny>)\n", &[]),
         ("## The `&nbsp;` entity\n\n[e](#the-nbsp-entity)\n", &[]),
@@ -143,6 +143,56 @@ fn definitions_after_blocks_read_as_commonmark_does() {
             "- item\n\n  <!-- c -->\n[a]: gone.md\n\n[x][a]\n",
             &["broken-link"],
         ),
+    ] {
+        assert_eq!(names(text, place), expected, "{text:?}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn titles_targets_and_list_items_read_as_commonmark_does() {
+    let root = tree("titles", &[("README.md", ""), ("x.md", "# X\n")]);
+    let workspace = Workspace::new(&root).unwrap();
+    let folder = workspace.folder_of(&root.join("README.md")).unwrap();
+    let place = Some((&workspace, folder.as_path()));
+    for (text, expected) in [
+        // A title closes on its own line with nothing after it, or it is paragraph text, which
+        // the next line continues.
+        (
+            "[a]: x.md\n\"Title\" junk\n[b]: gone.md\n\n[2][b]\n",
+            &["broken-anchor"][..],
+        ),
+        (
+            "[a]: x.md\n\"Open title\n[b]: gone.md\n\n[2][b]\n",
+            &["broken-anchor"],
+        ),
+        // A guard: this case passes before the fix too.
+        (
+            "[a]: x.md\n'Title' \n[b]: gone.md\n\n[2][b]\n",
+            &["broken-link"],
+        ),
+        // A bare label takes an angle-bracket target from the next line.
+        ("[a]:\n<gone.md>\n\n[x][a]\n", &["broken-link"]),
+        ("[a]:\n<x.md>\n\n[x][a]\n", &[]),
+        // A line of `=` with no paragraph above is text, and an indented line after a hard
+        // break or a table row continues it: neither ends a block.
+        ("===\n[a]: gone.md\n\n[x][a]\n", &["broken-anchor"]),
+        (
+            "Hard break\\\n    more\n[a]: gone.md\n\n[x][a]\n",
+            &["broken-anchor"],
+        ),
+        (
+            "| a |\n    more\n[a]: gone.md\n\n[x][a]\n",
+            &["broken-anchor"],
+        ),
+        // A guard: this case passes before the fix too.
+        (
+            "# Heading\n    code\n[a]: gone.md\n\n[x][a]\n",
+            &["broken-link"],
+        ),
+        // A list item opens a block, and may hold a definition.
+        ("- [a]: gone.md\n\n[x][a]\n", &["broken-link"]),
+        ("Para\n1. [a]: x.md\n\n[x][a]\n", &[]),
     ] {
         assert_eq!(names(text, place), expected, "{text:?}");
     }
@@ -204,6 +254,52 @@ fn html_blocks_of_types_1_to_5_read_as_commonmark_does() {
 }
 
 #[test]
+fn a_list_marker_indented_4_spaces_is_code_and_defines_nothing() {
+    assert_eq!(
+        names("    - [a]: x.md\n\n[x][a]\n", None),
+        ["broken-anchor"]
+    );
+}
+
+#[test]
+fn after_a_paragraph_only_a_bullet_or_an_item_numbered_1_may_define() {
+    // CommonMark 5.2, exception b: an ordered item numbered other than 1 cannot interrupt a
+    // paragraph. A sibling item of a list already open is no interruption (a guard: it passes
+    // before the fix too).
+    assert_eq!(
+        names("Para\n2. [a]: gone.md\n\n[x][a]\n", None),
+        ["broken-anchor"]
+    );
+    assert!(names("1. a\n2. [b]: x.md\n\n[x][b]\n", None).is_empty());
+}
+
+#[test]
+fn a_bare_label_takes_a_target_that_looks_like_a_tag() {
+    assert!(names("[a]:\n<https://example.com>\n\n[x][a]\n", None).is_empty());
+    assert!(names("[a]:\n<x>\n\n[x][a]\n", None).is_empty());
+}
+
+#[test]
+fn a_nested_list_marker_is_measured_from_its_parent_item() {
+    // The parent's content starts 2 in, so a marker 4 spaces in is 2 past it and opens a nested
+    // item (CommonMark 5.2); 6 spaces in is 4 past it, which is indented code.
+    let root = tree("nested-marker", &[("README.md", "")]);
+    let workspace = Workspace::new(&root).unwrap();
+    let folder = workspace.folder_of(&root.join("README.md")).unwrap();
+    let place = Some((&workspace, folder.as_path()));
+    assert_eq!(
+        names("- a\n\n    - [b]: gone.md\n\n[x][b]\n", place),
+        ["broken-link"]
+    );
+    // A guard: this case passes before the fix too.
+    assert_eq!(
+        names("- a\n\n      - [b]: gone.md\n\n[x][b]\n", place),
+        ["broken-anchor"]
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn a_pre_block_keeps_its_html_links() {
     // Inside `<pre>` an HTML tag still renders, so its `href` and `src` are links; Markdown is
     // not read there. The tag that opens `<script>` loads its `src`, but its body renders
@@ -224,6 +320,155 @@ fn a_pre_block_keeps_its_html_links() {
         assert_eq!(names(text, place), expected, "{text:?}");
     }
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn only_a_sibling_of_an_open_item_skips_the_numbered_1_rule() {
+    // A marker at the parent's content column is nested, so `2.` cannot interrupt the item's
+    // paragraph (5.2, exception b); a line indented less than the item's content after a blank line ends
+    // the list, so the next `2.` interrupts a paragraph too.
+    assert_eq!(
+        names("- a\n  2. [b]: gone.md\n\n[x][b]\n", None),
+        ["broken-anchor"]
+    );
+    assert_eq!(
+        names("- a\n\n Para\n2. [b]: gone.md\n\n[x][b]\n", None),
+        ["broken-anchor"]
+    );
+}
+
+#[test]
+fn a_line_that_opens_an_html_block_is_no_target() {
+    // HTML blocks of types 1 to 6 interrupt a paragraph (CommonMark 4.6), so a bare label
+    // before one has no target and defines nothing.
+    assert_eq!(names("[a]:\n<div>\n\n[x][a]\n", None), ["broken-anchor"]);
+    assert_eq!(names("[a]:\n</TD>\n\n[x][a]\n", None), ["broken-anchor"]);
+    assert_eq!(
+        names("[a]:\n<pre>\n</pre>\n\n[x][a]\n", None),
+        ["broken-anchor"]
+    );
+    // A guard: the definition before the bare label stays defined, here and once raw HTML
+    // blocks are read.
+    assert!(names("[b]: ok.md\n[a]:\n<pre>\n</pre>\n\n[x][b]\n", None).is_empty());
+}
+
+#[test]
+fn a_line_after_a_blank_sits_in_the_deepest_item_its_indent_reaches() {
+    // CommonMark 5.2: `See` is 4 in, left of `c`'s content but at `b`'s, so the 2 lines are one
+    // paragraph of `b` and both links are read.
+    assert_eq!(
+        names(
+            "- a\n  - b\n    - c\n\n    See [x](#nowhere) and\n    [y](#gone).\n",
+            None
+        ),
+        ["broken-anchor", "broken-anchor"]
+    );
+    // `para` is in `a`, so the definition 2 past `a`'s content is a paragraph of `a`, not code.
+    assert!(names("- a\n  - b\n\n  para\n\n    [c]: gone.md\n\n[x][c]\n", None).is_empty());
+}
+
+#[test]
+fn a_marker_4_past_the_content_after_paragraph_text_continues_it() {
+    // CommonMark 4.4 and 5.2: indented code cannot interrupt a paragraph, so these lines are
+    // paragraph text, not items, and define nothing.
+    assert_eq!(
+        names("Para\n    - [a]: gone.md\n\n[x][a]\n", None),
+        ["broken-anchor"]
+    );
+    assert_eq!(
+        names("- a\n      - [b]: gone.md\n\n[x][b]\n", None),
+        ["broken-anchor"]
+    );
+}
+
+#[test]
+fn a_bare_label_takes_only_a_line_that_is_one_angle_bracket_target() {
+    // CommonMark 4.7: no further character may follow the title or, without one, the target.
+    assert_eq!(
+        names("[note]:\n<b>bold</b> text\n\n[x][note]\n", None),
+        ["broken-anchor"]
+    );
+    // CommonMark 4.6: an HTML block starts at most 3 spaces in, so this line is the target.
+    assert!(names("[a]:\n    <div>\n\n[x][a]\n", None).is_empty());
+}
+
+#[test]
+fn a_tab_before_a_nested_marker_is_its_indent() {
+    // CommonMark 2.2: a tab advances to the next multiple of 4 columns.
+    assert!(names("- a\n\n\t- [b]: gone.md\n\n[x][b]\n", None).is_empty());
+}
+
+#[test]
+fn only_spaces_or_a_title_may_follow_a_definition_target() {
+    let root = tree("target-tail", &[("README.md", "")]);
+    let workspace = Workspace::new(&root).unwrap();
+    let folder = workspace.folder_of(&root.join("README.md")).unwrap();
+    let place = Some((&workspace, folder.as_path()));
+    for (text, expected) in [
+        // CommonMark 4.7: no further character may follow the title or, without one, the
+        // target, so each line is item or paragraph text and defines nothing.
+        ("- [BREAKING]: removed the old flag\n", &[] as &[&str]),
+        ("- [1]: Smith, J. (2020)\n", &[]),
+        ("[BREAKING]: removed the old flag\n", &[]),
+        ("[1]: Smith, J. (2020)\n", &[]),
+        // A title after a space, or trailing spaces, still ends a definition.
+        ("- [a]: gone.md \"Title\"\n\n[x][a]\n", &["broken-link"]),
+        ("- [a]: gone.md   \n\n[x][a]\n", &["broken-link"]),
+        ("[a]: <gone.md> 'Title'\n\n[x][a]\n", &["broken-link"]),
+        ("[a]: gone.md (Title)  \n\n[x][a]\n", &["broken-link"]),
+        // CommonMark ends a target at a space, a tab or the line, not at other whitespace, so
+        // a no-break space and the text after it belong to the one target.
+        ("[a]: gone.md\u{a0}junk\n\n[x][a]\n", &["broken-link"]),
+    ] {
+        assert_eq!(names(text, place), expected, "{text:?}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn text_after_an_angle_target_or_a_title_defines_nothing() {
+    // CommonMark 4.7: an angle-bracket target ends the destination, so text touching it, or
+    // text after a title, makes the line paragraph text.
+    for text in [
+        "[a]: <gone.md>\"Title\"\n\n[x][a]\n",
+        "[a]: <gone.md>text\n\n[x][a]\n",
+        "[a]: gone.md \"Title\" more\n\n[x][a]\n",
+    ] {
+        assert_eq!(names(text, None), ["broken-anchor"], "{text:?}");
+    }
+}
+
+#[test]
+fn a_list_item_label_takes_its_target_from_the_next_line() {
+    // CommonMark 4.7 and 5.2: the marker is not part of the label line, so the item's next
+    // line, one `<target>`, is the target.
+    let root = tree("item-label", &[("README.md", "")]);
+    let workspace = Workspace::new(&root).unwrap();
+    let folder = workspace.folder_of(&root.join("README.md")).unwrap();
+    let place = Some((&workspace, folder.as_path()));
+    assert_eq!(
+        names("- [a]:\n  <gone.md>\n\n[x][a]\n", place),
+        ["broken-link"]
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn an_html_block_in_an_outer_item_ends_left_of_that_item() {
+    // CommonMark 4.6 and 5.2: `<pre>` is 2 in, so it opens in `a`, not in the nested `b`, and
+    // the first line left of `a`'s content ends both, since only a paragraph continues lazily.
+    assert_eq!(
+        names("- a\n  - b\n\n  <pre>\n  x\nPara [x](#nowhere).\n", None),
+        ["broken-anchor"]
+    );
+    // That line leaves the list, so the `2.` after it cannot interrupt its paragraph.
+    assert_eq!(
+        names(
+            "- a\n\n  <pre>\n  x\nPara\n2. [b]: gone.md\n\n[x][b]\n",
+            None
+        ),
+        ["broken-anchor"]
+    );
 }
 
 #[test]

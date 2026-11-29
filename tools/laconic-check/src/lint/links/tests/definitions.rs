@@ -488,15 +488,20 @@ fn only_spaces_or_tabs_may_follow_a_title_or_a_target() {
     // CommonMark 4.7: no character but spaces or tabs may follow the title; 2.1 counts a
     // no-break space as Unicode whitespace, not a space. 6.3: a destination holds no ASCII
     // control character, so a form feed or vertical tab ends it and is a further character.
+    // Lint trims Unicode whitespace from each line's end, so the characters sit mid-line here.
     for text in [
-        "[a]: x.md \"T\"\u{a0}\n\n[x][a]\n",
-        "[a]: x.md\u{c}\n\n[x][a]\n",
+        "[a]: x.md \"T\"\u{a0}x\n\n[x][a]\n",
+        "[a]: x.md\u{c}more\n\n[x][a]\n",
         "[a]: x.md\u{b}more\n\n[x][a]\n",
     ] {
         assert_eq!(names(text, None), ["broken-anchor"], "{text:?}");
     }
     // A guard: a tab after the title.
     assert!(names("[a]: x.md \"T\"\t\n\n[x][a]\n", None).is_empty());
+    // The title reader itself refuses a no-break space after the title.
+    let chars = |text: &str| text.chars().collect::<Vec<_>>();
+    assert_eq!(title_end(&chars("\"T\"\u{a0}"), 0), None);
+    assert_eq!(title_end(&chars("\"T\"\t"), 0), Some(4));
 }
 
 #[test]

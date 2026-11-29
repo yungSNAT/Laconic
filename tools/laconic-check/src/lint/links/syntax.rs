@@ -151,31 +151,44 @@ pub(in crate::lint) fn inline_target(
     Some((chars[start..i].iter().collect(), start, link_end(chars, i)?))
 }
 
-/// Whether the line at `at` is a whole link title: text in quotes or parentheses with nothing
-/// but spaces after it on its line. CommonMark lets a title run on to later lines; this reads
-/// only one line, a known limit, so a title left open at the line's end is not read as one.
-pub(super) fn title_line(chars: &[char], at: usize) -> bool {
-    let Some(&open) = chars.get(at).filter(|c| matches!(c, '"' | '\'' | '(')) else {
-        return false;
-    };
-    let (close, stop) = if open == '(' {
-        (')', &['(', '\n'][..])
-    } else {
-        (open, &['\n'][..])
-    };
-    closing(chars, at + 1, close, stop).is_some_and(|end| {
-        chars[end + 1..]
+/// The index of the line break, or the text's end, after only spaces or tabs from `from`.
+fn line_end(chars: &[char], from: usize) -> Option<usize> {
+    let end = from
+        + chars[from..]
             .iter()
-            .take_while(|&&c| c != '\n')
-            .all(|c| c.is_whitespace())
-    })
+            .take_while(|&&c| matches!(c, ' ' | '\t' | '\r'))
+            .count();
+    matches!(chars.get(end), None | Some('\n')).then_some(end)
+}
+
+/// Where the link title at `at` ends: the line break or text end after it, when it is text in
+/// quotes or parentheses followed by only spaces or tabs (CommonMark 4.7). It may run on to
+/// later lines of the paragraph, none of which is blank.
+pub(super) fn title_end(chars: &[char], at: usize) -> Option<usize> {
+    let &open = chars.get(at).filter(|c| matches!(c, '"' | '\'' | '('))?;
+    let (close, stop) = if open == '(' {
+        (')', &['('][..])
+    } else {
+        (open, &[][..])
+    };
+    line_end(chars, closing(chars, at + 1, close, stop)? + 1)
+}
+
+/// A reference definition as `definition` reads it.
+pub(super) struct Definition {
+    pub(super) label: String,
+    pub(super) target: String,
+    /// Where the target starts.
+    pub(super) start: usize,
+    /// The line break or text end after the target or its title.
+    pub(super) end: usize,
+    pub(super) titled: bool,
 }
 
 /// A reference definition, `[label]: target`, opening the line at `at` after its indent and a
-/// list item's marker if it has one: its label, target and the target's start. The caller
-/// refuses a line that is indented code, so the indent, however deep, is its list item's or a
-/// paragraph line's, which CommonMark strips.
-pub(super) fn definition(chars: &[char], at: usize) -> Option<(String, String, usize)> {
+/// list item's marker if it has one. The caller refuses a line that is indented code, so the
+/// indent, however deep, is its list item's or a paragraph line's, which CommonMark strips.
+pub(super) fn definition(chars: &[char], at: usize) -> Option<Definition> {
     let lead = chars[at..]
         .iter()
         .take_while(|&&c| matches!(c, ' ' | '\t'))
@@ -204,22 +217,33 @@ pub(super) fn definition(chars: &[char], at: usize) -> Option<(String, String, u
         let end = closing(chars, start + 1, '>', &['<', '\n'])?;
         (start + 1, end, end + 1)
     } else {
+        // CommonMark 6.3: a bare destination holds no space or ASCII control character.
         let end = (start..chars.len())
-            .find(|&k| matches!(chars[k], ' ' | '\t' | '\n' | '\r'))
+            .find(|&k| chars[k] == ' ' || chars[k].is_ascii_control())
             .unwrap_or(chars.len());
         (start, end, end)
     };
-    // CommonMark 4.7: only spaces, or a title after at least one, may follow the target on its
-    // line; anything else makes the line text, so `[1]: Smith, J. (2020)` defines nothing.
-    let spaces = chars[after..]
-        .iter()
-        .take_while(|&&c| matches!(c, ' ' | '\t' | '\r'))
-        .count();
-    let rest = after + spaces;
-    if !matches!(chars.get(rest), None | Some('\n')) && (spaces == 0 || !title_line(chars, rest)) {
-        return None;
-    }
-    (end > start).then(|| (label, chars[start..end].iter().collect(), start))
+    // CommonMark 4.7: only spaces or tabs, or a title after at least one, may follow the target
+    // on its line; anything else makes the line text, so `[1]: Smith, J. (2020)` defines nothing.
+    let (stop, titled) = match line_end(chars, after) {
+        Some(stop) => (stop, false),
+        None if matches!(chars.get(after), Some(' ' | '\t')) => {
+            let rest = after
+                + chars[after..]
+                    .iter()
+                    .take_while(|&&c| matches!(c, ' ' | '\t'))
+                    .count();
+            (title_end(chars, rest)?, true)
+        }
+        None => return None,
+    };
+    (end > start).then(|| Definition {
+        label,
+        target: chars[start..end].iter().collect(),
+        start,
+        end: stop,
+        titled,
+    })
 }
 
 /// The quoted value of an HTML `href` or `src` attribute whose `=` is at `eq`: its text, where

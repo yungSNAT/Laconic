@@ -234,20 +234,22 @@ impl Links {
         };
         // A definition, `[label]: target`, opens a line. It cannot interrupt a paragraph, so it
         // is recognised on the paragraph's first line and on a line straight after another
-        // definition or its title.
-        let mut line_start = 0;
-        let mut after_definition = false;
+        // definition or its title. A definition takes one title, which may run on to later lines.
+        let (mut line_start, mut open, mut untitled) = (0, can_define, false);
         while line_start < chars.len() {
-            let mut end = line_start;
-            let open = (line_start == 0 && can_define) || after_definition;
             let found = open.then(|| definition(chars, line_start)).flatten();
-            let title = after_definition && title_line(chars, line_start);
-            after_definition = found.is_some() || title;
-            if let Some((label, target, start)) = found {
-                self.defined.insert(normalise(&label));
-                end = start + target.chars().count();
-                push(&mut self.targets, target, start);
-            }
+            let title = untitled && found.is_none();
+            let title = title.then(|| title_end(chars, line_start)).flatten();
+            open = found.is_some() || title.is_some();
+            untitled = found.as_ref().is_some_and(|found| !found.titled);
+            let end = match found {
+                Some(found) => {
+                    self.defined.insert(normalise(&found.label));
+                    push(&mut self.targets, found.target, found.start);
+                    found.end
+                }
+                None => title.unwrap_or(line_start),
+            };
             let (line, _) = at(end);
             line_start = (end..chars.len())
                 .find(|&i| at(i).0 != line)
@@ -263,7 +265,8 @@ impl Links {
                 continue;
             }
             match chars[i] {
-                ']' if chars.get(i + 1) == Some(&'(') => {
+                // CommonMark 6.3: link text opens with a `[`, so a `](` without one is text.
+                ']' if chars.get(i + 1) == Some(&'(') && openers[i].is_some() => {
                     if let Some((target, start, end)) = inline_target(chars, i + 2) {
                         push(&mut self.targets, target, start);
                         i = end;

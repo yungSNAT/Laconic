@@ -22,7 +22,7 @@ mod anchors;
 mod syntax;
 use anchors::*;
 use syntax::*;
-pub(super) use syntax::{Place, code_spans, comment_spans};
+pub(super) use syntax::{Place, code_spans, comment_spans, inline_target, opening_brackets};
 
 /// True when `at` lies inside one of the non-overlapping, ordered HTML `comments`.
 pub(super) fn in_comment(comments: &[(Place, Place)], at: Place) -> bool {
@@ -253,7 +253,7 @@ impl Links {
                 .find(|&i| at(i).0 != line)
                 .unwrap_or(chars.len());
         }
-        let openers = opening_brackets(chars);
+        let openers = opening_brackets(chars, &in_code);
         let mut i = 0;
         while i < chars.len() {
             // Only `]` and `=` start anything, so only they are tested for an escape: testing

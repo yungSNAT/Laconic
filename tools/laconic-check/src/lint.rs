@@ -1441,12 +1441,19 @@ impl Paragraph {
         if self.lines.is_empty() {
             return;
         }
+        // The spaces lint joins lines with, read as line breaks for the link syntax.
+        let lined: Vec<char> = (0..self.chars.len())
+            .map(|k| match self.origin.get(k + 1) {
+                Some(next) if self.chars[k] == ' ' && next.0 != self.origin[k].0 => '\n',
+                _ => self.chars[k],
+            })
+            .collect();
         if let Some(out) = prose {
-            out.push(mask(&self.chars, false).0.iter().collect());
+            out.push(mask(&self.chars, &lined, false).0.iter().collect());
             *self = Self::default();
             return;
         }
-        let (masked, doubles) = mask(&self.chars, true);
+        let (masked, doubles) = mask(&self.chars, &lined, true);
         document.collect(&masked, |column| self.at(column));
         if include_opt_in {
             match self.raw_html {
@@ -1485,13 +1492,6 @@ impl Paragraph {
         let mut joined = Vec::new();
         check_line(&masked, 0, &mut joined);
         if include_opt_in {
-            // The spaces lint joins lines with, read as line breaks for the link syntax.
-            let lined: Vec<char> = (0..self.chars.len())
-                .map(|k| match self.origin.get(k + 1) {
-                    Some(next) if self.chars[k] == ' ' && next.0 != self.origin[k].0 => '\n',
-                    _ => self.chars[k],
-                })
-                .collect();
             substance::check(&masked, &self.chars, &lined, &mut joined);
             refs::check(&self.chars, &mut joined);
         }
@@ -1893,21 +1893,41 @@ fn check_residue(chars: &[char], line: usize, findings: &mut Vec<Finding>) {
 /// Replaces protected spans with spaces, keeping columns. When `mask_quotes` is true, short
 /// quoted spans are also blanked (for style linting); prose metrics keep inline quotes so
 /// quoted sentences are counted accurately. Returns the masked line and the 0-based indexes of
-/// each double-quoted span's opening and closing marks.
-fn mask(chars: &[char], mask_quotes: bool) -> (Vec<char>, Vec<(usize, usize)>) {
+/// each double-quoted span's opening and closing marks. `lined` is `chars` with each space that
+/// joins 2 lines read as a line break, as the link syntax needs.
+fn mask(chars: &[char], lined: &[char], mask_quotes: bool) -> (Vec<char>, Vec<(usize, usize)>) {
     let mut out = chars.to_vec();
     let mut doubles = Vec::new();
+    // Each inline link CommonMark reads, found from its `](` in one pass: the target scans stop
+    // where another link could begin, so a paragraph of unclosed links is masked in linear
+    // time, and text such as '[your name](see below)' is left for the rules to read. A bracket
+    // that is escaped or inside a code span opens and closes no link.
+    let mut in_code = vec![false; chars.len()];
+    for (start, end) in links::code_spans(chars) {
+        in_code[start..end].fill(true);
+    }
+    let openers = links::opening_brackets(chars, &in_code);
+    let mut link_of = vec![None; chars.len()];
+    let mut end_of = vec![None; chars.len()];
+    for (k, &open) in openers.iter().enumerate() {
+        if let Some(open) = open
+            && chars.get(k + 1) == Some(&'(')
+            && let Some((_, _, end)) = links::inline_target(lined, k + 2)
+        {
+            end_of[k] = Some(end);
+            link_of[open] = Some((k, end));
+        }
+    }
     let mut i = 0;
     while i < chars.len() {
         let c = chars[i];
         let blank = |out: &mut Vec<char>, from: usize, to: usize| {
             out[from..to].iter_mut().for_each(|x| *x = ' ')
         };
-        if c == '`'
-            && let Some(end) = find(chars, i + 1, |x| x == '`')
-        {
-            blank(&mut out, i, end + 1);
-            i = end + 1;
+        // Code spans as the link rules pair them, so masking and links agree on what is code.
+        if in_code[i] {
+            out[i] = ' ';
+            i += 1;
             continue;
         }
         if starts_with(chars, i, "http://") || starts_with(chars, i, "https://") {
@@ -1921,42 +1941,32 @@ fn mask(chars: &[char], mask_quotes: bool) -> (Vec<char>, Vec<(usize, usize)>) {
         // Link text that names its own target ([humanizer](https://github.com/x/humanizer))
         // is a name, not prose.
         if c == '['
-            && let Some(close) = find(chars, i + 1, |x| x == ']')
-            && chars.get(close + 1) == Some(&'(')
-            && let Some(end) = find(chars, close + 2, |x| x == ')')
+            && let Some((close, end)) = link_of[i]
         {
             let text: String = chars[i + 1..close]
                 .iter()
                 .collect::<String>()
                 .to_lowercase();
-            let url: String = chars[close + 2..end]
+            let url: String = chars[close + 2..end - 1]
                 .iter()
                 .collect::<String>()
                 .to_lowercase();
             if !text.is_empty() && url.contains(&text) {
-                blank(&mut out, i, end + 1);
-                i = end + 1;
+                blank(&mut out, i, end);
+                i = end;
                 continue;
             }
-        }
-        if c == ']'
-            && chars.get(i + 1) == Some(&'(')
-            && let Some(end) = find(chars, i + 2, |x| x == ')')
-        {
-            if let Some(open) = out[..i]
-                .iter()
-                .rposition(|&x| x == '[' || x == ']' || x == '\n')
-                .filter(|&pos| out[pos] == '[')
-            {
-                if open > 0 && out[open - 1] == '!' {
-                    out[open - 1] = ' ';
-                }
-                out[open] = ' ';
-                blank(&mut out, i, end + 1);
-            } else {
-                blank(&mut out, i + 1, end + 1);
+            if i > 0 && out[i - 1] == '!' {
+                out[i - 1] = ' ';
             }
-            i = end + 1;
+            out[i] = ' ';
+        }
+        // A link's `](...)` is markup.
+        if c == ']'
+            && let Some(end) = end_of[i]
+        {
+            blank(&mut out, i, end);
+            i = end;
             continue;
         }
         // An HTML tag's name and attributes are markup; the text between tags is prose.
@@ -4032,6 +4042,92 @@ mod tests {
             large < small * 24,
             "8 times the words took {:.1} times as long ({small:?} to {large:?})",
             large.as_secs_f64() / small.as_secs_f64()
+        );
+    }
+
+    #[test]
+    fn masks_a_paragraph_of_unclosed_links_in_linear_time() {
+        // Each `[` and `](` once scanned to the paragraph's end for its `]` or `)`, so 16 times
+        // a paragraph of unclosed links took about 256 times as long. Linear time gives about
+        // 16, under the 64 allowed, which leaves a slow runner 4 times headroom; each shape is
+        // timed alone, so a fast shape cannot hide a slow one.
+        let slow: Vec<String> = ["[a", "](a", "[a](b c ", "](a(", "[a](b "]
+            .iter()
+            .filter_map(|unit| {
+                let fastest = |chars: usize| {
+                    let text = unit.repeat(chars / unit.len());
+                    (0..3)
+                        .map(|_| {
+                            let start = std::time::Instant::now();
+                            prose_paragraphs(&text);
+                            start.elapsed()
+                        })
+                        .min()
+                        .unwrap()
+                };
+                let (small, large) = (fastest(16_000), fastest(256_000));
+                (large >= small * 64).then(|| {
+                    format!(
+                        "{unit:?}: 16 times the input took {:.1} times as long ({small:?} to {large:?})",
+                        large.as_secs_f64() / small.as_secs_f64()
+                    )
+                })
+            })
+            .collect();
+        assert!(slow.is_empty(), "{slow:#?}");
+    }
+
+    #[test]
+    fn masks_only_the_links_commonmark_reads() {
+        // A valid link's brackets and destination are markup; text that only looks like a link
+        // stays prose for the rules to read.
+        let masked = |text: &str| prose_paragraphs(text).concat();
+        let gap = |n: usize| " ".repeat(n);
+        assert_eq!(
+            masked("See [a](b.md) now."),
+            format!("See  a{}now.", gap(8))
+        );
+        assert_eq!(masked("See ![a](b.png)."), format!("See   a{}.", gap(8)));
+        assert_eq!(masked("Read [docs](docs.md)."), format!("Read{}.", gap(16)));
+        assert_eq!(masked("Your [name](see below)."), "Your [name](see below).");
+        assert_eq!(masked("Use [a](<#b\nc>)."), "Use [a](<#b c>).");
+        assert_eq!(
+            masked("Use [a [b] c](d)."),
+            format!("Use  a [b] c{}.", gap(4))
+        );
+    }
+
+    #[test]
+    fn an_escaped_bracket_or_a_bare_close_opens_no_link() {
+        // The title after `\]` or a `](` with no `[` is prose, so `us-spelling` reads 'color'.
+        let escaped = r"See \[note\](x (the color chart)).";
+        assert_eq!(prose_paragraphs(escaped).concat(), escaped);
+        assert!(
+            rules(escaped).contains(&"us-spelling"),
+            "{:?}",
+            rules(escaped)
+        );
+        assert_eq!(
+            prose_paragraphs("Then x](b.md) y.").concat(),
+            "Then x](b.md) y."
+        );
+    }
+
+    #[test]
+    fn a_bracket_inside_a_code_span_opens_and_closes_no_link() {
+        // Code spans bind tighter than link brackets (CommonMark 6.3).
+        let masked = |text: &str| prose_paragraphs(text).concat();
+        let gap = |n: usize| " ".repeat(n);
+        assert_eq!(
+            masked("Press [the `[` key](keys.md) now."),
+            format!("Press  the{}key{}now.", gap(5), gap(11))
+        );
+        assert_eq!(masked("See [a `b](c)` d."), format!("See [a {} d.", gap(7)));
+        // A double-backtick span is code to its closing run, so the link inside it is masked and
+        // `us-spelling` never reads 'color'.
+        assert_eq!(
+            masked("Use ``[x](color.md)`` here."),
+            format!("Use {} here.", gap(17))
         );
     }
 

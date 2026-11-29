@@ -4,6 +4,8 @@
 //! Markdown syntax the link rules read: code spans, link targets, reference definitions
 //! and HTML comments.
 
+use std::collections::HashMap;
+
 /// A reference label as CommonMark matches it: case-folded, with runs of whitespace as one
 /// space and none at either end.
 pub(super) fn normalise(label: &str) -> String {
@@ -19,48 +21,56 @@ pub(super) fn is_escaped(chars: &[char], i: usize) -> bool {
 }
 
 /// The `[start, end)` ranges of inline code spans: a run of backticks to the next run of the
-/// same length.
+/// same length. The runs are found in one pass and each length keeps a cursor that only moves
+/// forward, as a search on from each opening run takes time in the 1.5th power of a line of
+/// runs that lengthen one by one.
 pub(in crate::lint) fn code_spans(chars: &[char]) -> Vec<(usize, usize)> {
-    let mut spans = Vec::new();
+    let mut runs = Vec::new();
     let mut i = 0;
     while i < chars.len() {
-        if chars[i] != '`' || is_escaped(chars, i) {
-            i += 1;
-            continue;
-        }
         let run = chars[i..].iter().take_while(|&&c| c == '`').count();
-        let mut k = i + run;
-        let mut close = None;
-        while k < chars.len() {
-            if chars[k] == '`' {
-                let other = chars[k..].iter().take_while(|&&c| c == '`').count();
-                if other == run {
-                    close = Some(k + run);
-                    break;
-                }
-                k += other;
-            } else {
-                k += 1;
-            }
+        if run > 0 {
+            runs.push((i, run));
         }
-        match close {
-            Some(end) => {
-                spans.push((i, end));
-                i = end;
-            }
-            None => i += run,
+        i += run.max(1);
+    }
+    // Keyed by length, so a single run of n backticks needs no n empty lists.
+    let mut starts: HashMap<usize, Vec<usize>> = HashMap::new();
+    for &(start, run) in &runs {
+        starts.entry(run).or_default().push(start);
+    }
+    let mut cursor: HashMap<usize, usize> = HashMap::new();
+    let mut spans = Vec::new();
+    let mut end = 0;
+    for &(start, run) in &runs {
+        // A backslash escapes the run's first backtick only; a closing run takes none.
+        let (start, run) = if is_escaped(chars, start) {
+            (start + 1, run - 1)
+        } else {
+            (start, run)
+        };
+        let Some(same) = starts.get(&run).filter(|_| start >= end) else {
+            continue;
+        };
+        let next = cursor.entry(run).or_default();
+        while same.get(*next).is_some_and(|&k| k < start + run) {
+            *next += 1;
+        }
+        if let Some(&close) = same.get(*next) {
+            end = close + run;
+            spans.push((start, end));
         }
     }
     spans
 }
 
-/// For each unescaped `]` in `chars`, the `[` that opens its bracketed text, allowing nested
-/// brackets; found in one pass, as a search back from each `]` takes time in the square of a
-/// paragraph of unmatched brackets.
-pub(super) fn opening_brackets(chars: &[char]) -> Vec<Option<usize>> {
+/// For each unescaped `]` in `chars` outside a code span (`in_code`), the `[` that opens its
+/// bracketed text, allowing nested brackets; found in one pass, as a search back from each `]`
+/// takes time in the square of a paragraph of unmatched brackets.
+pub(in crate::lint) fn opening_brackets(chars: &[char], in_code: &[bool]) -> Vec<Option<usize>> {
     let mut open = Vec::new();
     let mut found = vec![None; chars.len()];
-    for (k, &c) in chars.iter().enumerate() {
+    for (k, &c) in chars.iter().enumerate().filter(|&(k, _)| !in_code[k]) {
         match c {
             '[' if !is_escaped(chars, k) => open.push(k),
             ']' if !is_escaped(chars, k) => found[k] = open.pop(),
@@ -79,7 +89,7 @@ pub(super) fn closing(chars: &[char], from: usize, close: char, stop: &[char]) -
 }
 
 /// The index past the `)` that ends an inline link whose destination ends just before `from`,
-/// after an optional title in quotes or parentheses.
+/// after an optional title in quotes or parentheses, which whitespace must precede.
 fn link_end(chars: &[char], from: usize) -> Option<usize> {
     let skip = |mut i: usize| {
         while chars.get(i).is_some_and(|c| c.is_whitespace()) {
@@ -88,7 +98,9 @@ fn link_end(chars: &[char], from: usize) -> Option<usize> {
         i
     };
     let mut i = skip(from);
-    if let Some(&quote) = chars.get(i).filter(|c| matches!(c, '"' | '\'' | '(')) {
+    if i > from
+        && let Some(&quote) = chars.get(i).filter(|c| matches!(c, '"' | '\'' | '('))
+    {
         let (close, stop) = if quote == '(' {
             (')', &['('][..])
         } else {
@@ -103,7 +115,10 @@ fn link_end(chars: &[char], from: usize) -> Option<usize> {
 /// starts and the index past the closing `)`. Each scan stops where another link could begin,
 /// so a paragraph of unclosed links is read in linear time: a bare destination ends without a
 /// link at the next `](`, and an angle-bracket one at a `<` or a line break.
-pub(super) fn inline_target(chars: &[char], from: usize) -> Option<(String, usize, usize)> {
+pub(in crate::lint) fn inline_target(
+    chars: &[char],
+    from: usize,
+) -> Option<(String, usize, usize)> {
     let mut i = from;
     while chars.get(i).is_some_and(|c| c.is_whitespace()) {
         i += 1;

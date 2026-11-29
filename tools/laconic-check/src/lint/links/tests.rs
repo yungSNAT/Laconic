@@ -92,6 +92,13 @@ fn code_spans_fences_and_escapes_hold_no_links() {
 }
 
 #[test]
+fn a_bracket_inside_a_code_span_closes_no_link_text() {
+    // Code spans bind tighter than link brackets (CommonMark 6.3), so the `]` in the span
+    // leaves `[a `]` b]` as the text of a reference link to the undefined `c`.
+    assert_eq!(names("[a `]` b][c]\n", None), ["broken-anchor"]);
+}
+
+#[test]
 fn rules_stay_off_without_opt_in() {
     let text = "See [gone](#usage).\n";
     assert!(crate::lint::lint(text).is_empty());
@@ -369,9 +376,9 @@ fn named_entities_in_headings_decode_or_leave_the_file_unchecked() {
 #[test]
 fn unclosed_links_and_definitions_are_read_in_linear_time() {
     // Each `](` once scanned to the paragraph's end for its `)`, so a paragraph of unclosed links
-    // took time in the square of its length. Quadrupling every hostile paragraph must take
-    // about 4 times as long, well under the 16 a square gives; the fastest of 5 runs keeps a
-    // busy machine from deciding the ratio. Only the link rules' own reading is timed: the rest of
+    // took time in the square of its length. 16 times every hostile paragraph must take about
+    // 16 times as long, under the 64 allowed and far under the 256 a square gives; the fastest
+    // of 5 runs keeps a busy machine from deciding the ratio. Only the link rules' own reading is timed: the rest of
     // lint has costs of its own on such a paragraph. Each shape (a heading prefix and a repeated
     // unit) is timed alone, so a fast shape cannot hide a slow one.
     let shapes = [
@@ -423,16 +430,56 @@ fn unclosed_links_and_definitions_are_read_in_linear_time() {
         .iter()
         .filter_map(|&(head, unit)| {
             let text = |chars: usize| format!("{head}{}", unit.repeat(chars / unit.len()));
-            let (small, large) = (fastest(&text(16_000)), fastest(&text(64_000)));
-            (large >= small * 8).then(|| {
+            let (small, large) = (fastest(&text(16_000)), fastest(&text(256_000)));
+            (large >= small * 64).then(|| {
                 format!(
-                    "{unit:?}: 4 times the input took {:.1} times as long ({small:?} to {large:?})",
+                    "{unit:?}: 16 times the input took {:.1} times as long ({small:?} to {large:?})",
                     large.as_secs_f64() / small.as_secs_f64()
                 )
             })
         })
         .collect();
     assert!(slow.is_empty(), "{slow:#?}");
+}
+
+#[test]
+fn a_ladder_of_backtick_runs_is_read_in_linear_time() {
+    // Runs of 1, 2, 3 ... backticks, none closed: each once searched the rest of the text for
+    // a run of its length, so 64 times the input took about 512 times as long. Linear time
+    // gives about 64, under the 256 allowed.
+    let ladder = |chars: usize| {
+        let mut text = String::new();
+        let mut run = 1;
+        while text.len() < chars {
+            text.push_str(&"`".repeat(run));
+            text.push('a');
+            run += 1;
+        }
+        text.chars().collect::<Vec<_>>()
+    };
+    let fastest = |chars: &[char]| {
+        (0..3)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                code_spans(chars);
+                start.elapsed()
+            })
+            .min()
+            .unwrap()
+    };
+    let (small, large) = (fastest(&ladder(16_000)), fastest(&ladder(1_024_000)));
+    assert!(
+        large < small * 256,
+        "64 times the input took {:.1} times as long ({small:?} to {large:?})",
+        large.as_secs_f64() / small.as_secs_f64()
+    );
+    // Spans still pair runs of equal length, past longer and shorter runs between them.
+    let spans = |text: &str| code_spans(&text.chars().collect::<Vec<_>>());
+    assert_eq!(spans("`a`` b ``` c` d"), [(0, 13)]);
+    assert_eq!(spans("``a` b`` `c`"), [(0, 8), (9, 12)]);
+    assert_eq!(spans("\\``a` b`"), [(2, 5)]);
+    assert!(spans("\\`a`").is_empty());
+    assert_eq!(spans("`a ``b`` c"), [(3, 8)]);
 }
 
 #[test]
@@ -454,6 +501,8 @@ fn an_inline_link_ends_at_its_title_and_closing_parenthesis() {
     for text in [
         "[a](#x junk)",
         "[a](#x \"t\" junk)",
+        "[a](<#x>\"t\")",
+        "[a](<#x>(t))",
         "[a](<#x\ny>)",
         "[a]: <#b\nc>",
     ] {

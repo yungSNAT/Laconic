@@ -179,6 +179,20 @@ fn html_blocks_of_types_1_to_5_read_as_commonmark_does() {
             "- item\n\n  <pre>\n  ```\n\nPara.\n\n[x](#nowhere)\n",
             &["broken-anchor"],
         ),
+        // The line that ends it opens a new block, which is not lazy continuation, so its
+        // links are read and a definition may open it.
+        (
+            "- item\n\n  <pre>\n  x\nPara [x](#nowhere).\n",
+            &["broken-anchor"],
+        ),
+        (
+            "- item\n\n  <pre>\n  x\n[a]: gone.md\n\n[x][a]\n",
+            &["broken-link"],
+        ),
+        (
+            "> [!NOTE]\n> <pre>\n> x\n[a]: gone.md\n\n[x][a]\n",
+            &["broken-link"],
+        ),
     ] {
         assert_eq!(names(text, place), expected, "{text:?}");
     }

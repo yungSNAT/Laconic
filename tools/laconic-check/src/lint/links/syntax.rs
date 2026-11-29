@@ -4,6 +4,8 @@
 //! Markdown syntax the link rules read: code spans, link targets, reference definitions
 //! and HTML comments.
 
+use std::collections::HashMap;
+
 /// A reference label as CommonMark matches it: case-folded, with runs of whitespace as one
 /// space and none at either end.
 pub(super) fn normalise(label: &str) -> String {
@@ -32,12 +34,12 @@ pub(in crate::lint) fn code_spans(chars: &[char]) -> Vec<(usize, usize)> {
         }
         i += run.max(1);
     }
-    let longest = runs.iter().map(|&(_, run)| run).max().unwrap_or(0);
-    let mut starts = vec![Vec::new(); longest + 1];
+    // Keyed by length, so a single run of n backticks needs no n empty lists.
+    let mut starts: HashMap<usize, Vec<usize>> = HashMap::new();
     for &(start, run) in &runs {
-        starts[run].push(start);
+        starts.entry(run).or_default().push(start);
     }
-    let mut cursor = vec![0; longest + 1];
+    let mut cursor: HashMap<usize, usize> = HashMap::new();
     let mut spans = Vec::new();
     let mut end = 0;
     for &(start, run) in &runs {
@@ -47,14 +49,14 @@ pub(in crate::lint) fn code_spans(chars: &[char]) -> Vec<(usize, usize)> {
         } else {
             (start, run)
         };
-        if run == 0 || start < end {
+        let Some(same) = starts.get(&run).filter(|_| start >= end) else {
             continue;
-        }
-        let next = &mut cursor[run];
-        while starts[run].get(*next).is_some_and(|&k| k < start + run) {
+        };
+        let next = cursor.entry(run).or_default();
+        while same.get(*next).is_some_and(|&k| k < start + run) {
             *next += 1;
         }
-        if let Some(&close) = starts[run].get(*next) {
+        if let Some(&close) = same.get(*next) {
             end = close + run;
             spans.push((start, end));
         }

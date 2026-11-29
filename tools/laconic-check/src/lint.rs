@@ -1215,7 +1215,8 @@ fn html_block_end(lower: &str) -> Option<(&'static [&'static str], usize)> {
         return Some((&["-->"], 2));
     }
     if lower.starts_with("<?") {
-        return Some((&["?>"], 2));
+        // `<?>` closes at once.
+        return Some((&["?>"], 1));
     }
     match lower.strip_prefix("<!") {
         Some(rest) if rest.starts_with(|c: char| c.is_ascii_alphabetic()) => Some((&[">"], 2)),

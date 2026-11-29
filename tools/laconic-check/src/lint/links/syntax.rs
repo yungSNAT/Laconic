@@ -205,7 +205,7 @@ pub(super) fn definition(chars: &[char], at: usize) -> Option<(String, String, u
         (start + 1, end, end + 1)
     } else {
         let end = (start..chars.len())
-            .find(|&k| chars[k].is_whitespace())
+            .find(|&k| matches!(chars[k], ' ' | '\t' | '\n' | '\r'))
             .unwrap_or(chars.len());
         (start, end, end)
     };
@@ -213,7 +213,7 @@ pub(super) fn definition(chars: &[char], at: usize) -> Option<(String, String, u
     // line; anything else makes the line text, so `[1]: Smith, J. (2020)` defines nothing.
     let spaces = chars[after..]
         .iter()
-        .take_while(|&&c| c != '\n' && c.is_whitespace())
+        .take_while(|&&c| matches!(c, ' ' | '\t' | '\r'))
         .count();
     let rest = after + spaces;
     if !matches!(chars.get(rest), None | Some('\n')) && (spaces == 0 || !title_line(chars, rest)) {

@@ -567,6 +567,9 @@ fn html_blocks_end_and_open_where_commonmark_says() {
         // 4.6: a type 6 or 7 block runs to a blank line, so a list item in it defines nothing.
         ("<div>\n- [a]: x.md\n\n[x][a]\n", &["broken-anchor"][..]),
         ("<b>\n- [a]: x.md\n\n[x][a]\n", &["broken-anchor"]),
+        // Guards: such a block ends with the list item or alert it opened in.
+        ("- <div>\n- [a]: x.md\n\n[x][a]\n", &[]),
+        ("> [!NOTE]\n> <div>\n- [a]: x.md\n\n[x][a]\n", &[]),
         // 5.2: a block may open on a list item's marker line, and ends inside that item.
         ("- <pre>\n  [x](#nowhere)\n  </pre>\n", &[]),
         ("- <pre>\n  x\n  </pre>\n  [a]: x.md\n\n[x][a]\n", &[]),

@@ -166,6 +166,8 @@ fn html_blocks_of_types_1_to_5_read_as_commonmark_does() {
         // A block never closed is raw HTML to the end: it holds no links or definitions.
         ("<pre>\n[a]: x.md\n[x][b] [y](#nowhere)\n", &[]),
         ("<script>\n<a href=\"gone.md\">\n", &[]),
+        // Indented 4 columns, the tag continues the paragraph and opens no block.
+        ("text\n    <pre>\n\n[x](#nowhere)\n", &["broken-anchor"]),
         // A block that opens and closes in a list item or an alert ends there, so a
         // definition may follow it.
         (

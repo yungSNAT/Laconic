@@ -156,17 +156,17 @@ pub(super) fn title_line(chars: &[char], at: usize) -> bool {
     })
 }
 
-/// A reference definition, `[label]: target`, opening the line at `at` (up to 3 spaces in,
-/// after a list item's marker if it has one): its label, target and the target's start. A
-/// marker may sit any distance in, as a nested item's does; the caller refuses a line that is
-/// indented code.
+/// A reference definition, `[label]: target`, opening the line at `at` after its indent and a
+/// list item's marker if it has one: its label, target and the target's start. The caller
+/// refuses a line that is indented code, so the indent, however deep, is its list item's or a
+/// paragraph line's, which CommonMark strips.
 pub(super) fn definition(chars: &[char], at: usize) -> Option<(String, String, usize)> {
     let lead = chars[at..]
         .iter()
         .take_while(|&&c| matches!(c, ' ' | '\t'))
         .count();
     let head: String = chars[at + lead..].iter().take(16).collect();
-    let at = crate::lint::list_marker_width(&head).map_or(at, |width| at + lead + width);
+    let at = at + lead + crate::lint::list_marker_width(&head).unwrap_or(0);
     let indent = chars[at..]
         .iter()
         .take(4)

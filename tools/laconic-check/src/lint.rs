@@ -869,12 +869,21 @@ fn scan(
         // An HTML block of types 1 to 5 runs, blank lines included, to the line that meets its
         // end condition, whether it opened on that line or earlier. One opened inside an alert
         // or a list item ends with it: at the first line outside the alert, or the first line
-        // that is not blank and starts left of the item's content.
+        // that is not blank and starts left of the item's content. That line opens a new block.
         let (in_alert, item) = html_in;
-        if (in_alert && !alert)
-            || item.is_some_and(|column| !trimmed.is_empty() && columns < column)
+        if html_end.is_some()
+            && ((in_alert && !alert)
+                || item.is_some_and(|column| !trimmed.is_empty() && columns < column))
         {
             html_end = None;
+            paragraph.flush(
+                &mut findings,
+                &mut document,
+                project,
+                include_opt_in,
+                prose.as_deref_mut(),
+            );
+            fresh = true;
         }
         let lower = if html_end.is_some() || (!code_line && trimmed.starts_with('<')) {
             trimmed.to_ascii_lowercase()

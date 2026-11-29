@@ -885,7 +885,9 @@ fn scan(
             );
             fresh = true;
         }
-        let lower = if html_end.is_some() || (!code_line && trimmed.starts_with('<')) {
+        // A block opens only up to 3 columns into its container, after paragraph text too.
+        let opens_here = columns < list_indent.unwrap_or(0) + 4 && trimmed.starts_with('<');
+        let lower = if html_end.is_some() || opens_here {
             trimmed.to_ascii_lowercase()
         } else {
             String::new()

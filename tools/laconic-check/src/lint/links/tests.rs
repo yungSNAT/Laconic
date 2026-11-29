@@ -92,6 +92,21 @@ fn code_spans_fences_and_escapes_hold_no_links() {
 }
 
 #[test]
+fn a_bracket_with_no_opener_starts_no_link() {
+    // CommonMark 6.3: link text is enclosed in square brackets, so a `](` with no `[` before
+    // it, or only one inside a code span, opens no inline link.
+    for text in [
+        "Then x](#nowhere) y.\n",
+        "a) b](#nowhere)\n",
+        "`[`x](#nowhere)\n",
+    ] {
+        assert!(names(text, None).is_empty(), "{text:?}");
+    }
+    // A guard: an image's `[` opens its text.
+    assert_eq!(names("Then ![x](#nowhere) y.\n", None), ["broken-anchor"]);
+}
+
+#[test]
 fn a_bracket_inside_a_code_span_closes_no_link_text() {
     // Code spans bind tighter than link brackets (CommonMark 6.3), so the `]` in the span
     // leaves `[a `]` b]` as the text of a reference link to the undefined `c`.
@@ -388,6 +403,8 @@ fn unclosed_links_and_definitions_are_read_in_linear_time() {
         ("", "[a\n"),
         ("", "x][a] "),
         ("", "[a]: <b\n"),
+        ("", "[a]: b \"c\n"),
+        ("", "[a]: b\n'c\n"),
         ("", "](<a "),
         ("", "`a` <!-- c --> [b](#x) "),
         ("", "<!-- c -->\n[b](#x)\n"),

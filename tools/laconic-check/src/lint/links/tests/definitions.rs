@@ -482,3 +482,51 @@ fn a_fence_line_that_closes_an_html_block_opens_no_fence() {
     let text = "<pre>\n``` </pre>\n\n[x](#nowhere)\n";
     assert_eq!(names(text, None), ["broken-anchor"]);
 }
+
+#[test]
+fn only_spaces_or_tabs_may_follow_a_title_or_a_target() {
+    // CommonMark 4.7: no character but spaces or tabs may follow the title; 2.1 counts a
+    // no-break space as Unicode whitespace, not a space. 6.3: a destination holds no ASCII
+    // control character, so a form feed or vertical tab ends it and is a further character.
+    for text in [
+        "[a]: x.md \"T\"\u{a0}\n\n[x][a]\n",
+        "[a]: x.md\u{c}\n\n[x][a]\n",
+        "[a]: x.md\u{b}more\n\n[x][a]\n",
+    ] {
+        assert_eq!(names(text, None), ["broken-anchor"], "{text:?}");
+    }
+    // A guard: a tab after the title.
+    assert!(names("[a]: x.md \"T\"\t\n\n[x][a]\n", None).is_empty());
+}
+
+#[test]
+fn a_definition_takes_at_most_one_title() {
+    // CommonMark 4.7: a quoted line after a definition's title is paragraph text, which the
+    // next definition cannot interrupt.
+    for text in [
+        "[a]: x.md \"T\"\n\"U\"\n[b]: y.md\n\n[x][b]\n",
+        "[a]: x.md\n\"T\"\n\"U\"\n[b]: y.md\n\n[x][b]\n",
+    ] {
+        assert_eq!(names(text, None), ["broken-anchor"], "{text:?}");
+    }
+    // A guard: a title on the next line, then a definition (Example 217).
+    assert!(names("[a]: x.md\n\"T\"\n[b]: y.md\n\n[x][b]\n", None).is_empty());
+}
+
+#[test]
+fn a_title_may_run_on_to_later_lines() {
+    // CommonMark 4.7, Example 196: a title may span lines, none of them blank.
+    for text in [
+        "[a]: x.md \"Open\ntitle\"\n\n[x][a]\n",
+        "[a]: x.md\n'Open\ntitle'\n[b]: y.md\n\n[x][a] [y][b]\n",
+    ] {
+        assert!(names(text, None).is_empty(), "{text:?}");
+    }
+    // Guards: a definition inside a title is title text, and a title never closed is no title.
+    for text in [
+        "[a]: x.md \"T\n[b]: y.md\nU\"\n\n[x][b]\n",
+        "[a]: x.md \"Open\nnever closed\n\n[x][a]\n",
+    ] {
+        assert_eq!(names(text, None), ["broken-anchor"], "{text:?}");
+    }
+}

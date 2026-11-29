@@ -9,7 +9,7 @@ fn a_definition_cannot_interrupt_a_paragraph() {
     let folder = workspace.folder_of(&root.join("README.md")).unwrap();
     let place = Some((&workspace, folder.as_path()));
     // A line shaped like a definition inside a paragraph is prose, and defines nothing.
-    assert!(names("Intro line.\n[Note]: read this first.\n", place).is_empty());
+    assert!(names("Intro line.\n[Note]: read.md\n", place).is_empty());
     assert_eq!(
         names("Intro line.\n[Note]: x.md\n\nSee [a][note].\n", place),
         ["broken-anchor"]
@@ -42,7 +42,7 @@ fn a_definition_opens_only_after_a_block_that_has_ended() {
         "<script>\n\n",
         "#hashtag",
     ] {
-        let text = format!("{before}\n[Note]: read this.\n");
+        let text = format!("{before}\n[Note]: read.md\n");
         assert!(names(&text, place).is_empty(), "{before:?}");
     }
     // A heading, thematic break, setext underline, fence, indented code or closed HTML block
@@ -76,8 +76,8 @@ fn definitions_after_blocks_read_as_commonmark_does() {
     let place = Some((&workspace, folder.as_path()));
     // Each input's result as a CommonMark renderer reads its definitions.
     for (text, expected) in [
-        ("<b>Note</b> text\n[Note]: read this.\n", &[][..]),
-        ("| a | b |\n[Note]: read this.\n", &[]),
+        ("<b>Note</b> text\n[Note]: read.md\n", &[][..]),
+        ("| a | b |\n[Note]: read.md\n", &[]),
         (
             "<div>\nx\n</div>\n\n[a]: gone.md\n\n[x][a]\n",
             &["broken-link"],
@@ -87,13 +87,13 @@ fn definitions_after_blocks_read_as_commonmark_does() {
             "---\ntitle: x\n---\n[a]: gone.md\n\n[x][a]\n",
             &["broken-link"],
         ),
-        ("- item\n[Note]: read this.\n", &[]),
+        ("- item\n[Note]: read.md\n", &[]),
         ("```\ncode\n```\n[a]: gone.md\n\n[x][a]\n", &["broken-link"]),
         (
             "Para\n<!-- c -->\n[a]: gone.md\n\n[x][a]\n",
             &["broken-link"],
         ),
-        ("Para\n<div>\n[Note]: read this.\n", &[]),
+        ("Para\n<div>\n[Note]: read.md\n", &[]),
         (
             "<PRE>x</script>\n[a]: gone.md\n\n[x][a]\n",
             &["broken-link"],
@@ -101,8 +101,8 @@ fn definitions_after_blocks_read_as_commonmark_does() {
         ("    <!-- x -->\n[a]: gone.md\n\n[x][a]\n", &["broken-link"]),
         ("# Heading\n[a]: gone.md\n\n[x][a]\n", &["broken-link"]),
         ("Title\n===\n[a]: gone.md\n\n[x][a]\n", &["broken-link"]),
-        ("> Quoted\n[Note]: read this.\n", &[]),
-        ("<div>\n</div>\n[Note]: read this.\n", &[]),
+        ("> Quoted\n[Note]: read.md\n", &[]),
+        ("<div>\n</div>\n[Note]: read.md\n", &[]),
         (
             "[a]: x.md\n[b]: gone.md\n\n[1][a] [2][b]\n",
             &["broken-link"],
@@ -115,7 +115,7 @@ fn definitions_after_blocks_read_as_commonmark_does() {
             "[a]: x.md\nProse here.\n[b]: gone.md\n\n[2][b]\n",
             &["broken-anchor"],
         ),
-        ("Intro line.\n[Note]: read this first.\n", &[]),
+        ("Intro line.\n[Note]: read.md\n", &[]),
         ("[t][a]\n\n[a]:\nmissing.md\n", &["broken-link"]),
         ("[a](<#x\ny>)\n", &[]),
         ("## The `&nbsp;` entity\n\n[e](#the-nbsp-entity)\n", &[]),
@@ -396,6 +396,45 @@ fn a_bare_label_takes_only_a_line_that_is_one_angle_bracket_target() {
 fn a_tab_before_a_nested_marker_is_its_indent() {
     // CommonMark 2.2: a tab advances to the next multiple of 4 columns.
     assert!(names("- a\n\n\t- [b]: gone.md\n\n[x][b]\n", None).is_empty());
+}
+
+#[test]
+fn only_spaces_or_a_title_may_follow_a_definition_target() {
+    let root = tree("target-tail", &[("README.md", "")]);
+    let workspace = Workspace::new(&root).unwrap();
+    let folder = workspace.folder_of(&root.join("README.md")).unwrap();
+    let place = Some((&workspace, folder.as_path()));
+    for (text, expected) in [
+        // CommonMark 4.7: no further character may follow the title or, without one, the
+        // target, so each line is item or paragraph text and defines nothing.
+        ("- [BREAKING]: removed the old flag\n", &[] as &[&str]),
+        ("- [1]: Smith, J. (2020)\n", &[]),
+        ("[BREAKING]: removed the old flag\n", &[]),
+        ("[1]: Smith, J. (2020)\n", &[]),
+        // A title after a space, or trailing spaces, still ends a definition.
+        ("- [a]: gone.md \"Title\"\n\n[x][a]\n", &["broken-link"]),
+        ("- [a]: gone.md   \n\n[x][a]\n", &["broken-link"]),
+        ("[a]: <gone.md> 'Title'\n\n[x][a]\n", &["broken-link"]),
+        ("[a]: gone.md (Title)  \n\n[x][a]\n", &["broken-link"]),
+    ] {
+        assert_eq!(names(text, place), expected, "{text:?}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_list_item_label_takes_its_target_from_the_next_line() {
+    // CommonMark 4.7 and 5.2: the marker is not part of the label line, so the item's next
+    // line, one `<target>`, is the target.
+    let root = tree("item-label", &[("README.md", "")]);
+    let workspace = Workspace::new(&root).unwrap();
+    let folder = workspace.folder_of(&root.join("README.md")).unwrap();
+    let place = Some((&workspace, folder.as_path()));
+    assert_eq!(
+        names("- [a]:\n  <gone.md>\n\n[x][a]\n", place),
+        ["broken-link"]
+    );
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]

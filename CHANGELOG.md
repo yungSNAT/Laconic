@@ -67,7 +67,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### laconic-check: fixed
 
-- `broken-link` and `broken-anchor` read reference definitions as CommonMark does: a title line must close on its own line with nothing after it, a bare label takes an `<target>` from the next line, a list item may hold a definition, and a line of `=` with no paragraph above, or an indented line after a hard break or table row, no longer lets the next line define.
+- `broken-link` and `broken-anchor` read more reference definitions as CommonMark does: a bare label takes an `<target>` from the next line, a list item may hold a definition (after paragraph text, only a bullet or an item numbered 1, and never one indented 4 spaces or more), and a line of `=` with no paragraph above, or an indented line after a hard break or table row, no longer lets the next line define. A title on the line after a definition is read only when it closes on that line with nothing after it; a title that runs on to later lines, which CommonMark allows, is a known limit.
 - The opt-in rules take time in proportion to a paragraph's length: `ai-placeholder` compared each character with every link in its paragraph, so a single paragraph of 16,000 lines of links took about a minute in a release build.
 - `ai-placeholder` reads a link's destination and title as CommonMark does, so a `[TODO]` or `[TBD]` link label is no longer flagged when its title holds `)` or is parenthesised, its destination is in angle brackets with a space, or its destination holds balanced parentheses.
 

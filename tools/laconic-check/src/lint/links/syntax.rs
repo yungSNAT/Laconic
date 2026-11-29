@@ -137,7 +137,8 @@ pub(super) fn inline_target(chars: &[char], from: usize) -> Option<(String, usiz
 }
 
 /// Whether the line at `at` is a whole link title: text in quotes or parentheses with nothing
-/// but spaces after it on its line. A title left open at the line's end is not read as one.
+/// but spaces after it on its line. CommonMark lets a title run on to later lines; this reads
+/// only one line, a known limit, so a title left open at the line's end is not read as one.
 pub(super) fn title_line(chars: &[char], at: usize) -> bool {
     let Some(&open) = chars.get(at).filter(|c| matches!(c, '"' | '\'' | '(')) else {
         return false;
@@ -158,9 +159,17 @@ pub(super) fn title_line(chars: &[char], at: usize) -> bool {
 /// A reference definition, `[label]: target`, opening the line at `at` (up to 3 spaces in,
 /// after a list item's marker if it has one): its label, target and the target's start.
 pub(super) fn definition(chars: &[char], at: usize) -> Option<(String, String, usize)> {
-    let lead = chars[at..].iter().take_while(|&&c| c == ' ').count();
+    // A marker indented 4 spaces or more opens indented code, not a list item.
+    let lead = chars[at..]
+        .iter()
+        .take(4)
+        .take_while(|&&c| c == ' ')
+        .count();
     let head: String = chars[at + lead..].iter().take(16).collect();
-    let at = crate::lint::list_marker_width(&head).map_or(at, |width| at + lead + width);
+    let at = match crate::lint::list_marker_width(&head) {
+        Some(width) if lead <= 3 => at + lead + width,
+        _ => at,
+    };
     let indent = chars[at..]
         .iter()
         .take(4)

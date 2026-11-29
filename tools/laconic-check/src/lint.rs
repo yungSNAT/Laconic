@@ -897,7 +897,16 @@ fn scan(
             });
             continue;
         }
-        if trimmed.is_empty() || is_tag_line(trimmed) || trimmed.starts_with('>') {
+        // A definition's label alone on its line may take an `<target>` from the next line.
+        let awaits_target = paragraph.lines.last().is_some_and(|(_, line)| {
+            let line: String = line.iter().collect();
+            let line = line.trim();
+            line.starts_with('[') && line.ends_with("]:")
+        });
+        if trimmed.is_empty()
+            || (is_tag_line(trimmed) && !awaits_target)
+            || trimmed.starts_with('>')
+        {
             // A line of HTML or a quotation can still hold a link that leads nowhere.
             if include_opt_in && !trimmed.is_empty() && prose.is_none() {
                 let chars: Vec<char> = raw.chars().collect();
@@ -937,6 +946,7 @@ fn scan(
         } else {
             list_marker_width(trimmed)
         };
+        let was_in_list = list_indent.is_some();
         if let Some(width) = marker_width {
             list_indent = Some(columns + width);
         } else if paragraph.lines.is_empty() && indent == 0 {
@@ -948,12 +958,6 @@ fn scan(
         // breaks, setext underlines and indented code lines are one line each; a list item
         // opens a block that its wrapped lines continue.
         let indented_code = paragraph.lines.is_empty() && indent >= 4 && !in_list;
-        // A definition's label alone on its line may take an `<target>` from the next line.
-        let awaits_target = paragraph.lines.last().is_some_and(|(_, line)| {
-            let line: String = line.iter().collect();
-            let line = line.trim();
-            line.starts_with('[') && line.ends_with("]:")
-        });
         let single_line = trimmed.starts_with('#')
             || trimmed.starts_with('|')
             || (trimmed.starts_with('<') && !awaits_target)
@@ -992,8 +996,12 @@ fn scan(
             labels = (0, 0);
         }
         if paragraph.lines.is_empty() {
-            // A list item opens a block of its own, so its first line may define.
-            paragraph.can_define = fresh || (list_item && html_end.is_none());
+            // A list item opens a block of its own, so its first line may define. After paragraph
+            // text, only a bullet or an item numbered 1 opens a list, unless it is a sibling in a
+            // list already open.
+            let digits: String = trimmed.chars().take_while(char::is_ascii_digit).collect();
+            let opens = was_in_list || digits.is_empty() || digits.parse::<u32>() == Ok(1);
+            paragraph.can_define = fresh || (list_item && html_end.is_none() && opens);
         }
         paragraph.push(raw, line_no);
         // A hard line break (two trailing spaces or a backslash) also ends the run, and so, for

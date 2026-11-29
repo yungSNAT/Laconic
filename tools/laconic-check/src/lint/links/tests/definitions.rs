@@ -188,7 +188,8 @@ fn html_blocks_of_types_1_to_5_read_as_commonmark_does() {
 #[test]
 fn a_pre_block_keeps_its_html_links() {
     // Inside `<pre>` an HTML tag still renders, so its `href` and `src` are links; Markdown is
-    // not read there, and `<script>` renders neither (the last case is a guard).
+    // not read there. The tag that opens `<script>` loads its `src`, but its body renders
+    // nothing (the last case is a guard).
     let root = tree("pre-links", &[("README.md", "")]);
     let workspace = Workspace::new(&root).unwrap();
     let folder = workspace.folder_of(&root.join("README.md")).unwrap();
@@ -199,6 +200,7 @@ fn a_pre_block_keeps_its_html_links() {
             &["broken-link"][..],
         ),
         ("<pre>\n<img src=\"gone.png\">\n</pre>\n", &["broken-link"]),
+        ("<script src=\"gone.js\"></script>\n", &["broken-link"]),
         ("<script>\n<a href=\"gone.md\">x</a>\n", &[]),
     ] {
         assert_eq!(names(text, place), expected, "{text:?}");

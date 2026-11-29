@@ -807,6 +807,8 @@ fn scan(
     let mut html_end: Option<&[&str]> = None;
     // Where that block opened: in an alert, and in the list item whose content column is given.
     let mut html_in: (bool, Option<usize>) = (false, None);
+    // Whether that block is `<pre>`, whose HTML tags still render, and the lines of raw HTML.
+    let (mut html_pre, mut html_lines) = (false, Vec::new());
     let mut list_indent = None;
     // The indent and length of the current run of bold-label bullets.
     let mut labels = (0, 0);
@@ -879,8 +881,8 @@ fn scan(
         } else {
             String::new()
         };
-        // Whether the line is raw HTML, which holds no Markdown links, and whether it ends the
-        // block.
+        // Whether the line is raw HTML, which holds no Markdown links (`Some`, holding whether
+        // its HTML tags render), and whether it ends the block.
         let (raw_html, html_ended) = match html_end
             .map(|ends| (ends, 0))
             .or_else(|| html_block_end(&lower))
@@ -888,15 +890,17 @@ fn scan(
             Some((ends, from)) => {
                 if html_end.is_none() {
                     html_in = (alert, list_indent.filter(|&column| columns >= column));
+                    html_pre = lower.starts_with("<pre");
                 }
                 let met = ends.iter().any(|end| lower[from..].contains(end));
                 html_end = (!met).then_some(ends);
-                (true, met)
+                html_lines.push(line_no);
+                (Some(html_pre), met)
             }
-            None => (false, false),
+            None => (None, false),
         };
-        // A fence line inside the block is raw HTML too.
-        if html_end.is_none() && (trimmed.starts_with("```") || trimmed.starts_with("~~~")) {
+        // A fence line inside the block, or the one that closes it, is raw HTML too.
+        if raw_html.is_none() && (trimmed.starts_with("```") || trimmed.starts_with("~~~")) {
             paragraph.flush(
                 &mut findings,
                 &mut document,
@@ -913,9 +917,15 @@ fn scan(
         }
         if trimmed.is_empty() || is_tag_line(trimmed) || trimmed.starts_with('>') {
             // A line of HTML or a quotation can still hold a link that leads nowhere.
-            if include_opt_in && !trimmed.is_empty() && prose.is_none() && !raw_html {
+            if include_opt_in && !trimmed.is_empty() && prose.is_none() {
                 let chars: Vec<char> = raw.chars().collect();
-                document.links.collect(&chars, true, |k| (line_no, k + 1));
+                match raw_html {
+                    None => document.links.collect(&chars, true, |k| (line_no, k + 1)),
+                    Some(true) => document
+                        .links
+                        .collect_attributes(&chars, |k| (line_no, k + 1)),
+                    Some(false) => {}
+                }
             }
             // A blank line ends the paragraph; a line of HTML tags holds no prose, and other
             // block quotations and an alert's marker line are not original prose.
@@ -1003,7 +1013,7 @@ fn scan(
             paragraph.can_define = fresh;
         }
         paragraph.push(raw, line_no);
-        paragraph.raw_html |= raw_html;
+        paragraph.raw_html = paragraph.raw_html.or(raw_html);
         // A hard line break (two trailing spaces or a backslash) also ends the run, and so, for
         // the opt-in link rules only, does the end of an HTML block.
         if single_line
@@ -1038,7 +1048,7 @@ fn scan(
     // Rules that compare paragraphs report once the whole document is read.
     findings.extend(document.findings(include_opt_in));
     if include_opt_in {
-        let comments = links::comment_spans(text);
+        let comments = links::comment_spans(text, &html_lines);
         findings.retain(|f| {
             f.rule != RuleId::ReferenceShape || !links::in_comment(&comments, (f.line, f.column))
         });
@@ -1381,8 +1391,9 @@ struct Paragraph {
     lines: Vec<(usize, Vec<char>)>,
     /// Whether a link reference definition may open the first line.
     can_define: bool,
-    /// Whether a line is raw HTML, so the paragraph holds no Markdown links.
-    raw_html: bool,
+    /// Whether a line is raw HTML, so the paragraph holds no Markdown links, and if so whether
+    /// its HTML tags render, as in `<pre>`.
+    raw_html: Option<bool>,
 }
 
 impl Paragraph {
@@ -1422,10 +1433,16 @@ impl Paragraph {
         }
         let (masked, doubles) = mask(&self.chars, true);
         document.collect(&masked, |column| self.at(column));
-        if include_opt_in && !self.raw_html {
-            document
-                .links
-                .collect(&self.chars, self.can_define, |k| self.at(k + 1));
+        if include_opt_in {
+            match self.raw_html {
+                None => document
+                    .links
+                    .collect(&self.chars, self.can_define, |k| self.at(k + 1)),
+                Some(true) => document
+                    .links
+                    .collect_attributes(&self.chars, |k| self.at(k + 1)),
+                Some(false) => {}
+            }
         }
         let mut found = Vec::new();
         // Once a span holds code, an HTML tag or a link, its marks may belong to them, and so

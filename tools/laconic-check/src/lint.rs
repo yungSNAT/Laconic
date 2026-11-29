@@ -4026,6 +4026,26 @@ mod tests {
     }
 
     #[test]
+    fn a_paragraph_after_a_nested_item_keeps_its_fixes() {
+        // CommonMark 5.2: after a blank line, a line sits in the deepest open item whose content
+        // its indent reaches, so each pair of lines is one paragraph of an outer item.
+        let fixes = |text: &str| -> Vec<String> {
+            lint(text)
+                .into_iter()
+                .filter_map(|f| f.fix.map(|fix| fix.new))
+                .collect()
+        };
+        assert_eq!(
+            fixes("- a\n  - b\n    - c\n\n    We will organize the\n    colors soon.\n"),
+            ["organise", "colours"]
+        );
+        assert_eq!(
+            fixes("- Outer\n    - nested\n\n    Continuation\n    wraps the colors.\n"),
+            ["colours"]
+        );
+    }
+
+    #[test]
     fn finds_phrases_split_by_a_line_wrap() {
         let at = |text: &str| -> Vec<(usize, usize, &'static str)> {
             lint(text)

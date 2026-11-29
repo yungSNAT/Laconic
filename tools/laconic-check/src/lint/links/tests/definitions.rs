@@ -178,7 +178,7 @@ fn titles_targets_and_list_items_read_as_commonmark_does() {
         // break or a table row continues it: neither ends a block.
         ("===\n[a]: gone.md\n\n[x][a]\n", &["broken-anchor"]),
         (
-            "Hard break\\n    more\n[a]: gone.md\n\n[x][a]\n",
+            "Hard break\\\n    more\n[a]: gone.md\n\n[x][a]\n",
             &["broken-anchor"],
         ),
         (
@@ -209,9 +209,9 @@ fn a_list_marker_indented_4_spaces_is_code_and_defines_nothing() {
 
 #[test]
 fn after_a_paragraph_only_a_bullet_or_an_item_numbered_1_may_define() {
-    // CommonMark 5.3: an ordered item numbered other than 1 cannot interrupt a paragraph. A
-    // sibling item of a list already open is no interruption (a guard: it passes before the
-    // fix too).
+    // CommonMark 5.2, exception b: an ordered item numbered other than 1 cannot interrupt a
+    // paragraph. A sibling item of a list already open is no interruption (a guard: it passes
+    // before the fix too).
     assert_eq!(
         names("Para\n2. [a]: gone.md\n\n[x][a]\n", None),
         ["broken-anchor"]
@@ -248,7 +248,7 @@ fn a_nested_list_marker_is_measured_from_its_parent_item() {
 #[test]
 fn only_a_sibling_of_an_open_item_skips_the_numbered_1_rule() {
     // A marker at the parent's content column is nested, so `2.` cannot interrupt the item's
-    // paragraph (5.3); a line indented less than the item's content after a blank line ends
+    // paragraph (5.2, exception b); a line indented less than the item's content after a blank line ends
     // the list, so the next `2.` interrupts a paragraph too.
     assert_eq!(
         names("- a\n  2. [b]: gone.md\n\n[x][b]\n", None),
@@ -273,4 +273,50 @@ fn a_line_that_opens_an_html_block_is_no_target() {
     // A guard: the definition before the bare label stays defined, here and once raw HTML
     // blocks are read.
     assert!(names("[b]: ok.md\n[a]:\n<pre>\n</pre>\n\n[x][b]\n", None).is_empty());
+}
+
+#[test]
+fn a_line_after_a_blank_sits_in_the_deepest_item_its_indent_reaches() {
+    // CommonMark 5.2: `See` is 4 in, left of `c`'s content but at `b`'s, so the 2 lines are one
+    // paragraph of `b` and both links are read.
+    assert_eq!(
+        names(
+            "- a\n  - b\n    - c\n\n    See [x](#nowhere) and\n    [y](#gone).\n",
+            None
+        ),
+        ["broken-anchor", "broken-anchor"]
+    );
+    // `para` is in `a`, so the definition 2 past `a`'s content is a paragraph of `a`, not code.
+    assert!(names("- a\n  - b\n\n  para\n\n    [c]: gone.md\n\n[x][c]\n", None).is_empty());
+}
+
+#[test]
+fn a_marker_4_past_the_content_after_paragraph_text_continues_it() {
+    // CommonMark 4.4 and 5.2: indented code cannot interrupt a paragraph, so these lines are
+    // paragraph text, not items, and define nothing.
+    assert_eq!(
+        names("Para\n    - [a]: gone.md\n\n[x][a]\n", None),
+        ["broken-anchor"]
+    );
+    assert_eq!(
+        names("- a\n      - [b]: gone.md\n\n[x][b]\n", None),
+        ["broken-anchor"]
+    );
+}
+
+#[test]
+fn a_bare_label_takes_only_a_line_that_is_one_angle_bracket_target() {
+    // CommonMark 4.7: no further character may follow the title or, without one, the target.
+    assert_eq!(
+        names("[note]:\n<b>bold</b> text\n\n[x][note]\n", None),
+        ["broken-anchor"]
+    );
+    // CommonMark 4.6: an HTML block starts at most 3 spaces in, so this line is the target.
+    assert!(names("[a]:\n    <div>\n\n[x][a]\n", None).is_empty());
+}
+
+#[test]
+fn a_tab_before_a_nested_marker_is_its_indent() {
+    // CommonMark 2.2: a tab advances to the next multiple of 4 columns.
+    assert!(names("- a\n\n\t- [b]: gone.md\n\n[x][b]\n", None).is_empty());
 }

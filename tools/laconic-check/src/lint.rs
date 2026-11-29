@@ -888,14 +888,17 @@ fn scan(
             .or_else(|| html_block_end(&lower))
         {
             Some((ends, from)) => {
-                if html_end.is_none() {
+                let opens = html_end.is_none();
+                if opens {
                     html_in = (alert, list_indent.filter(|&column| columns >= column));
                     html_pre = lower.starts_with("<pre");
                 }
                 let met = ends.iter().any(|end| lower[from..].contains(end));
                 html_end = (!met).then_some(ends);
                 html_lines.push(line_no);
-                (Some(html_pre), met)
+                // The tag that opens a type 1 block, the only type searched from byte 0, renders
+                // too: `<script src>` loads its file.
+                (Some(html_pre || (opens && from == 0)), met)
             }
             None => (None, false),
         };

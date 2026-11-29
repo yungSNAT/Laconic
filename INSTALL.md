@@ -220,7 +220,7 @@ Or keep the folders and switch each skill off with its toggle.
 
 ### Always-on (optional)
 
-Save this as a rule file. For every project, put it in `~/.cline/rules/laconic.md`, Cline's global rules directory, or in `~/Documents/Cline/Rules/laconic.md` (`Documents\Cline\Rules\laconic.md` on Windows), the location its rules page names. For one project, save it as `.clinerules/laconic.md` (or `.cline/rules/laconic.md`) at the project root. A workspace rule wins over a global rule where they conflict, and each rule has a toggle in Cline's Rules panel.
+Save this as a rule file. For every project, put it in `~/.cline/rules/laconic.md` (Cline's global rules directory) or in `~/Documents/Cline/Rules/laconic.md` (`Documents\Cline\Rules\laconic.md` on Windows), the location its rules page names. For one project, save it as `.clinerules/laconic.md` (or `.cline/rules/laconic.md`) at the project root. A workspace rule wins over a global rule where they conflict, and each rule has a toggle in Cline's Rules panel.
 
 ```markdown
 ## Output style
@@ -808,7 +808,7 @@ In the Qoder IDE, add the same text as a rule of type **Always Apply** under **Q
 
 ### Verify
 
-Start a new Qoder CLI session (a project file loads only in a trusted workspace; a running session loads skills with `/skills reload`). Run `/skills` and confirm `laconic` and `laconic-prose` are listed, then run `/memory` and confirm `laconic.md` is listed. In the Qoder IDE, restart it, type `/` to see the loaded skills, and open **Qoder IDE Settings > Rules** to confirm the rule is listed.
+Start a new Qoder CLI session (a project file loads only in a trusted workspace; a running session loads skills with `/skills reload`). Run `/skills` and confirm `laconic` and `laconic-prose` are listed, then run `/memory` and confirm `laconic.md` is listed. In the Qoder IDE, restart it and type `/` to see the loaded skills, then open **Qoder IDE Settings > Rules** to confirm the rule is listed.
 
 ### Update
 

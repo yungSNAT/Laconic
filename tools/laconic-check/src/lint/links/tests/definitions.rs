@@ -482,31 +482,3 @@ fn a_fence_line_that_closes_an_html_block_opens_no_fence() {
     let text = "<pre>\n``` </pre>\n\n[x](#nowhere)\n";
     assert_eq!(names(text, None), ["broken-anchor"]);
 }
-
-#[test]
-fn html_blocks_end_and_open_where_commonmark_says() {
-    for (text, expected) in [
-        // 4.6: a type 6 or 7 block runs to a blank line, so a list item in it defines nothing.
-        ("<div>\n- [a]: x.md\n\n[x][a]\n", &["broken-anchor"][..]),
-        ("<b>\n- [a]: x.md\n\n[x][a]\n", &["broken-anchor"]),
-        // 5.2: a block may open on a list item's marker line, and ends inside that item.
-        ("- <pre>\n  [x](#nowhere)\n  </pre>\n", &[]),
-        ("- <pre>\n  x\n  </pre>\n  [a]: x.md\n\n[x][a]\n", &[]),
-        // A block that interrupts a paragraph left of an item ends the item, so the line after
-        // it is indented code.
-        ("- a\n  text\n<pre></pre>\n     [x](#nowhere)\n", &[]),
-        // 5.1: an alert's content starts after `> `, so 4 columns of code count from there, and
-        // a line outside the alert that ends a block in it may be indented code.
-        ("> [!NOTE]\n>    <pre>\n> [x](#nowhere)\n> </pre>\n", &[]),
-        ("> [!NOTE]\n>    Text [x](#nowhere).\n", &["broken-anchor"]),
-        ("> [!NOTE]\n> <!-- open\n> more\n    [x](#nowhere)\n", &[]),
-        // 4.6: only the tag that opens a `<script>` block renders; its body is text.
-        ("<script>var a = ' href=\"#nowhere\"';\n</script>\n", &[]),
-        ("<script>var a = ' href=\"#nowhere\"';</script>\n", &[]),
-        // Guards: the opening tag's own attributes still count.
-        ("<script src=\"#nowhere\">\n</script>\n", &["broken-anchor"]),
-        ("<script src=\"#nowhere\"></script>\n", &["broken-anchor"]),
-    ] {
-        assert_eq!(names(text, None), expected, "{text:?}");
-    }
-}

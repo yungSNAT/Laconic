@@ -1875,11 +1875,10 @@ fn mask(chars: &[char], lined: &[char], mask_quotes: bool) -> (Vec<char>, Vec<(u
         let blank = |out: &mut Vec<char>, from: usize, to: usize| {
             out[from..to].iter_mut().for_each(|x| *x = ' ')
         };
-        if c == '`'
-            && let Some(end) = find(chars, i + 1, |x| x == '`')
-        {
-            blank(&mut out, i, end + 1);
-            i = end + 1;
+        // Code spans as the link rules pair them, so masking and links agree on what is code.
+        if in_code[i] {
+            out[i] = ' ';
+            i += 1;
             continue;
         }
         if starts_with(chars, i, "http://") || starts_with(chars, i, "https://") {

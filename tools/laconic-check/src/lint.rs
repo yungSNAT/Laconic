@@ -952,6 +952,8 @@ fn scan(
             && paragraph.lines.last().is_some_and(|(_, line)| {
                 let line: String = line.iter().collect();
                 let line = line.trim();
+                // A list item's label line still holds its marker.
+                let line = &line[list_marker_width(line).unwrap_or(0)..];
                 line.starts_with('[') && line.ends_with("]:")
             });
         if trimmed.is_empty()

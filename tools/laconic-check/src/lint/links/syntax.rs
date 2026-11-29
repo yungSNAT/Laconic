@@ -200,14 +200,25 @@ pub(super) fn definition(chars: &[char], at: usize) -> Option<(String, String, u
     while chars.get(start).is_some_and(|c| c.is_whitespace()) {
         start += 1;
     }
-    let (start, end) = if chars.get(start) == Some(&'<') {
-        (start + 1, closing(chars, start + 1, '>', &['<', '\n'])?)
+    let (start, end, after) = if chars.get(start) == Some(&'<') {
+        let end = closing(chars, start + 1, '>', &['<', '\n'])?;
+        (start + 1, end, end + 1)
     } else {
         let end = (start..chars.len())
             .find(|&k| chars[k].is_whitespace())
             .unwrap_or(chars.len());
-        (start, end)
+        (start, end, end)
     };
+    // CommonMark 4.7: only spaces, or a title after at least one, may follow the target on its
+    // line; anything else makes the line text, so `[1]: Smith, J. (2020)` defines nothing.
+    let spaces = chars[after..]
+        .iter()
+        .take_while(|&&c| c != '\n' && c.is_whitespace())
+        .count();
+    let rest = after + spaces;
+    if !matches!(chars.get(rest), None | Some('\n')) && (spaces == 0 || !title_line(chars, rest)) {
+        return None;
+    }
     (end > start).then(|| (label, chars[start..end].iter().collect(), start))
 }
 

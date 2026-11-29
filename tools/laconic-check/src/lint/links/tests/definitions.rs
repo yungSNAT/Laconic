@@ -159,6 +159,8 @@ fn html_blocks_of_types_1_to_5_read_as_commonmark_does() {
         // `<!-->` and `<!--->` are whole comments, so the definition after one is read.
         ("<!-->\n[a]: gone.md\n\n[x][a]\n", &["broken-link"][..]),
         ("<!--->\n[a]: gone.md\n\n[x][a]\n", &["broken-link"]),
+        // `<?>` holds `?>`, so the block is that line alone.
+        ("<?>\n\n[x](#nowhere)\n", &["broken-anchor"]),
         // A fence line inside the block opens no fence, so the links after the block are read.
         ("<pre>\n```\n</pre>\n\n[x](#nowhere)\n", &["broken-anchor"]),
         // A block never closed is raw HTML to the end: it holds no links or definitions.

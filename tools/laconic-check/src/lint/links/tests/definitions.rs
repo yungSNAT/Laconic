@@ -416,10 +416,26 @@ fn only_spaces_or_a_title_may_follow_a_definition_target() {
         ("- [a]: gone.md   \n\n[x][a]\n", &["broken-link"]),
         ("[a]: <gone.md> 'Title'\n\n[x][a]\n", &["broken-link"]),
         ("[a]: gone.md (Title)  \n\n[x][a]\n", &["broken-link"]),
+        // CommonMark ends a target at a space, a tab or the line, not at other whitespace, so
+        // a no-break space and the text after it belong to the one target.
+        ("[a]: gone.md\u{a0}junk\n\n[x][a]\n", &["broken-link"]),
     ] {
         assert_eq!(names(text, place), expected, "{text:?}");
     }
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn text_after_an_angle_target_or_a_title_defines_nothing() {
+    // CommonMark 4.7: an angle-bracket target ends the destination, so text touching it, or
+    // text after a title, makes the line paragraph text.
+    for text in [
+        "[a]: <gone.md>\"Title\"\n\n[x][a]\n",
+        "[a]: <gone.md>text\n\n[x][a]\n",
+        "[a]: gone.md \"Title\" more\n\n[x][a]\n",
+    ] {
+        assert_eq!(names(text, None), ["broken-anchor"], "{text:?}");
+    }
 }
 
 #[test]

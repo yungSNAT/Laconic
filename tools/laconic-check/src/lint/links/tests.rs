@@ -92,6 +92,13 @@ fn code_spans_fences_and_escapes_hold_no_links() {
 }
 
 #[test]
+fn a_bracket_inside_a_code_span_closes_no_link_text() {
+    // Code spans bind tighter than link brackets (CommonMark 6.3), so the `]` in the span
+    // leaves `[a `]` b]` as the text of a reference link to the undefined `c`.
+    assert_eq!(names("[a `]` b][c]\n", None), ["broken-anchor"]);
+}
+
+#[test]
 fn rules_stay_off_without_opt_in() {
     let text = "See [gone](#usage).\n";
     assert!(crate::lint::lint(text).is_empty());
@@ -438,8 +445,8 @@ fn unclosed_links_and_definitions_are_read_in_linear_time() {
 #[test]
 fn a_ladder_of_backtick_runs_is_read_in_linear_time() {
     // Runs of 1, 2, 3 ... backticks, none closed: each once searched the rest of the text for
-    // a run of its length, so 16 times the input took about 64 times as long. Linear time
-    // gives about 16.
+    // a run of its length, so 64 times the input took about 512 times as long. Linear time
+    // gives about 64, under the 256 allowed.
     let ladder = |chars: usize| {
         let mut text = String::new();
         let mut run = 1;
@@ -460,10 +467,10 @@ fn a_ladder_of_backtick_runs_is_read_in_linear_time() {
             .min()
             .unwrap()
     };
-    let (small, large) = (fastest(&ladder(64_000)), fastest(&ladder(1_024_000)));
+    let (small, large) = (fastest(&ladder(16_000)), fastest(&ladder(1_024_000)));
     assert!(
-        large < small * 32,
-        "16 times the input took {:.1} times as long ({small:?} to {large:?})",
+        large < small * 256,
+        "64 times the input took {:.1} times as long ({small:?} to {large:?})",
         large.as_secs_f64() / small.as_secs_f64()
     );
     // Spans still pair runs of equal length, past longer and shorter runs between them.
@@ -494,6 +501,8 @@ fn an_inline_link_ends_at_its_title_and_closing_parenthesis() {
     for text in [
         "[a](#x junk)",
         "[a](#x \"t\" junk)",
+        "[a](<#x>\"t\")",
+        "[a](<#x>(t))",
         "[a](<#x\ny>)",
         "[a]: <#b\nc>",
     ] {

@@ -4051,8 +4051,13 @@ mod tests {
     #[test]
     fn an_escaped_bracket_or_a_bare_close_opens_no_link() {
         // The title after `\]` or a `](` with no `[` is prose, so `us-spelling` reads 'color'.
-        let escaped = r#"See \[note\](x "the color chart")."#;
+        let escaped = r"See \[note\](x (the color chart)).";
         assert_eq!(prose_paragraphs(escaped).concat(), escaped);
+        assert!(
+            rules(escaped).contains(&"us-spelling"),
+            "{:?}",
+            rules(escaped)
+        );
         assert_eq!(
             prose_paragraphs("Then x](b.md) y.").concat(),
             "Then x](b.md) y."

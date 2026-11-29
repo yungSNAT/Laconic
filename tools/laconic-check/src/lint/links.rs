@@ -302,6 +302,27 @@ impl Links {
         }
     }
 
+    /// Records only the HTML `href` and `src` targets in `chars`: raw HTML, such as a line of a
+    /// `<pre>` block, holds no Markdown links, but its tags render.
+    pub(super) fn collect_attributes(
+        &mut self,
+        chars: &[char],
+        at: impl Fn(usize) -> (usize, usize),
+    ) {
+        let mut i = 0;
+        while i < chars.len() {
+            if chars[i] == '='
+                && let Some((text, start, end)) = attribute(chars, i)
+            {
+                let (line, column) = at(start);
+                self.targets.push(Target { text, line, column });
+                i = end;
+            } else {
+                i += 1;
+            }
+        }
+    }
+
     /// The findings for `text`, the whole document: `broken-anchor` always, and `broken-link`
     /// when `place` gives the workspace and the folder of the file `text` came from.
     pub(super) fn findings(

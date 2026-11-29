@@ -3997,9 +3997,9 @@ mod tests {
 
     #[test]
     fn masks_a_paragraph_of_unclosed_links_in_linear_time() {
-        // Each `[` and `](` once scanned to the paragraph's end for its `]` or `)`, so 4 times
-        // a paragraph of unclosed links took about 16 times as long. Linear time gives about 4;
-        // each shape is timed alone, so a fast shape cannot hide a slow one.
+        // Each `[` and `](` once scanned to the paragraph's end for its `]` or `)`, so 16 times
+        // a paragraph of unclosed links took about 256 times as long. Linear time gives about
+        // 16; each shape is timed alone, so a fast shape cannot hide a slow one.
         let slow: Vec<String> = ["[a", "](a", "[a](b c ", "](a(", "[a](b "]
             .iter()
             .filter_map(|unit| {
@@ -4014,10 +4014,10 @@ mod tests {
                         .min()
                         .unwrap()
                 };
-                let (small, large) = (fastest(16_000), fastest(64_000));
-                (large >= small * 8).then(|| {
+                let (small, large) = (fastest(16_000), fastest(256_000));
+                (large >= small * 32).then(|| {
                     format!(
-                        "{unit:?}: 4 times the input took {:.1} times as long ({small:?} to {large:?})",
+                        "{unit:?}: 16 times the input took {:.1} times as long ({small:?} to {large:?})",
                         large.as_secs_f64() / small.as_secs_f64()
                     )
                 })
@@ -4038,13 +4038,35 @@ mod tests {
         );
         assert_eq!(masked("See ![a](b.png)."), format!("See   a{}.", gap(8)));
         assert_eq!(masked("Read [docs](docs.md)."), format!("Read{}.", gap(16)));
-        assert_eq!(masked("Then x](b.md) y."), format!("Then x]{}y.", gap(7)));
         assert_eq!(masked("Your [name](see below)."), "Your [name](see below).");
         assert_eq!(masked("Use [a](<#b\nc>)."), "Use [a](<#b c>).");
         assert_eq!(
             masked("Use [a [b] c](d)."),
             format!("Use  a [b] c{}.", gap(4))
         );
+    }
+
+    #[test]
+    fn an_escaped_bracket_or_a_bare_close_opens_no_link() {
+        // The title after `\]` or a `](` with no `[` is prose, so `us-spelling` reads 'color'.
+        let escaped = r#"See \[note\](x "the color chart")."#;
+        assert_eq!(prose_paragraphs(escaped).concat(), escaped);
+        assert_eq!(
+            prose_paragraphs("Then x](b.md) y.").concat(),
+            "Then x](b.md) y."
+        );
+    }
+
+    #[test]
+    fn a_bracket_inside_a_code_span_opens_and_closes_no_link() {
+        // Code spans bind tighter than link brackets (CommonMark 6.3).
+        let masked = |text: &str| prose_paragraphs(text).concat();
+        let gap = |n: usize| " ".repeat(n);
+        assert_eq!(
+            masked("Press [the `[` key](keys.md) now."),
+            format!("Press  the{}key{}now.", gap(5), gap(11))
+        );
+        assert_eq!(masked("See [a `b](c)` d."), format!("See [a {} d.", gap(7)));
     }
 
     #[test]

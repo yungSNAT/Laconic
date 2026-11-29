@@ -161,7 +161,10 @@ pub(super) fn title_line(chars: &[char], at: usize) -> bool {
 /// marker may sit any distance in, as a nested item's does; the caller refuses a line that is
 /// indented code.
 pub(super) fn definition(chars: &[char], at: usize) -> Option<(String, String, usize)> {
-    let lead = chars[at..].iter().take_while(|&&c| c == ' ').count();
+    let lead = chars[at..]
+        .iter()
+        .take_while(|&&c| matches!(c, ' ' | '\t'))
+        .count();
     let head: String = chars[at + lead..].iter().take(16).collect();
     let at = crate::lint::list_marker_width(&head).map_or(at, |width| at + lead + width);
     let indent = chars[at..]

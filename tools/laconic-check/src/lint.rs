@@ -805,7 +805,8 @@ fn scan(
     let mut fresh = true;
     // The end markers of the HTML block of types 1 to 5 still open.
     let mut html_end: Option<&[&str]> = None;
-    let mut list_indent = None;
+    // The content column of each open list item, outermost first; each is right of the last.
+    let mut items: Vec<usize> = Vec::new();
     // The indent and length of the current run of bold-label bullets.
     let mut labels = (0, 0);
     // Whether the previous line was a block quotation, and whether that quotation is an alert.
@@ -840,7 +841,16 @@ fn scan(
         // Four columns beyond the current list item's content start form indented code.
         let indent = raw.len() - trimmed.len();
         let columns = indent_columns(&raw[..indent]);
-        let code_line = paragraph.lines.is_empty() && columns >= list_indent.unwrap_or(0) + 4;
+        // A marker left of the innermost item's content starts a sibling item. A line that
+        // does not continue a paragraph sits in the deepest item whose content its indent
+        // reaches (CommonMark 5.2), and ends the items it is left of.
+        let left_of_item = items.last().is_some_and(|&content| columns < content);
+        let depth = items.partition_point(|&content| content <= columns);
+        let item = items[..depth].last().copied().unwrap_or(0);
+        if paragraph.lines.is_empty() && !trimmed.is_empty() && fence.is_none() {
+            items.truncate(depth);
+        }
+        let code_line = paragraph.lines.is_empty() && columns >= item + 4;
         let names = if code_line {
             None
         } else {
@@ -865,7 +875,7 @@ fn scan(
         // An HTML block of types 1 to 5 runs, blank lines included, to the line that meets its
         // end condition, whether it opened on that line or earlier. One opened inside an alert
         // or a list item would end with it, so only a line outside both leaves one open.
-        let outside = !alert && (list_indent.is_none() || indent == 0);
+        let outside = !alert && (items.is_empty() || indent == 0);
         let lower = if html_end.is_some() || (!code_line && trimmed.starts_with('<')) {
             trimmed.to_ascii_lowercase()
         } else {
@@ -897,9 +907,14 @@ fn scan(
             });
             continue;
         }
-        // A definition's label alone on its line may take an `<target>` from the next line,
-        // unless that line opens an HTML block that interrupts the paragraph.
-        let awaits_target = !opens_html_block(&lower)
+        // A definition's label alone on its line may take a next line that is one `<target>`
+        // (CommonMark 4.7), unless that line opens an HTML block, which starts at most 3
+        // spaces in and interrupts the paragraph (4.6).
+        let awaits_target = trimmed
+            .strip_prefix('<')
+            .and_then(|target| target.strip_suffix('>'))
+            .is_some_and(|target| !target.contains(['<', '>']))
+            && !(columns < item + 4 && opens_html_block(&lower))
             && paragraph.lines.last().is_some_and(|(_, line)| {
                 let line: String = line.iter().collect();
                 let line = line.trim();
@@ -943,21 +958,19 @@ fn scan(
             fresh = html_ended || (html_end.is_none() && (trimmed.is_empty() || code_line));
             continue;
         }
-        let marker_width = if is_break_line(trimmed) {
+        // A marker 4 or more columns past the content of the item it sits in is indented code,
+        // or paragraph text after a paragraph line (CommonMark 4.4 and 5.2).
+        let marker_width = if is_break_line(trimmed) || columns >= item + 4 {
             None
         } else {
             list_marker_width(trimmed)
         };
-        // A marker left of the open item's content starts a sibling item; a block that starts
-        // left of it, after a blank line or another block, ends the list.
-        let left_of_item = list_indent.is_some_and(|content| columns < content);
         if let Some(width) = marker_width {
-            list_indent = Some(columns + width);
-        } else if paragraph.lines.is_empty() && left_of_item {
-            list_indent = None;
+            items.truncate(depth);
+            items.push(columns + width);
         }
         let list_item = marker_width.is_some();
-        let in_list = list_indent.is_some();
+        let in_list = !items.is_empty();
         // Headings, table rows, lines that open with an HTML tag (`<b>Title</b>`), thematic
         // breaks, setext underlines and indented code lines are one line each; a list item
         // opens a block that its wrapped lines continue.

@@ -184,3 +184,36 @@ fn html_blocks_of_types_1_to_5_read_as_commonmark_does() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_pre_block_keeps_its_html_links() {
+    // Inside `<pre>` an HTML tag still renders, so its `href` and `src` are links; Markdown is
+    // not read there, and `<script>` renders neither (the last case is a guard).
+    let root = tree("pre-links", &[("README.md", "")]);
+    let workspace = Workspace::new(&root).unwrap();
+    let folder = workspace.folder_of(&root.join("README.md")).unwrap();
+    let place = Some((&workspace, folder.as_path()));
+    for (text, expected) in [
+        (
+            "<pre>\n<a href=\"gone.md\">x</a>\n</pre>\n",
+            &["broken-link"][..],
+        ),
+        ("<pre>\n<img src=\"gone.png\">\n</pre>\n", &["broken-link"]),
+        ("<script>\n<a href=\"gone.md\">x</a>\n", &[]),
+    ] {
+        assert_eq!(names(text, place), expected, "{text:?}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_fence_line_inside_an_html_block_hides_no_comment() {
+    let text = "<pre>\n```\n</pre>\n\nText <!-- [x](#nowhere) --> more.\n";
+    assert!(names(text, None).is_empty());
+}
+
+#[test]
+fn a_fence_line_that_closes_an_html_block_opens_no_fence() {
+    let text = "<pre>\n``` </pre>\n\n[x](#nowhere)\n";
+    assert_eq!(names(text, None), ["broken-anchor"]);
+}

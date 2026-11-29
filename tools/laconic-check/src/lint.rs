@@ -1851,19 +1851,22 @@ fn mask(chars: &[char], lined: &[char], mask_quotes: bool) -> (Vec<char>, Vec<(u
     let mut doubles = Vec::new();
     // Each inline link CommonMark reads, found from its `](` in one pass: the target scans stop
     // where another link could begin, so a paragraph of unclosed links is masked in linear
-    // time, and text such as '[your name](see below)' is left for the rules to read.
-    let openers = links::opening_brackets(chars);
+    // time, and text such as '[your name](see below)' is left for the rules to read. A bracket
+    // that is escaped or inside a code span opens and closes no link.
+    let mut in_code = vec![false; chars.len()];
+    for (start, end) in links::code_spans(chars) {
+        in_code[start..end].fill(true);
+    }
+    let openers = links::opening_brackets(chars, &in_code);
     let mut link_of = vec![None; chars.len()];
     let mut end_of = vec![None; chars.len()];
-    for (k, &c) in chars.iter().enumerate() {
-        if c == ']'
+    for (k, &open) in openers.iter().enumerate() {
+        if let Some(open) = open
             && chars.get(k + 1) == Some(&'(')
             && let Some((_, _, end)) = links::inline_target(lined, k + 2)
         {
             end_of[k] = Some(end);
-            if let Some(open) = openers[k] {
-                link_of[open] = Some((k, end));
-            }
+            link_of[open] = Some((k, end));
         }
     }
     let mut i = 0;
@@ -1910,12 +1913,11 @@ fn mask(chars: &[char], lined: &[char], mask_quotes: bool) -> (Vec<char>, Vec<(u
             }
             out[i] = ' ';
         }
-        // A link's `](...)` is markup, and so is the destination of a `](` with no `[`.
+        // A link's `](...)` is markup.
         if c == ']'
             && let Some(end) = end_of[i]
         {
-            let from = if openers[i].is_some() { i } else { i + 1 };
-            blank(&mut out, from, end);
+            blank(&mut out, i, end);
             i = end;
             continue;
         }

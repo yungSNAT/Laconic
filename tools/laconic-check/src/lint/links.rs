@@ -253,7 +253,7 @@ impl Links {
                 .find(|&i| at(i).0 != line)
                 .unwrap_or(chars.len());
         }
-        let openers = opening_brackets(chars);
+        let openers = opening_brackets(chars, &in_code);
         let mut i = 0;
         while i < chars.len() {
             // Only `]` and `=` start anything, so only they are tested for an escape: testing

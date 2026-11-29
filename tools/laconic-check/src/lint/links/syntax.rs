@@ -62,13 +62,13 @@ pub(in crate::lint) fn code_spans(chars: &[char]) -> Vec<(usize, usize)> {
     spans
 }
 
-/// For each unescaped `]` in `chars`, the `[` that opens its bracketed text, allowing nested
-/// brackets; found in one pass, as a search back from each `]` takes time in the square of a
-/// paragraph of unmatched brackets.
-pub(in crate::lint) fn opening_brackets(chars: &[char]) -> Vec<Option<usize>> {
+/// For each unescaped `]` in `chars` outside a code span (`in_code`), the `[` that opens its
+/// bracketed text, allowing nested brackets; found in one pass, as a search back from each `]`
+/// takes time in the square of a paragraph of unmatched brackets.
+pub(in crate::lint) fn opening_brackets(chars: &[char], in_code: &[bool]) -> Vec<Option<usize>> {
     let mut open = Vec::new();
     let mut found = vec![None; chars.len()];
-    for (k, &c) in chars.iter().enumerate() {
+    for (k, &c) in chars.iter().enumerate().filter(|&(k, _)| !in_code[k]) {
         match c {
             '[' if !is_escaped(chars, k) => open.push(k),
             ']' if !is_escaped(chars, k) => found[k] = open.pop(),

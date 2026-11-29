@@ -805,6 +805,10 @@ fn scan(
     let mut fresh = true;
     // The end markers of the HTML block of types 1 to 5 still open.
     let mut html_end: Option<&[&str]> = None;
+    // Where that block opened: in an alert, and in the list item whose content column is given.
+    let mut html_in: (bool, Option<usize>) = (false, None);
+    // Whether that block is `<pre>`, whose HTML tags still render, and the lines of raw HTML.
+    let (mut html_pre, mut html_lines) = (false, Vec::new());
     // The content column of each open list item, outermost first; each is right of the last.
     let mut items: Vec<usize> = Vec::new();
     // The indent and length of the current run of bold-label bullets.
@@ -874,25 +878,55 @@ fn scan(
         }
         // An HTML block of types 1 to 5 runs, blank lines included, to the line that meets its
         // end condition, whether it opened on that line or earlier. One opened inside an alert
-        // or a list item would end with it, so only a line outside both leaves one open.
-        let outside = !alert && (items.is_empty() || indent == 0);
-        let lower = if html_end.is_some() || (!code_line && trimmed.starts_with('<')) {
+        // or a list item ends with it: at the first line outside the alert, or the first line
+        // that is not blank and starts left of the item's content. That line opens a new block,
+        // in the items its indent reaches.
+        let (in_alert, block_item) = html_in;
+        if html_end.is_some()
+            && ((in_alert && !alert)
+                || block_item.is_some_and(|column| !trimmed.is_empty() && columns < column))
+        {
+            html_end = None;
+            items.truncate(depth);
+            paragraph.flush(
+                &mut findings,
+                &mut document,
+                project,
+                include_opt_in,
+                prose.as_deref_mut(),
+            );
+            fresh = true;
+        }
+        // A block opens only up to 3 columns into its container, after paragraph text too.
+        let opens_here = columns < item + 4 && trimmed.starts_with('<');
+        let lower = if html_end.is_some() || opens_here {
             trimmed.to_ascii_lowercase()
         } else {
             String::new()
         };
-        let html_ended = match html_end
+        // Whether the line is raw HTML, which holds no Markdown links (`Some`, holding whether
+        // its HTML tags render), and whether it ends the block.
+        let (raw_html, html_ended) = match html_end
             .map(|ends| (ends, 0))
             .or_else(|| html_block_end(&lower))
         {
             Some((ends, from)) => {
+                let opens = html_end.is_none();
+                if opens {
+                    html_in = (alert, (depth > 0).then_some(item));
+                    html_pre = lower.starts_with("<pre");
+                }
                 let met = ends.iter().any(|end| lower[from..].contains(end));
-                html_end = (!met && (outside || html_end.is_some())).then_some(ends);
-                met
+                html_end = (!met).then_some(ends);
+                html_lines.push(line_no);
+                // The tag that opens a type 1 block, the only type searched from byte 0, renders
+                // too: `<script src>` loads its file.
+                (Some(html_pre || (opens && from == 0)), met)
             }
-            None => false,
+            None => (None, false),
         };
-        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+        // A fence line inside the block, or the one that closes it, is raw HTML too.
+        if raw_html.is_none() && (trimmed.starts_with("```") || trimmed.starts_with("~~~")) {
             paragraph.flush(
                 &mut findings,
                 &mut document,
@@ -927,7 +961,13 @@ fn scan(
             // A line of HTML or a quotation can still hold a link that leads nowhere.
             if include_opt_in && !trimmed.is_empty() && prose.is_none() {
                 let chars: Vec<char> = raw.chars().collect();
-                document.links.collect(&chars, true, |k| (line_no, k + 1));
+                match raw_html {
+                    None => document.links.collect(&chars, true, |k| (line_no, k + 1)),
+                    Some(true) => document
+                        .links
+                        .collect_attributes(&chars, |k| (line_no, k + 1)),
+                    Some(false) => {}
+                }
             }
             // A blank line ends the paragraph; a line of HTML tags holds no prose, and other
             // block quotations and an alert's marker line are not original prose.
@@ -1022,6 +1062,7 @@ fn scan(
                 !code_line && (fresh || (list_item && html_end.is_none() && opens));
         }
         paragraph.push(raw, line_no);
+        paragraph.raw_html = paragraph.raw_html.or(raw_html);
         // A hard line break (two trailing spaces or a backslash) also ends the run, and so, for
         // the opt-in link rules only, does the end of an HTML block.
         if single_line
@@ -1062,7 +1103,7 @@ fn scan(
     // Rules that compare paragraphs report once the whole document is read.
     findings.extend(document.findings(include_opt_in));
     if include_opt_in {
-        let comments = links::comment_spans(text);
+        let comments = links::comment_spans(text, &html_lines);
         findings.retain(|f| {
             f.rule != RuleId::ReferenceShape || !links::in_comment(&comments, (f.line, f.column))
         });
@@ -1217,7 +1258,8 @@ fn html_block_end(lower: &str) -> Option<(&'static [&'static str], usize)> {
         return Some((&["-->"], 2));
     }
     if lower.starts_with("<?") {
-        return Some((&["?>"], 2));
+        // `<?>` closes at once.
+        return Some((&["?>"], 1));
     }
     match lower.strip_prefix("<!") {
         Some(rest) if rest.starts_with(|c: char| c.is_ascii_alphabetic()) => Some((&[">"], 2)),
@@ -1487,6 +1529,9 @@ struct Paragraph {
     lines: Vec<(usize, Vec<char>)>,
     /// Whether a link reference definition may open the first line.
     can_define: bool,
+    /// Whether a line is raw HTML, so the paragraph holds no Markdown links, and if so whether
+    /// its HTML tags render, as in `<pre>`.
+    raw_html: Option<bool>,
 }
 
 impl Paragraph {
@@ -1519,17 +1564,30 @@ impl Paragraph {
         if self.lines.is_empty() {
             return;
         }
+        // The spaces lint joins lines with, read as line breaks for the link syntax.
+        let lined: Vec<char> = (0..self.chars.len())
+            .map(|k| match self.origin.get(k + 1) {
+                Some(next) if self.chars[k] == ' ' && next.0 != self.origin[k].0 => '\n',
+                _ => self.chars[k],
+            })
+            .collect();
         if let Some(out) = prose {
-            out.push(mask(&self.chars, false).0.iter().collect());
+            out.push(mask(&self.chars, &lined, false).0.iter().collect());
             *self = Self::default();
             return;
         }
-        let (masked, doubles) = mask(&self.chars, true);
+        let (masked, doubles) = mask(&self.chars, &lined, true);
         document.collect(&masked, |column| self.at(column));
         if include_opt_in {
-            document
-                .links
-                .collect(&self.chars, self.can_define, |k| self.at(k + 1));
+            match self.raw_html {
+                None => document
+                    .links
+                    .collect(&self.chars, self.can_define, |k| self.at(k + 1)),
+                Some(true) => document
+                    .links
+                    .collect_attributes(&self.chars, |k| self.at(k + 1)),
+                Some(false) => {}
+            }
         }
         let mut found = Vec::new();
         // Once a span holds code, an HTML tag or a link, its marks may belong to them, and so
@@ -1557,13 +1615,6 @@ impl Paragraph {
         let mut joined = Vec::new();
         check_line(&masked, 0, &mut joined);
         if include_opt_in {
-            // The spaces lint joins lines with, read as line breaks for the link syntax.
-            let lined: Vec<char> = (0..self.chars.len())
-                .map(|k| match self.origin.get(k + 1) {
-                    Some(next) if self.chars[k] == ' ' && next.0 != self.origin[k].0 => '\n',
-                    _ => self.chars[k],
-                })
-                .collect();
             substance::check(&masked, &self.chars, &lined, &mut joined);
             refs::check(&self.chars, &mut joined);
         }
@@ -1965,21 +2016,41 @@ fn check_residue(chars: &[char], line: usize, findings: &mut Vec<Finding>) {
 /// Replaces protected spans with spaces, keeping columns. When `mask_quotes` is true, short
 /// quoted spans are also blanked (for style linting); prose metrics keep inline quotes so
 /// quoted sentences are counted accurately. Returns the masked line and the 0-based indexes of
-/// each double-quoted span's opening and closing marks.
-fn mask(chars: &[char], mask_quotes: bool) -> (Vec<char>, Vec<(usize, usize)>) {
+/// each double-quoted span's opening and closing marks. `lined` is `chars` with each space that
+/// joins 2 lines read as a line break, as the link syntax needs.
+fn mask(chars: &[char], lined: &[char], mask_quotes: bool) -> (Vec<char>, Vec<(usize, usize)>) {
     let mut out = chars.to_vec();
     let mut doubles = Vec::new();
+    // Each inline link CommonMark reads, found from its `](` in one pass: the target scans stop
+    // where another link could begin, so a paragraph of unclosed links is masked in linear
+    // time, and text such as '[your name](see below)' is left for the rules to read. A bracket
+    // that is escaped or inside a code span opens and closes no link.
+    let mut in_code = vec![false; chars.len()];
+    for (start, end) in links::code_spans(chars) {
+        in_code[start..end].fill(true);
+    }
+    let openers = links::opening_brackets(chars, &in_code);
+    let mut link_of = vec![None; chars.len()];
+    let mut end_of = vec![None; chars.len()];
+    for (k, &open) in openers.iter().enumerate() {
+        if let Some(open) = open
+            && chars.get(k + 1) == Some(&'(')
+            && let Some((_, _, end)) = links::inline_target(lined, k + 2)
+        {
+            end_of[k] = Some(end);
+            link_of[open] = Some((k, end));
+        }
+    }
     let mut i = 0;
     while i < chars.len() {
         let c = chars[i];
         let blank = |out: &mut Vec<char>, from: usize, to: usize| {
             out[from..to].iter_mut().for_each(|x| *x = ' ')
         };
-        if c == '`'
-            && let Some(end) = find(chars, i + 1, |x| x == '`')
-        {
-            blank(&mut out, i, end + 1);
-            i = end + 1;
+        // Code spans as the link rules pair them, so masking and links agree on what is code.
+        if in_code[i] {
+            out[i] = ' ';
+            i += 1;
             continue;
         }
         if starts_with(chars, i, "http://") || starts_with(chars, i, "https://") {
@@ -1993,42 +2064,32 @@ fn mask(chars: &[char], mask_quotes: bool) -> (Vec<char>, Vec<(usize, usize)>) {
         // Link text that names its own target ([humanizer](https://github.com/x/humanizer))
         // is a name, not prose.
         if c == '['
-            && let Some(close) = find(chars, i + 1, |x| x == ']')
-            && chars.get(close + 1) == Some(&'(')
-            && let Some(end) = find(chars, close + 2, |x| x == ')')
+            && let Some((close, end)) = link_of[i]
         {
             let text: String = chars[i + 1..close]
                 .iter()
                 .collect::<String>()
                 .to_lowercase();
-            let url: String = chars[close + 2..end]
+            let url: String = chars[close + 2..end - 1]
                 .iter()
                 .collect::<String>()
                 .to_lowercase();
             if !text.is_empty() && url.contains(&text) {
-                blank(&mut out, i, end + 1);
-                i = end + 1;
+                blank(&mut out, i, end);
+                i = end;
                 continue;
             }
-        }
-        if c == ']'
-            && chars.get(i + 1) == Some(&'(')
-            && let Some(end) = find(chars, i + 2, |x| x == ')')
-        {
-            if let Some(open) = out[..i]
-                .iter()
-                .rposition(|&x| x == '[' || x == ']' || x == '\n')
-                .filter(|&pos| out[pos] == '[')
-            {
-                if open > 0 && out[open - 1] == '!' {
-                    out[open - 1] = ' ';
-                }
-                out[open] = ' ';
-                blank(&mut out, i, end + 1);
-            } else {
-                blank(&mut out, i + 1, end + 1);
+            if i > 0 && out[i - 1] == '!' {
+                out[i - 1] = ' ';
             }
-            i = end + 1;
+            out[i] = ' ';
+        }
+        // A link's `](...)` is markup.
+        if c == ']'
+            && let Some(end) = end_of[i]
+        {
+            blank(&mut out, i, end);
+            i = end;
             continue;
         }
         // An HTML tag's name and attributes are markup; the text between tags is prose.
@@ -4132,6 +4193,92 @@ mod tests {
             large < small * 24,
             "8 times the words took {:.1} times as long ({small:?} to {large:?})",
             large.as_secs_f64() / small.as_secs_f64()
+        );
+    }
+
+    #[test]
+    fn masks_a_paragraph_of_unclosed_links_in_linear_time() {
+        // Each `[` and `](` once scanned to the paragraph's end for its `]` or `)`, so 16 times
+        // a paragraph of unclosed links took about 256 times as long. Linear time gives about
+        // 16, under the 64 allowed, which leaves a slow runner 4 times headroom; each shape is
+        // timed alone, so a fast shape cannot hide a slow one.
+        let slow: Vec<String> = ["[a", "](a", "[a](b c ", "](a(", "[a](b "]
+            .iter()
+            .filter_map(|unit| {
+                let fastest = |chars: usize| {
+                    let text = unit.repeat(chars / unit.len());
+                    (0..3)
+                        .map(|_| {
+                            let start = std::time::Instant::now();
+                            prose_paragraphs(&text);
+                            start.elapsed()
+                        })
+                        .min()
+                        .unwrap()
+                };
+                let (small, large) = (fastest(16_000), fastest(256_000));
+                (large >= small * 64).then(|| {
+                    format!(
+                        "{unit:?}: 16 times the input took {:.1} times as long ({small:?} to {large:?})",
+                        large.as_secs_f64() / small.as_secs_f64()
+                    )
+                })
+            })
+            .collect();
+        assert!(slow.is_empty(), "{slow:#?}");
+    }
+
+    #[test]
+    fn masks_only_the_links_commonmark_reads() {
+        // A valid link's brackets and destination are markup; text that only looks like a link
+        // stays prose for the rules to read.
+        let masked = |text: &str| prose_paragraphs(text).concat();
+        let gap = |n: usize| " ".repeat(n);
+        assert_eq!(
+            masked("See [a](b.md) now."),
+            format!("See  a{}now.", gap(8))
+        );
+        assert_eq!(masked("See ![a](b.png)."), format!("See   a{}.", gap(8)));
+        assert_eq!(masked("Read [docs](docs.md)."), format!("Read{}.", gap(16)));
+        assert_eq!(masked("Your [name](see below)."), "Your [name](see below).");
+        assert_eq!(masked("Use [a](<#b\nc>)."), "Use [a](<#b c>).");
+        assert_eq!(
+            masked("Use [a [b] c](d)."),
+            format!("Use  a [b] c{}.", gap(4))
+        );
+    }
+
+    #[test]
+    fn an_escaped_bracket_or_a_bare_close_opens_no_link() {
+        // The title after `\]` or a `](` with no `[` is prose, so `us-spelling` reads 'color'.
+        let escaped = r"See \[note\](x (the color chart)).";
+        assert_eq!(prose_paragraphs(escaped).concat(), escaped);
+        assert!(
+            rules(escaped).contains(&"us-spelling"),
+            "{:?}",
+            rules(escaped)
+        );
+        assert_eq!(
+            prose_paragraphs("Then x](b.md) y.").concat(),
+            "Then x](b.md) y."
+        );
+    }
+
+    #[test]
+    fn a_bracket_inside_a_code_span_opens_and_closes_no_link() {
+        // Code spans bind tighter than link brackets (CommonMark 6.3).
+        let masked = |text: &str| prose_paragraphs(text).concat();
+        let gap = |n: usize| " ".repeat(n);
+        assert_eq!(
+            masked("Press [the `[` key](keys.md) now."),
+            format!("Press  the{}key{}now.", gap(5), gap(11))
+        );
+        assert_eq!(masked("See [a `b](c)` d."), format!("See [a {} d.", gap(7)));
+        // A double-backtick span is code to its closing run, so the link inside it is masked and
+        // `us-spelling` never reads 'color'.
+        assert_eq!(
+            masked("Use ``[x](color.md)`` here."),
+            format!("Use {} here.", gap(17))
         );
     }
 

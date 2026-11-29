@@ -43,7 +43,7 @@ use std::process::ExitCode;
 const OPEN: &str = "```markdown\n## Output style\n\n";
 const CLOSE: &str = "\n```";
 /// One snippet per agent route; a changed marker must not silently drop a route.
-const SNIPPETS: usize = 7;
+const SNIPPETS: usize = 9;
 /// rules/laconic.md is loaded into every session; keep it short.
 const MAX_WORDS: usize = 240;
 const RUN: &str = "cargo run --manifest-path tools/laconic-tools/Cargo.toml -- sync-rules";

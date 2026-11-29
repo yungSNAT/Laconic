@@ -200,6 +200,60 @@ fn titles_targets_and_list_items_read_as_commonmark_does() {
 }
 
 #[test]
+fn html_blocks_of_types_1_to_5_read_as_commonmark_does() {
+    let root = tree("html-blocks", &[("README.md", "")]);
+    let workspace = Workspace::new(&root).unwrap();
+    let folder = workspace.folder_of(&root.join("README.md")).unwrap();
+    let place = Some((&workspace, folder.as_path()));
+    for (text, expected) in [
+        // `<!-->` and `<!--->` are whole comments, so the definition after one is read.
+        ("<!-->\n[a]: gone.md\n\n[x][a]\n", &["broken-link"][..]),
+        ("<!--->\n[a]: gone.md\n\n[x][a]\n", &["broken-link"]),
+        // `<?>` holds `?>`, so the block is that line alone.
+        ("<?>\n\n[x](#nowhere)\n", &["broken-anchor"]),
+        // A fence line inside the block opens no fence, so the links after the block are read.
+        ("<pre>\n```\n</pre>\n\n[x](#nowhere)\n", &["broken-anchor"]),
+        // A block never closed is raw HTML to the end: it holds no links or definitions.
+        ("<pre>\n[a]: x.md\n[x][b] [y](#nowhere)\n", &[]),
+        ("<script>\n<a href=\"gone.md\">\n", &[]),
+        // Indented 4 columns, the tag continues the paragraph and opens no block.
+        ("text\n    <pre>\n\n[x](#nowhere)\n", &["broken-anchor"]),
+        // A block that opens and closes in a list item or an alert ends there, so a
+        // definition may follow it.
+        (
+            "- item\n\n  <pre>\n  x\n  </pre>\n[a]: gone.md\n\n[x][a]\n",
+            &["broken-link"],
+        ),
+        (
+            "> [!NOTE]\n> <pre>\n> x\n> </pre>\n[a]: gone.md\n\n[x][a]\n",
+            &["broken-link"],
+        ),
+        // One left open there ends with its container, fence lines and all.
+        (
+            "- item\n\n  <pre>\n  ```\n\nPara.\n\n[x](#nowhere)\n",
+            &["broken-anchor"],
+        ),
+        // The line that ends it opens a new block, which is not lazy continuation, so its
+        // links are read and a definition may open it.
+        (
+            "- item\n\n  <pre>\n  x\nPara [x](#nowhere).\n",
+            &["broken-anchor"],
+        ),
+        (
+            "- item\n\n  <pre>\n  x\n[a]: gone.md\n\n[x][a]\n",
+            &["broken-link"],
+        ),
+        (
+            "> [!NOTE]\n> <pre>\n> x\n[a]: gone.md\n\n[x][a]\n",
+            &["broken-link"],
+        ),
+    ] {
+        assert_eq!(names(text, place), expected, "{text:?}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn a_list_marker_indented_4_spaces_is_code_and_defines_nothing() {
     assert_eq!(
         names("    - [a]: x.md\n\n[x][a]\n", None),
@@ -242,6 +296,29 @@ fn a_nested_list_marker_is_measured_from_its_parent_item() {
         names("- a\n\n      - [b]: gone.md\n\n[x][b]\n", place),
         ["broken-anchor"]
     );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_pre_block_keeps_its_html_links() {
+    // Inside `<pre>` an HTML tag still renders, so its `href` and `src` are links; Markdown is
+    // not read there. The tag that opens `<script>` loads its `src`, but its body renders
+    // nothing (the last case is a guard).
+    let root = tree("pre-links", &[("README.md", "")]);
+    let workspace = Workspace::new(&root).unwrap();
+    let folder = workspace.folder_of(&root.join("README.md")).unwrap();
+    let place = Some((&workspace, folder.as_path()));
+    for (text, expected) in [
+        (
+            "<pre>\n<a href=\"gone.md\">x</a>\n</pre>\n",
+            &["broken-link"][..],
+        ),
+        ("<pre>\n<img src=\"gone.png\">\n</pre>\n", &["broken-link"]),
+        ("<script src=\"gone.js\"></script>\n", &["broken-link"]),
+        ("<script>\n<a href=\"gone.md\">x</a>\n", &[]),
+    ] {
+        assert_eq!(names(text, place), expected, "{text:?}");
+    }
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -319,4 +396,34 @@ fn a_bare_label_takes_only_a_line_that_is_one_angle_bracket_target() {
 fn a_tab_before_a_nested_marker_is_its_indent() {
     // CommonMark 2.2: a tab advances to the next multiple of 4 columns.
     assert!(names("- a\n\n\t- [b]: gone.md\n\n[x][b]\n", None).is_empty());
+}
+
+#[test]
+fn an_html_block_in_an_outer_item_ends_left_of_that_item() {
+    // CommonMark 4.6 and 5.2: `<pre>` is 2 in, so it opens in `a`, not in the nested `b`, and
+    // the first line left of `a`'s content ends both, since only a paragraph continues lazily.
+    assert_eq!(
+        names("- a\n  - b\n\n  <pre>\n  x\nPara [x](#nowhere).\n", None),
+        ["broken-anchor"]
+    );
+    // That line leaves the list, so the `2.` after it cannot interrupt its paragraph.
+    assert_eq!(
+        names(
+            "- a\n\n  <pre>\n  x\nPara\n2. [b]: gone.md\n\n[x][b]\n",
+            None
+        ),
+        ["broken-anchor"]
+    );
+}
+
+#[test]
+fn a_fence_line_inside_an_html_block_hides_no_comment() {
+    let text = "<pre>\n```\n</pre>\n\nText <!-- [x](#nowhere) --> more.\n";
+    assert!(names(text, None).is_empty());
+}
+
+#[test]
+fn a_fence_line_that_closes_an_html_block_opens_no_fence() {
+    let text = "<pre>\n``` </pre>\n\n[x](#nowhere)\n";
+    assert_eq!(names(text, None), ["broken-anchor"]);
 }

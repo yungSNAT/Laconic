@@ -166,6 +166,7 @@ fn titles_targets_and_list_items_read_as_commonmark_does() {
             "[a]: x.md\n\"Open title\n[b]: gone.md\n\n[2][b]\n",
             &["broken-anchor"],
         ),
+        // A guard: this case passes before the fix too.
         (
             "[a]: x.md\n'Title' \n[b]: gone.md\n\n[2][b]\n",
             &["broken-link"],
@@ -184,6 +185,7 @@ fn titles_targets_and_list_items_read_as_commonmark_does() {
             "| a |\n    more\n[a]: gone.md\n\n[x][a]\n",
             &["broken-anchor"],
         ),
+        // A guard: this case passes before the fix too.
         (
             "# Heading\n    code\n[a]: gone.md\n\n[x][a]\n",
             &["broken-link"],
@@ -195,4 +197,30 @@ fn titles_targets_and_list_items_read_as_commonmark_does() {
         assert_eq!(names(text, place), expected, "{text:?}");
     }
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_list_marker_indented_4_spaces_is_code_and_defines_nothing() {
+    assert_eq!(
+        names("    - [a]: x.md\n\n[x][a]\n", None),
+        ["broken-anchor"]
+    );
+}
+
+#[test]
+fn after_a_paragraph_only_a_bullet_or_an_item_numbered_1_may_define() {
+    // CommonMark 5.3: an ordered item numbered other than 1 cannot interrupt a paragraph. A
+    // sibling item of a list already open is no interruption (a guard: it passes before the
+    // fix too).
+    assert_eq!(
+        names("Para\n2. [a]: gone.md\n\n[x][a]\n", None),
+        ["broken-anchor"]
+    );
+    assert!(names("1. a\n2. [b]: x.md\n\n[x][b]\n", None).is_empty());
+}
+
+#[test]
+fn a_bare_label_takes_a_target_that_looks_like_a_tag() {
+    assert!(names("[a]:\n<https://example.com>\n\n[x][a]\n", None).is_empty());
+    assert!(names("[a]:\n<x>\n\n[x][a]\n", None).is_empty());
 }

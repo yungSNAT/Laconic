@@ -429,4 +429,6 @@ pub fn resolve(folder: &Path) -> Result<PathBuf, String> {
 }
 
 #[cfg(test)]
+mod preflight_tests;
+#[cfg(test)]
 mod tests;

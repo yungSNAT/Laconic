@@ -224,3 +224,53 @@ fn a_bare_label_takes_a_target_that_looks_like_a_tag() {
     assert!(names("[a]:\n<https://example.com>\n\n[x][a]\n", None).is_empty());
     assert!(names("[a]:\n<x>\n\n[x][a]\n", None).is_empty());
 }
+
+#[test]
+fn a_nested_list_marker_is_measured_from_its_parent_item() {
+    // The parent's content starts 2 in, so a marker 4 spaces in is 2 past it and opens a nested
+    // item (CommonMark 5.2); 6 spaces in is 4 past it, which is indented code.
+    let root = tree("nested-marker", &[("README.md", "")]);
+    let workspace = Workspace::new(&root).unwrap();
+    let folder = workspace.folder_of(&root.join("README.md")).unwrap();
+    let place = Some((&workspace, folder.as_path()));
+    assert_eq!(
+        names("- a\n\n    - [b]: gone.md\n\n[x][b]\n", place),
+        ["broken-link"]
+    );
+    // A guard: this case passes before the fix too.
+    assert_eq!(
+        names("- a\n\n      - [b]: gone.md\n\n[x][b]\n", place),
+        ["broken-anchor"]
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn only_a_sibling_of_an_open_item_skips_the_numbered_1_rule() {
+    // A marker at the parent's content column is nested, so `2.` cannot interrupt the item's
+    // paragraph (5.3); a line indented less than the item's content after a blank line ends
+    // the list, so the next `2.` interrupts a paragraph too.
+    assert_eq!(
+        names("- a\n  2. [b]: gone.md\n\n[x][b]\n", None),
+        ["broken-anchor"]
+    );
+    assert_eq!(
+        names("- a\n\n Para\n2. [b]: gone.md\n\n[x][b]\n", None),
+        ["broken-anchor"]
+    );
+}
+
+#[test]
+fn a_line_that_opens_an_html_block_is_no_target() {
+    // HTML blocks of types 1 to 6 interrupt a paragraph (CommonMark 4.6), so a bare label
+    // before one has no target and defines nothing.
+    assert_eq!(names("[a]:\n<div>\n\n[x][a]\n", None), ["broken-anchor"]);
+    assert_eq!(names("[a]:\n</TD>\n\n[x][a]\n", None), ["broken-anchor"]);
+    assert_eq!(
+        names("[a]:\n<pre>\n</pre>\n\n[x][a]\n", None),
+        ["broken-anchor"]
+    );
+    // A guard: the definition before the bare label stays defined, here and once raw HTML
+    // blocks are read.
+    assert!(names("[b]: ok.md\n[a]:\n<pre>\n</pre>\n\n[x][b]\n", None).is_empty());
+}

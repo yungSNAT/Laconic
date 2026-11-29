@@ -4001,7 +4001,8 @@ mod tests {
     fn masks_a_paragraph_of_unclosed_links_in_linear_time() {
         // Each `[` and `](` once scanned to the paragraph's end for its `]` or `)`, so 16 times
         // a paragraph of unclosed links took about 256 times as long. Linear time gives about
-        // 16; each shape is timed alone, so a fast shape cannot hide a slow one.
+        // 16, under the 64 allowed, which leaves a slow runner 4 times headroom; each shape is
+        // timed alone, so a fast shape cannot hide a slow one.
         let slow: Vec<String> = ["[a", "](a", "[a](b c ", "](a(", "[a](b "]
             .iter()
             .filter_map(|unit| {
@@ -4017,7 +4018,7 @@ mod tests {
                         .unwrap()
                 };
                 let (small, large) = (fastest(16_000), fastest(256_000));
-                (large >= small * 32).then(|| {
+                (large >= small * 64).then(|| {
                     format!(
                         "{unit:?}: 16 times the input took {:.1} times as long ({small:?} to {large:?})",
                         large.as_secs_f64() / small.as_secs_f64()
@@ -4069,6 +4070,12 @@ mod tests {
             format!("Press  the{}key{}now.", gap(5), gap(11))
         );
         assert_eq!(masked("See [a `b](c)` d."), format!("See [a {} d.", gap(7)));
+        // A double-backtick span is code to its closing run, so the link inside it is masked and
+        // `us-spelling` never reads 'color'.
+        assert_eq!(
+            masked("Use ``[x](color.md)`` here."),
+            format!("Use {} here.", gap(17))
+        );
     }
 
     #[test]

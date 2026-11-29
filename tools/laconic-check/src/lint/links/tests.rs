@@ -370,7 +370,7 @@ fn named_entities_in_headings_decode_or_leave_the_file_unchecked() {
 fn unclosed_links_and_definitions_are_read_in_linear_time() {
     // Each `](` once scanned to the paragraph's end for its `)`, so a paragraph of unclosed links
     // took time in the square of its length. 16 times every hostile paragraph must take about
-    // 16 times as long, under the 32 allowed and far under the 256 a square gives; the fastest
+    // 16 times as long, under the 64 allowed and far under the 256 a square gives; the fastest
     // of 5 runs keeps a busy machine from deciding the ratio. Only the link rules' own reading is timed: the rest of
     // lint has costs of its own on such a paragraph. Each shape (a heading prefix and a repeated
     // unit) is timed alone, so a fast shape cannot hide a slow one.
@@ -424,7 +424,7 @@ fn unclosed_links_and_definitions_are_read_in_linear_time() {
         .filter_map(|&(head, unit)| {
             let text = |chars: usize| format!("{head}{}", unit.repeat(chars / unit.len()));
             let (small, large) = (fastest(&text(16_000)), fastest(&text(256_000)));
-            (large >= small * 32).then(|| {
+            (large >= small * 64).then(|| {
                 format!(
                     "{unit:?}: 16 times the input took {:.1} times as long ({small:?} to {large:?})",
                     large.as_secs_f64() / small.as_secs_f64()

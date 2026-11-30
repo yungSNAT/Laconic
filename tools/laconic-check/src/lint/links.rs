@@ -203,6 +203,10 @@ pub(super) struct Links {
     references: Vec<Target>,
     /// Normalised labels of reference definitions.
     defined: HashSet<String>,
+    /// Whether the last text collected left a `[` unclosed. Lint hands over a quotation line by
+    /// line and a paragraph in pieces, cut at a hard break or after a line that opens with a
+    /// tag, so link text may open in one piece and close in the next.
+    unclosed: bool,
 }
 
 impl Links {
@@ -256,6 +260,15 @@ impl Links {
                 .unwrap_or(chars.len());
         }
         let openers = opening_brackets(chars, &in_code);
+        // CommonMark 6.3: link text opens with a `[`, so a `](` with none before it is text.
+        // Any `[` counts, as `openers` also pairs a `]` inside an autolink, a raw HTML tag or an
+        // inner link's title, which closes no link text.
+        let is_open = |k: usize| chars[k] == '[' && !in_code[k] && !is_escaped(chars, k);
+        let first_open = (0..chars.len()).find(|&k| is_open(k));
+        let unclosed =
+            (0..chars.len()).filter(|&k| is_open(k)).count() > openers.iter().flatten().count();
+        let opened_before = std::mem::replace(&mut self.unclosed, unclosed);
+        let opened = |i: usize| opened_before || first_open.is_some_and(|k| k < i);
         let mut i = 0;
         while i < chars.len() {
             // Only `]` and `=` start anything, so only they are tested for an escape: testing
@@ -265,8 +278,7 @@ impl Links {
                 continue;
             }
             match chars[i] {
-                // CommonMark 6.3: link text opens with a `[`, so a `](` without one is text.
-                ']' if chars.get(i + 1) == Some(&'(') && openers[i].is_some() => {
+                ']' if chars.get(i + 1) == Some(&'(') && opened(i) => {
                     if let Some((target, start, end)) = inline_target(chars, i + 2) {
                         push(&mut self.targets, target, start);
                         i = end;

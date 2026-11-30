@@ -648,7 +648,8 @@ fn a_marker_that_cannot_interrupt_a_paragraph_opens_no_block() {
 
 #[test]
 fn an_alert_counts_code_from_after_its_quote_marker() {
-    // 5.1: an alert in a list item, and a wrapped alert line 3 spaces after its `>`, are prose.
+    // 5.1: an alert line 3 spaces after its `>` is prose in a list item too. A guard: a link
+    // wrapped across 2 such lines.
     let wrong = wrong_rows(&[
         (
             "- a\n\n  > [!NOTE]\n  >    Text [x](#nowhere).\n",

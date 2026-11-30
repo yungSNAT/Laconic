@@ -1076,7 +1076,7 @@ fn scan(
         // Headings, table rows, lines that open with an HTML tag (`<b>Title</b>`), thematic
         // breaks, setext underlines and indented code lines are one line each; a list item
         // opens a block that its wrapped lines continue.
-        let indented_code = paragraph.lines.is_empty() && indent >= base + 4 && !in_list;
+        let indented_code = paragraph.lines.is_empty() && indent >= 4 && !in_list;
         let single_line = trimmed.starts_with('#')
             || trimmed.starts_with('|')
             || (trimmed.starts_with('<') && !awaits_target)

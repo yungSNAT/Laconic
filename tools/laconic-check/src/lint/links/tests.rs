@@ -188,7 +188,7 @@ fn on_main(text: &str) -> Vec<(usize, usize, String, String)> {
 }
 
 /// Inputs of the form `<prefix>[<middle>](#nowhere)<suffix>`: the `[` is unescaped and no line
-/// of `middle` is blank and it holds no `]`, so CommonMark's paragraph, if any, holds the `[` before the `](`.
+/// of `middle` is blank and it holds no `]` and no backtick that pairs with one in `prefix`, so CommonMark's paragraph, if any, holds the `[` before the `](`.
 fn generated() -> Vec<String> {
     const TOKENS: &[&str] = &[
         "[",
@@ -262,6 +262,7 @@ fn generated() -> Vec<String> {
             // A `]` in the middle may close the `[`: the pairing tests above cover those shapes.
             !prefix.contains("](")
                 && !middle.contains(']')
+                && !(prefix.contains('`') && middle.contains('`'))
                 && whole
                     .iter()
                     .all(|l| !l.trim_matches([' ', '\t']).is_empty())
@@ -308,9 +309,7 @@ fn every_link_main_reads_is_still_read() {
         // known limits; a fix to one moves it to the removed false positives below.
         "> See [the\n>\n> guide](#nowhere)\n",
         "- See [the\n- guide](#nowhere)\n",
-        "> See [a](#x)\n> then y](#nowhere)\n",
         "<!-- [ -->x](#nowhere)\n",
-        "`[`x](#nowhere)\n",
     ];
     let generated = generated();
     let inputs = reviews
@@ -341,6 +340,8 @@ fn every_link_main_reads_is_still_read() {
         "See [the\n \t\nguide](#nowhere)\n",
         "[a] b](#nowhere)\n",
         "[a]\nb](#nowhere)\n",
+        "> See [a](#x)\n> then y](#nowhere)\n",
+        "`[`x](#nowhere)\n",
     ] {
         assert!(
             !on_main(text).is_empty() && found(text, None).is_empty(),

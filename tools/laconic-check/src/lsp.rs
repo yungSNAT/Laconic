@@ -10,15 +10,15 @@
 use std::collections::HashMap;
 use std::fs;
 use std::io::{self, BufRead, Read, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
-use crate::lint::{self, Finding, RuleId, RuleRef, Workspace};
+use crate::lint::{self, Finding, RuleId, Workspace};
 use crate::mcp::{self, Json, object, text};
 use crate::sarif;
 use crate::settings::{self, LineProtectCache, Settings};
 
 mod protocol;
-use protocol::*;
+use protocol::{diagnostic, file_path, notify, number, position, publish, to_diagnostic};
 
 /// The longest message body, in bytes; a longer one is skipped without being held.
 const MAX_MESSAGE: usize = 16 << 20;

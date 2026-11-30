@@ -4,7 +4,11 @@
 //! The Language Server Protocol shapes the server reads and writes: positions, diagnostics,
 //! notifications and `file` URIs.
 
-use super::*;
+use std::path::{Component, PathBuf};
+
+use crate::lint::{Finding, RuleRef};
+use crate::mcp::{self, Json, object, text};
+use crate::settings::Settings;
 
 pub(super) fn number(n: usize) -> Json {
     Json::Number(n.to_string())

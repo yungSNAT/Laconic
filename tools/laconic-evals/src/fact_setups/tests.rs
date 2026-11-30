@@ -4,6 +4,8 @@
 use super::*;
 use std::sync::Mutex;
 
+mod preflight;
+
 /// A stand-in for git: a clone makes the folders each rival's skill lives in.
 fn fake_git(calls: &Mutex<Vec<Vec<String>>>) -> impl Fn(&[String]) -> Result<(), String> + '_ {
     move |command: &[String]| {

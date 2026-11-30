@@ -3,7 +3,10 @@ name: changelog
 # Fails a pull request that changes what ships (the laconic-check crate and its Action, the
 # skills, rules, hooks, extensions and plugin manifests) without adding a line to
 # CHANGELOG.md. Add one under Unreleased, or apply the skip-changelog label to a change users
-# will not notice. Dependabot's pull requests are skipped.
+# will not notice. Dependabot's pull requests are skipped. laconic-tools lists only the
+# generators of shipped files (packages.rs, plugin_dist.rs, web_page.rs): its main.rs, the
+# maintainer CLI behind all its subcommands, ships nothing itself, and what its commands write
+# for users lands in listed paths or in INSTALL.md, which this check does not list.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
@@ -24,5 +27,5 @@ jobs:
       - name: Require a changelog line for a shipped change
         uses: yungSNAT/yungSNAT/.github/actions/changelog-line@5cd2765e4c78098b7602809e60830f07373fae44 # v1
         with:
-          shipped: '^(skills|\.cursor/skills|rules|hooks|extensions|\.opencode|\.claude-plugin|\.codex-plugin|\.cursor-plugin|\.agents/plugins|web|vale/Laconic)/|^(plugin\.json|package\.json|qwen-extension\.json|kimi\.plugin\.json|gemini-extension\.json|GEMINI\.md|action\.yml|\.pre-commit-hooks\.yaml)$|^tools/laconic-check/(src/|action/|Cargo\.(toml|lock)$)|^tools/laconic-web/(src/|Cargo\.(toml|lock)$)|^tools/laconic-tools/src/(main|packages)\.rs$'
+          shipped: '^(skills|\.cursor/skills|rules|hooks|extensions|\.opencode|\.claude-plugin|\.codex-plugin|\.cursor-plugin|\.agents/plugins|web|vale/Laconic)/|^(plugin\.json|package\.json|qwen-extension\.json|kimi\.plugin\.json|gemini-extension\.json|GEMINI\.md|action\.yml|\.pre-commit-hooks\.yaml)$|^tools/laconic-check/(src/|action/|Cargo\.(toml|lock)$)|^tools/laconic-web/(src/|Cargo\.(toml|lock)$)|^tools/laconic-tools/src/(packages|plugin_dist|web_page)\.rs$'
           heading: '## [Unreleased]'

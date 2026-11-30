@@ -591,3 +591,81 @@ fn html_blocks_end_and_open_where_commonmark_says() {
         assert_eq!(names(text, None), expected, "{text:?}");
     }
 }
+
+/// Every input whose findings differ from those expected, so a red run shows each one.
+fn wrong_rows<'a>(cases: &[(&'a str, &[&str])]) -> Vec<(&'a str, Vec<String>)> {
+    cases
+        .iter()
+        .map(|&(text, expected)| (text, names(text, None), expected))
+        .filter(|(_, found, expected)| found != expected)
+        .map(|(text, found, _)| (text, found))
+        .collect()
+}
+
+#[test]
+fn a_type_7_block_opens_only_on_one_tag_at_a_block_start() {
+    // 4.6: an autolink is no tag, and a block of type 7 cannot interrupt a paragraph, a hard
+    // break, a table row or a quotation's lazy line. A list item's marker line starts a block.
+    let wrong = wrong_rows(&[
+        ("<https://example.com>\n- [a]: x.md\n\n[x][a]\n", &[]),
+        ("<me@example.com>\n- [a]: x.md\n\n[x][a]\n", &[]),
+        (
+            "- item\n\n  <https://example.com>\n[a]: x.md\n\n[x][a]\n",
+            &["broken-anchor"],
+        ),
+        ("text  \n<b>\n- [a]: x.md\n\n[x][a]\n", &[]),
+        ("<span>text</span>\n<b>\n- [a]: x.md\n\n[x][a]\n", &[]),
+        ("| a |\n<b>\n- [a]: x.md\n\n[x][a]\n", &[]),
+        ("> quote\n<b>\n- [a]: x.md\n\n[x][a]\n", &[]),
+        ("> [!NOTE]\n> <b>\n> - [a]: x.md\n\n[x][a]\n", &[]),
+        ("text\n- <b>\n  - [a]: x.md\n\n[x][a]\n", &["broken-anchor"]),
+    ]);
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
+fn a_marker_line_opens_a_block_only_up_to_4_spaces_after_its_marker() {
+    // 5.2: 5 spaces after a marker leave the item's content 1 column after it, so the tag is
+    // indented code; a tab after the marker's space puts the content at column 4.
+    let wrong = wrong_rows(&[
+        ("-     <div>\n  - [a]: x.md\n\n[x][a]\n", &[]),
+        ("-     <pre>\n  [x](#nowhere)\n", &["broken-anchor"]),
+        ("- \t<pre>\n  [x](#nowhere)\n", &["broken-anchor"]),
+        ("-    <pre>\n  [x](#nowhere)\n", &["broken-anchor"]),
+    ]);
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
+fn a_marker_that_cannot_interrupt_a_paragraph_opens_no_block() {
+    // 5.2: after paragraph text, only a bullet or an item numbered 1 opens a list.
+    let wrong = wrong_rows(&[
+        ("text\n2. <pre>\n   [x](#nowhere)\n", &["broken-anchor"]),
+        ("text\n1. <pre>\n   [x](#nowhere)\n", &[]),
+    ]);
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
+fn an_alert_counts_code_from_after_its_quote_marker() {
+    // 5.1: an alert in a list item, and a wrapped alert line 3 spaces after its `>`, are prose.
+    let wrong = wrong_rows(&[
+        (
+            "- a\n\n  > [!NOTE]\n  >    Text [x](#nowhere).\n",
+            &["broken-anchor"],
+        ),
+        (
+            "> [!NOTE]\n>    see [the\n>    guide](#nowhere).\n",
+            &["broken-anchor"],
+        ),
+    ]);
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
+fn a_block_inside_a_type_6_block_ends_with_the_outer_one() {
+    // 4.6: a start condition inside an open block changes nothing, so the `<div>` block runs to
+    // the blank line and `[a]: x.md` defines nothing.
+    let wrong = wrong_rows(&[("<div>\n- <pre>\n[a]: x.md\n\n[x][a]\n", &["broken-anchor"])]);
+    assert!(wrong.is_empty(), "{wrong:?}");
+}

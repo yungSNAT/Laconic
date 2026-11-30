@@ -263,6 +263,9 @@ fn generated() -> Vec<String> {
         .collect()
 }
 
+/// Main here is not a frozen copy of main: it is this branch's `collect` with the opener filter
+/// switched off (`on_main`). So the test pins the filter alone; a change in `collect`,
+/// `syntax.rs` or lint that both sides share passes it unseen.
 #[test]
 fn every_link_main_reads_is_still_read() {
     // Each input from the 3 reviews, and the generated ones: what main reports, this reports.
@@ -290,15 +293,17 @@ fn every_link_main_reads_is_still_read() {
         "See [the\n\u{a0}\nguide](#nowhere)\n",
         "See [the\n\u{3000}\nguide](#nowhere)\n",
         "See [the\n\u{c}\nguide](#nowhere)\n",
-        "> See [the\n>\n> guide](#nowhere)\n",
         "See [the\n    >\nguide](#nowhere)\n",
-        "- See [the\n- guide](#nowhere)\n",
         "[a `]` b](#nowhere)\n",
         "> See [the\nguide](#nowhere)\n",
+        "\\\\[a](#nowhere)\n",
+        // Known wrong, as on main: CommonMark reads each as text. Kept equal as the CHANGELOG's
+        // known limits; a fix to one moves it to the removed false positives below.
+        "> See [the\n>\n> guide](#nowhere)\n",
+        "- See [the\n- guide](#nowhere)\n",
         "> See [a](#x)\n> then y](#nowhere)\n",
         "<!-- [ -->x](#nowhere)\n",
         "`[`x](#nowhere)\n",
-        "\\\\[a](#nowhere)\n",
     ];
     let generated = generated();
     let inputs = reviews
@@ -326,6 +331,7 @@ fn every_link_main_reads_is_still_read() {
         "A [stray bracket.\n\nThen x](#nowhere) y.\n",
         "# See [notes\n\nThen x](#nowhere) y.\n",
         "> See [the\n\n> guide](#nowhere) first.\n",
+        "See [the\n \t\nguide](#nowhere)\n",
     ] {
         assert!(
             !on_main(text).is_empty() && found(text, None).is_empty(),

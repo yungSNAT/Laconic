@@ -203,10 +203,11 @@ pub(super) struct Links {
     references: Vec<Target>,
     /// Normalised labels of reference definitions.
     defined: HashSet<String>,
-    /// Whether the last text collected left a `[` unclosed. Lint hands over a quotation line by
-    /// line and a paragraph in pieces, cut at a hard break or after a line that opens with a
-    /// tag, so link text may open in one piece and close in the next.
-    unclosed: bool,
+    /// The last line of each text collected that holds a `[`, or follows on the next line from
+    /// one that does. Lint hands over a quotation line by line and a paragraph in pieces, cut
+    /// at a hard break or after a line that opens with a tag, and not always in line order, so
+    /// link text may open in one piece and close in a piece that starts on a later line.
+    bracket_lines: HashSet<usize>,
 }
 
 impl Links {
@@ -260,15 +261,17 @@ impl Links {
                 .unwrap_or(chars.len());
         }
         let openers = opening_brackets(chars, &in_code);
-        // CommonMark 6.3: link text opens with a `[`, so a `](` with none before it is text.
-        // Any `[` counts, as `openers` also pairs a `]` inside an autolink, a raw HTML tag or an
-        // inner link's title, which closes no link text.
+        // CommonMark 6.3: link text opens with a `[` earlier in its paragraph, so a `](` with
+        // none before it is text. Any `[` counts, as `openers` also pairs a `]` inside an
+        // autolink, a raw HTML tag or an inner link's title, which closes no link text. A
+        // paragraph's lines are consecutive, so an earlier piece of it ends on the line before.
         let is_open = |k: usize| chars[k] == '[' && !in_code[k] && !is_escaped(chars, k);
         let first_open = (0..chars.len()).find(|&k| is_open(k));
-        let unclosed =
-            (0..chars.len()).filter(|&k| is_open(k)).count() > openers.iter().flatten().count();
-        let opened_before = std::mem::replace(&mut self.unclosed, unclosed);
-        let opened = |i: usize| opened_before || first_open.is_some_and(|k| k < i);
+        let follows = !chars.is_empty() && self.bracket_lines.remove(&(at(0).0 - 1));
+        if follows || first_open.is_some() {
+            self.bracket_lines.insert(at(chars.len() - 1).0);
+        }
+        let opened = |i: usize| follows || first_open.is_some_and(|k| k < i);
         let mut i = 0;
         while i < chars.len() {
             // Only `]` and `=` start anything, so only they are tested for an escape: testing

@@ -42,6 +42,9 @@ fn invalid_isbns_report_specific_reasons() {
         ("See ISBN 978 0 131108 62 3.", "ISBN-13 checksum fails"),
         ("See ISBN 978 0 131108 62 X.", "ISBN-13 checksum fails"),
         ("See ISBN-13: 978 0 131108 62 3.", "ISBN-13 checksum fails"),
+        // An ISBN has 13 digits at most, so a number after them is not read into it.
+        ("See ISBN 9780306406158 2020.", "ISBN-13 checksum fails"),
+        ("See ISBN 978 0 306 40615 8 2020.", "ISBN-13 checksum fails"),
         (
             "See ISBN 977-0-306-40615-0.",
             "ISBN-13 must start with 978 or 979",
@@ -86,6 +89,9 @@ fn valid_arxiv_and_non_arxiv_prose_pass() {
         "Valid URLs: https://arxiv.org/abs/2301.12345 and https://www.arxiv.org/pdf/2301.12345v2.pdf.\n\n",
         "Old style untouched: arXiv:hep-th/9901001 and https://arxiv.org/abs/math.GT/0309136.\n\n",
         "Ordinary prose: arXiv 2.0, arXiv 2024, arxiv.org/list/cs.CL/recent, arXivs, myarXiv:2313.12345, caféarXiv:2313.12345.\n\n",
+        // arXiv's scheme runs YY from 07 (2007) to 99 (2099); old-style identifiers of 1991 to
+        // March 2007 take an archive name, read above.
+        "Scheme years to 2099: arXiv:9912.12345.\n\n",
         "Bare number without label: 2313.12345 and 0612.1234.\n",
     );
     assert_eq!(ref_findings(text), []);

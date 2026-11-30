@@ -6,6 +6,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::lint::tag_end;
+
 /// A reference label as CommonMark matches it: case-folded, with runs of whitespace as one
 /// space and none at either end.
 pub(super) fn normalise(label: &str) -> String {
@@ -21,7 +23,8 @@ pub(super) fn is_escaped(chars: &[char], i: usize) -> bool {
 }
 
 /// The `[start, end)` ranges of inline code spans: a run of backticks to the next run of the
-/// same length. The runs are found in one pass and each length keeps a cursor that only moves
+/// same length. HTML tags and autolinks stop a backtick inside them from opening a span. The
+/// runs are found in one pass and each length keeps a cursor that only moves
 /// forward, as a search on from each opening run takes time in the 1.5th power of a line of
 /// runs that lengthen one by one.
 pub(in crate::lint) fn code_spans(chars: &[char]) -> Vec<(usize, usize)> {
@@ -41,15 +44,22 @@ pub(in crate::lint) fn code_spans(chars: &[char]) -> Vec<(usize, usize)> {
     }
     let mut cursor: HashMap<usize, usize> = HashMap::new();
     let mut spans = Vec::new();
-    let mut end = 0;
+    let mut scan = 0;
     for &(start, run) in &runs {
+        while scan < start {
+            scan = inline_tag_end(chars, scan).unwrap_or(scan + 1);
+        }
+        if scan > start {
+            continue;
+        }
+        scan = start + run;
         // A backslash escapes the run's first backtick only; a closing run takes none.
         let (start, run) = if is_escaped(chars, start) {
             (start + 1, run - 1)
         } else {
             (start, run)
         };
-        let Some(same) = starts.get(&run).filter(|_| start >= end) else {
+        let Some(same) = starts.get(&run) else {
             continue;
         };
         let next = cursor.entry(run).or_default();
@@ -57,11 +67,19 @@ pub(in crate::lint) fn code_spans(chars: &[char]) -> Vec<(usize, usize)> {
             *next += 1;
         }
         if let Some(&close) = same.get(*next) {
-            end = close + run;
-            spans.push((start, end));
+            scan = close + run;
+            spans.push((start, scan));
         }
     }
     spans
+}
+
+fn inline_tag_end(chars: &[char], start: usize) -> Option<usize> {
+    // Comments are tracked separately by comment_spans.
+    if chars[start] == '<' && chars.get(start + 1) != Some(&'!') {
+        return tag_end(chars, start, false);
+    }
+    None
 }
 
 /// For each unescaped `]` in `chars` outside a code span (`in_code`), the `[` that opens its
@@ -83,65 +101,60 @@ pub(in crate::lint) fn opening_brackets(chars: &[char], in_code: &[bool]) -> Vec
 /// The line and column of each `]` in `text` that closes link text: one with an unclosed `[`
 /// before it in its paragraph, which holds no blank line (one of spaces or tabs alone). A `]`
 /// that closes an earlier `[...]` pair opens nothing, as CommonMark 6.3 pairs the brackets.
-/// Lint hands a paragraph over in pieces, so the document's own lines are read. Read left to
-/// right, a code span, an HTML tag or autolink (to the next `>` on its line) and the destination
-/// of an inner link bind tighter than brackets, and a backslash before a bracket escapes it.
+/// Lint hands a paragraph over in pieces, so the document's own lines are read. Code spans,
+/// tags, autolinks and the destination of an inner link bind tighter than brackets, and a
+/// backslash before a bracket escapes it.
 pub(super) fn link_closers(text: &str) -> HashSet<(usize, usize)> {
     let mut found = HashSet::new();
     let (mut run, mut at) = (Vec::new(), Vec::new());
+    // A new quote interrupts its enclosing paragraph, but a lazy continuation may omit markers.
+    let mut depth = 0;
     for (n, line) in text.lines().map(Some).chain([None]).enumerate() {
-        if let Some(line) = line.filter(|l| !l.trim_matches([' ', '\t']).is_empty()) {
+        let line = line.filter(|l| !l.trim_matches([' ', '\t']).is_empty());
+        let next_depth = line.map_or(0, quote_depth);
+        if line.is_none() || next_depth > depth {
+            scan_link_closers(&run, &at, &mut found);
+            run.clear();
+            at.clear();
+            depth = next_depth;
+        }
+        if let Some(line) = line {
             let width = line.chars().count();
             run.extend(line.chars().chain(['\n']));
             at.extend((1..=width + 1).map(|column| (n + 1, column)));
-            continue;
         }
-        close_in(&run, &at, &mut found);
-        run.clear();
-        at.clear();
     }
     found
 }
 
-/// Adds to `found` the places of the `]` in one paragraph, `chars`, that close link text.
-fn close_in(chars: &[char], at: &[(usize, usize)], found: &mut HashSet<(usize, usize)>) {
-    let n = chars.len();
-    // The first `>` at or after each index and before the next line break, in one pass.
-    let mut gt = vec![None; n + 1];
-    for k in (0..n).rev() {
-        gt[k] = match chars[k] {
-            '>' => Some(k),
-            '\n' => None,
-            _ => gt[k + 1],
+fn quote_depth(mut line: &str) -> usize {
+    let mut depth = 0;
+    loop {
+        let trimmed = line.trim_start_matches(' ');
+        if line.len() - trimmed.len() >= 4 {
+            return depth;
+        }
+        let Some(after) = trimmed.strip_prefix('>') else {
+            return depth;
         };
+        depth += 1;
+        line = after.strip_prefix([' ', '\t']).unwrap_or(after);
     }
-    // For each run of backticks, by its start: the start of the next run of its length.
-    let (mut starts, mut k) = (Vec::new(), 0);
-    while k < n {
-        let start = k;
-        while chars.get(k) == Some(&'`') {
-            k += 1;
-        }
-        if k > start {
-            starts.push((start, k - start));
-        } else {
-            k += 1;
-        }
-    }
-    let (mut last, mut partner) = (HashMap::new(), HashMap::new());
-    for &(start, len) in starts.iter().rev() {
-        partner.insert(start, last.insert(len, start));
+}
+
+fn scan_link_closers(chars: &[char], at: &[Place], found: &mut HashSet<Place>) {
+    let mut in_code = vec![false; chars.len()];
+    for (start, end) in code_spans(chars) {
+        in_code[start..end].fill(true);
     }
     let (mut open, mut i) = (0_usize, 0);
-    while i < n {
+    while i < chars.len() {
         let escaped = matches!(chars[i], '[' | ']' | '<') && is_escaped(chars, i);
+        if in_code[i] || escaped {
+            i += 1;
+            continue;
+        }
         match chars[i] {
-            _ if escaped => {}
-            '`' => {
-                let len = chars[i..].iter().take_while(|&&c| c == '`').count();
-                i = partner.get(&i).copied().flatten().unwrap_or(i) + len;
-                continue;
-            }
             '[' => open += 1,
             ']' => {
                 let inner = (chars.get(i + 1) == Some(&'('))
@@ -156,12 +169,10 @@ fn close_in(chars: &[char], at: &[(usize, usize)], found: &mut HashSet<(usize, u
                     continue;
                 }
             }
-            '<' if chars
-                .get(i + 1)
-                .is_some_and(|c| c.is_ascii_alphabetic() || *c == '/') =>
-            {
-                if let Some(end) = gt[i] {
+            '<' => {
+                if let Some(end) = inline_tag_end(chars, i) {
                     i = end;
+                    continue;
                 }
             }
             _ => {}

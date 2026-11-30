@@ -6,6 +6,11 @@ use crate::lint::{lint_all, lint_in};
 
 mod definitions;
 
+thread_local! {
+    /// Set, `findings` reads every `](` whose target parses as closing link text, as main did.
+    pub(super) static MAIN: Cell<bool> = const { Cell::new(false) };
+}
+
 /// Each `broken-anchor` or `broken-link` finding as (line, column, rule, message).
 fn found(text: &str, place: Option<(&Workspace, &Path)>) -> Vec<(usize, usize, String, String)> {
     lint_in(text, &[], true, place)
@@ -89,6 +94,250 @@ fn a_reference_link_needs_a_definition() {
 fn code_spans_fences_and_escapes_hold_no_links() {
     let text = "Write `[x](#nowhere)` or \\[y\\](#nowhere).\n\n```md\n[z](#nowhere)\n```\n\n    [w](#nowhere)\n";
     assert!(found(text, None).is_empty(), "{:?}", found(text, None));
+}
+
+#[test]
+fn a_bracket_with_no_opener_starts_no_link() {
+    // CommonMark 6.3: link text is enclosed in square brackets, so a `](` with no `[` before
+    // it, or only an escaped one, opens no inline link.
+    for text in [
+        "Then x](#nowhere) y.\n",
+        "a) b](#nowhere)\n",
+        "\\[a](#nowhere)\n",
+    ] {
+        assert!(names(text, None).is_empty(), "{text:?}");
+    }
+    // A guard: an image's `[` opens its text.
+    assert_eq!(names("Then ![x](#nowhere) y.\n", None), ["broken-anchor"]);
+}
+
+#[test]
+fn a_bracket_that_lint_reads_apart_from_its_opener_still_closes_a_link() {
+    // Lint reads a quotation line by line and cuts a paragraph at a hard break and after a line
+    // that opens with a tag, so the `[` of a wrapped link may sit in an earlier piece, and a
+    // quotation or tag line straight after a cut paragraph is read before its last piece, and
+    // lint reads some lines of a paragraph as other blocks.
+    // CommonMark 6.3: autolinks, raw HTML tags and an inner link's title bind more tightly than
+    // link brackets, so a `]` inside one closes nothing. 4.8: a blank line or a heading ends a
+    // paragraph, and with it the link text.
+    let link: &[&str] = &["broken-anchor"];
+    let wrong: Vec<_> = [
+        ("> See [the installation\n> guide](#nowhere) first.\n", link),
+        ("See [the long  \nguide](#nowhere).\n", link),
+        ("<kbd>F1</kbd> opens [the\nhelp](#nowhere).\n", link),
+        ("[a <b title=\"]\">c</b>](#nowhere)\n", link),
+        ("[see <https://x.test/]y>](#nowhere)\n", link),
+        ("[![alt](i.png \"a ] b\") text](#nowhere)\n", link),
+        ("> See [the\n> very long\n> guide](#nowhere) first.\n", link),
+        ("See [the  \nvery long  \nguide](#nowhere).\n", link),
+        ("See [the long  \nguide](#nowhere).\n> Quote\n", link),
+        (
+            "<kbd>F1</kbd> opens [the\nhelp](#nowhere) now.\n<br>\n",
+            link,
+        ),
+        ("> [a <b title=\"]\">c\n> d](#nowhere)\n", link),
+        ("See [a  \nb](#nowhere)\n> [q\n", link),
+        // Lines lint reads as a fence or raw HTML that CommonMark reads as paragraph text.
+        ("See [the\n    ```\n    ```\nguide](#nowhere)\n", link),
+        (
+            "- a\n\n  > [!NOTE]\n  > <pre>\n > see [the\nguide](#nowhere)\n",
+            link,
+        ),
+        // Code spans lint pairs in one piece alone, and a line CommonMark does not read as blank.
+        (
+            "> Use the `--long\n> flag` as in [the `cfg` guide](#nowhere)\n",
+            link,
+        ),
+        (
+            "<kbd>F1</kbd> runs `--long\nflag` as in [the `cfg` guide](#nowhere)\n",
+            link,
+        ),
+        ("Run `a\\\nb` then [the `cfg` guide](#nowhere)\n", link),
+        (
+            "See <b title=\"`\">x</b> and [the `cfg` guide](#nowhere).\n",
+            link,
+        ),
+        (
+            "See <https://x.test/`> and [the `cfg` guide](#nowhere).\n",
+            link,
+        ),
+        ("See [the\n\u{a0}\nguide](#nowhere)\n", link),
+        ("A [stray bracket.\n\nThen x](#nowhere) y.\n", &[]),
+        ("# See [notes\n\nThen x](#nowhere) y.\n", &[]),
+        ("> See [the\n\n> guide](#nowhere) first.\n", &[]),
+    ]
+    .into_iter()
+    .map(|(text, expected)| (text, names(text, None), expected))
+    .filter(|(_, found, expected)| found != expected)
+    .collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// The findings of `found` as main read them: every `](` whose target parses closes link text.
+/// Main's `collect` read inline targets as now, so for inputs with no definition this is main.
+fn on_main(text: &str) -> Vec<(usize, usize, String, String)> {
+    MAIN.set(true);
+    let found = found(text, None);
+    MAIN.set(false);
+    found
+}
+
+/// Inputs of the form `<prefix>[<middle>](#nowhere)<suffix>`: the `[` is unescaped and no line
+/// of `middle` is blank, so CommonMark's paragraph, if any, holds the `[` before the `](`.
+fn generated() -> Vec<String> {
+    const TOKENS: &[&str] = &[
+        "[",
+        "]",
+        "(",
+        ")",
+        "`",
+        ">",
+        " ",
+        "x",
+        "\n",
+        "\u{a0}",
+        "  \n",
+        "\\\n",
+        "<b>",
+        "<b title=\"`\">",
+        "\n\n",
+    ];
+    let inner = &TOKENS[..TOKENS.len() - 1];
+    let join = |tokens: &[&str], seq: &[usize]| seq.iter().map(|&k| tokens[k]).collect::<String>();
+    let all = |tokens: &[&str], len: u32| -> Vec<String> {
+        let n = tokens.len();
+        (0..n.pow(len))
+            .map(|mut k| {
+                let seq: Vec<usize> = (0..len)
+                    .map(|_| {
+                        let t = k % n;
+                        k /= n;
+                        t
+                    })
+                    .collect();
+                join(tokens, &seq)
+            })
+            .collect()
+    };
+    let upto = |tokens: &[&str], max: u32| -> Vec<String> {
+        (0..=max).flat_map(|len| all(tokens, len)).collect()
+    };
+    let mut shapes: Vec<(String, String, String)> = upto(inner, 3)
+        .into_iter()
+        .map(|m| (String::new(), m, String::new()))
+        .collect();
+    for p in upto(TOKENS, 2) {
+        let with = upto(inner, 1)
+            .into_iter()
+            .map(|m| (p.clone(), m, String::new()));
+        shapes.extend(with);
+    }
+    // Longer shapes from a fixed xorshift sequence, so a failure reproduces.
+    let mut state = 0x2545_f491_4f6c_dd1d_u64;
+    let mut next = |n: usize| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state % n as u64) as usize
+    };
+    for _ in 0..4000 {
+        let mut pick = |tokens: &[&str], max: usize| {
+            let len = next(max + 1);
+            let seq: Vec<usize> = (0..len).map(|_| next(tokens.len())).collect();
+            join(tokens, &seq)
+        };
+        let shape = (pick(TOKENS, 4), pick(inner, 5), pick(TOKENS, 2));
+        shapes.push(shape);
+    }
+    shapes
+        .into_iter()
+        .filter(|(prefix, middle, _)| {
+            let lines: Vec<&str> = middle.split('\n').collect();
+            let whole = lines.get(1..lines.len().saturating_sub(1)).unwrap_or(&[]);
+            !prefix.contains("](")
+                && whole
+                    .iter()
+                    .all(|l| !l.trim_matches([' ', '\t']).is_empty())
+        })
+        .map(|(prefix, middle, suffix)| format!("{prefix}[{middle}](#nowhere){suffix}\n"))
+        .collect()
+}
+
+/// Main here is not a frozen copy of main: it is this branch's `collect` with the opener filter
+/// switched off (`on_main`). So the test pins the filter alone; a change in `collect`,
+/// `syntax.rs` or lint that both sides share passes it unseen.
+#[test]
+fn every_link_main_reads_is_still_read() {
+    // Each input from the 3 reviews, and the generated ones: what main reports, this reports.
+    let reviews = [
+        "> See [the installation\n> guide](#nowhere) first.\n",
+        "See [the long  \nguide](#nowhere).\n",
+        "<kbd>F1</kbd> opens [the\nhelp](#nowhere).\n",
+        "[a <b title=\"]\">c</b>](#nowhere)\n",
+        "[see <https://x.test/]y>](#nowhere)\n",
+        "[![alt](i.png \"a ] b\") text](#nowhere)\n",
+        "> See [the\n> very long\n> guide](#nowhere) first.\n",
+        "See [the  \nvery long  \nguide](#nowhere).\n",
+        "See [the long  \nguide](#nowhere).\n> Quote\n",
+        "<kbd>F1</kbd> opens [the\nhelp](#nowhere) now.\n<br>\n",
+        "> [!NOTE]\n>    see [the\n>    very long\n>    guide](#nowhere).\n",
+        "> [a <b title=\"]\">c\n> d](#nowhere)\n",
+        "See [a  \nb](#nowhere)\n> [q\n",
+        "See [the\n    ```\n    ```\nguide](#nowhere)\n",
+        "- a\n\n  > [!NOTE]\n  > <pre>\n > see [the\nguide](#nowhere)\n",
+        "> Use the `--long\n> flag` as in [the `cfg` guide](#nowhere)\n",
+        "<kbd>F1</kbd> runs `--long\nflag` as in [the `cfg` guide](#nowhere)\n",
+        "Run `a\\\nb` then [the `cfg` guide](#nowhere)\n",
+        "See <b title=\"`\">x</b> and [the `cfg` guide](#nowhere).\n",
+        "See <https://x.test/`> and [the `cfg` guide](#nowhere).\n",
+        "See [the\n\u{a0}\nguide](#nowhere)\n",
+        "See [the\n\u{3000}\nguide](#nowhere)\n",
+        "See [the\n\u{c}\nguide](#nowhere)\n",
+        "See [the\n    >\nguide](#nowhere)\n",
+        "[a `]` b](#nowhere)\n",
+        "> See [the\nguide](#nowhere)\n",
+        "\\\\[a](#nowhere)\n",
+        // Known wrong, as on main: CommonMark reads each as text. Kept equal as the CHANGELOG's
+        // known limits; a fix to one moves it to the removed false positives below.
+        "> See [the\n>\n> guide](#nowhere)\n",
+        "- See [the\n- guide](#nowhere)\n",
+        "> See [a](#x)\n> then y](#nowhere)\n",
+        "<!-- [ -->x](#nowhere)\n",
+        "`[`x](#nowhere)\n",
+    ];
+    let generated = generated();
+    let inputs = reviews
+        .iter()
+        .copied()
+        .chain(generated.iter().map(String::as_str));
+    let lost: Vec<_> = inputs
+        .map(|text| (text, on_main(text), found(text, None)))
+        .filter(|(_, main, now)| main != now)
+        .collect();
+    assert!(
+        lost.is_empty(),
+        "{} lost: {:?}",
+        lost.len(),
+        &lost[..lost.len().min(8)]
+    );
+    // Main's false positives that this change removes: a `](` with no unescaped `[` before it
+    // since the last blank line is text in CommonMark (6.3, 4.8).
+    for text in [
+        "Then x](#nowhere) y.\n",
+        "a) b](#nowhere)\n",
+        "\\[a](#nowhere)\n",
+        "\\\\\\[a](#nowhere)\n",
+        "a \\[b\nc](#nowhere)\n",
+        "A [stray bracket.\n\nThen x](#nowhere) y.\n",
+        "# See [notes\n\nThen x](#nowhere) y.\n",
+        "> See [the\n\n> guide](#nowhere) first.\n",
+        "See [the\n \t\nguide](#nowhere)\n",
+    ] {
+        assert!(
+            !on_main(text).is_empty() && found(text, None).is_empty(),
+            "{text:?}"
+        );
+    }
 }
 
 #[test]
@@ -388,6 +637,8 @@ fn unclosed_links_and_definitions_are_read_in_linear_time() {
         ("", "[a\n"),
         ("", "x][a] "),
         ("", "[a]: <b\n"),
+        ("", "[a]: b \"c\n"),
+        ("", "[a]: b\n'c\n"),
         ("", "](<a "),
         ("", "`a` <!-- c --> [b](#x) "),
         ("", "<!-- c -->\n[b](#x)\n"),

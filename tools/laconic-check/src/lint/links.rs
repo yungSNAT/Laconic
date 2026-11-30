@@ -203,6 +203,9 @@ pub(super) struct Links {
     references: Vec<Target>,
     /// Normalised labels of reference definitions.
     defined: HashSet<String>,
+    /// For each inline target, by its index in `targets`: the line and column of its `]`.
+    /// `findings` reads the document's own lines for the `[` that opens its text.
+    closes: HashMap<usize, (usize, usize)>,
 }
 
 impl Links {
@@ -234,20 +237,22 @@ impl Links {
         };
         // A definition, `[label]: target`, opens a line. It cannot interrupt a paragraph, so it
         // is recognised on the paragraph's first line and on a line straight after another
-        // definition or its title.
-        let mut line_start = 0;
-        let mut after_definition = false;
+        // definition or its title. A definition takes one title, which may run on to later lines.
+        let (mut line_start, mut open, mut untitled) = (0, can_define, false);
         while line_start < chars.len() {
-            let mut end = line_start;
-            let open = (line_start == 0 && can_define) || after_definition;
             let found = open.then(|| definition(chars, line_start)).flatten();
-            let title = after_definition && title_line(chars, line_start);
-            after_definition = found.is_some() || title;
-            if let Some((label, target, start)) = found {
-                self.defined.insert(normalise(&label));
-                end = start + target.chars().count();
-                push(&mut self.targets, target, start);
-            }
+            let title = untitled && found.is_none();
+            let title = title.then(|| title_end(chars, line_start)).flatten();
+            open = found.is_some() || title.is_some();
+            untitled = found.as_ref().is_some_and(|found| !found.titled);
+            let end = match found {
+                Some(found) => {
+                    self.defined.insert(normalise(&found.label));
+                    push(&mut self.targets, found.target, found.start);
+                    found.end
+                }
+                None => title.unwrap_or(line_start),
+            };
             let (line, _) = at(end);
             line_start = (end..chars.len())
                 .find(|&i| at(i).0 != line)
@@ -265,6 +270,7 @@ impl Links {
             match chars[i] {
                 ']' if chars.get(i + 1) == Some(&'(') => {
                     if let Some((target, start, end)) = inline_target(chars, i + 2) {
+                        self.closes.insert(self.targets.len(), at(i));
                         push(&mut self.targets, target, start);
                         i = end;
                         continue;
@@ -348,7 +354,37 @@ impl Links {
                 ));
             }
         }
-        for t in self.targets.iter().filter(live) {
+        // CommonMark 6.3 and 4.8: link text opens with a `[` before its `](` in its paragraph,
+        // which holds no blank line (one of spaces or tabs alone). Lint hands a paragraph over in
+        // pieces and pairs code spans in each alone, so the document's own lines are read: a
+        // `](` closes link text when any unescaped `[` sits before it with no blank line
+        // between. A backslash right before a `[` escapes it, or sits with it in a code span,
+        // autolink or tag, so an escaped `[` opens nothing. Per line: whether an earlier line of
+        // its run holds such a `[`, and the index of the first on the line.
+        let mut before = false;
+        let lines: Vec<(bool, Option<usize>)> = text
+            .lines()
+            .map(|line| {
+                let chars: Vec<char> = line.chars().collect();
+                let first = (0..chars.len()).find(|&k| chars[k] == '[' && !is_escaped(&chars, k));
+                let earlier = before;
+                before = !line.trim_matches([' ', '\t']).is_empty() && (before || first.is_some());
+                (earlier, first)
+            })
+            .collect();
+        let targets = self.targets.iter().enumerate();
+        let opened = targets.filter(|(k, _)| {
+            // Main read every `](`; the differential test reads so to compare.
+            #[cfg(test)]
+            if tests::MAIN.get() {
+                return true;
+            }
+            self.closes.get(k).is_none_or(|&(line, column)| {
+                let (earlier, first) = lines.get(line - 1).copied().unwrap_or((true, None));
+                earlier || first.is_some_and(|f| f + 1 < column)
+            })
+        });
+        for (_, t) in opened.filter(|(_, t)| live(t)) {
             let Some((path, fragment)) = split_target(&t.text) else {
                 continue;
             };

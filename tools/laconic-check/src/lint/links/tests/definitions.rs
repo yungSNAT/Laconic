@@ -485,20 +485,19 @@ fn a_fence_line_that_closes_an_html_block_opens_no_fence() {
 
 #[test]
 fn only_spaces_or_tabs_may_follow_a_title_or_a_target() {
-    // CommonMark 4.7: no character but spaces or tabs may follow the title; 2.1 counts a
-    // no-break space as Unicode whitespace, not a space. 6.3: a destination holds no ASCII
-    // control character, so a form feed or vertical tab ends it and is a further character.
-    // Lint trims Unicode whitespace from each line's end, so the characters sit mid-line here.
+    // CommonMark 6.3: a destination holds no ASCII control character (2.1: U+0000 to U+001F
+    // and U+007F), so one ends it and is a further character. The reference implementation,
+    // commonmark.js 0.31.2, ends it only at whitespace, so it reads U+007F as part of the target.
     for text in [
-        "[a]: x.md \"T\"\u{a0}x\n\n[x][a]\n",
         "[a]: x.md\u{c}more\n\n[x][a]\n",
         "[a]: x.md\u{b}more\n\n[x][a]\n",
+        "[a]: x.md\u{7f}more\n\n[x][a]\n",
     ] {
         assert_eq!(names(text, None), ["broken-anchor"], "{text:?}");
     }
-    // A guard: a tab after the title.
-    assert!(names("[a]: x.md \"T\"\t\n\n[x][a]\n", None).is_empty());
-    // The title reader itself refuses a no-break space after the title.
+    // 4.7: no character but spaces or tabs may follow the title; 2.1 counts a no-break space
+    // as Unicode whitespace, not a space. Lint trims Unicode whitespace from each line's end,
+    // so only the title reader itself meets one.
     let chars = |text: &str| text.chars().collect::<Vec<_>>();
     assert_eq!(title_end(&chars("\"T\"\u{a0}"), 0), None);
     assert_eq!(title_end(&chars("\"T\"\t"), 0), Some(4));

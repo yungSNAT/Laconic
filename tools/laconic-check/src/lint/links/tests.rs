@@ -107,6 +107,27 @@ fn a_bracket_with_no_opener_starts_no_link() {
 }
 
 #[test]
+fn a_bracket_that_lint_reads_apart_from_its_opener_still_closes_a_link() {
+    // Lint reads a quotation line by line and cuts a paragraph at a hard break and after a line
+    // that opens with a tag, so the `[` of a wrapped link may sit in an earlier piece.
+    // CommonMark 6.3: autolinks, raw HTML tags and an inner link's title bind more tightly than
+    // link brackets, so a `]` inside one closes nothing.
+    let wrong: Vec<_> = [
+        "> See [the installation\n> guide](#nowhere) first.\n",
+        "See [the long  \nguide](#nowhere).\n",
+        "<kbd>F1</kbd> opens [the\nhelp](#nowhere).\n",
+        "[a <b title=\"]\">c</b>](#nowhere)\n",
+        "[see <https://x.test/]y>](#nowhere)\n",
+        "[![alt](i.png \"a ] b\") text](#nowhere)\n",
+    ]
+    .into_iter()
+    .map(|text| (text, names(text, None)))
+    .filter(|(_, found)| found != &["broken-anchor"])
+    .collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
 fn a_bracket_inside_a_code_span_closes_no_link_text() {
     // Code spans bind tighter than link brackets (CommonMark 6.3), so the `]` in the span
     // leaves `[a `]` b]` as the text of a reference link to the undefined `c`.

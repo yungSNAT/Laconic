@@ -110,7 +110,8 @@ fn a_bracket_with_no_opener_starts_no_link() {
 fn a_bracket_that_lint_reads_apart_from_its_opener_still_closes_a_link() {
     // Lint reads a quotation line by line and cuts a paragraph at a hard break and after a line
     // that opens with a tag, so the `[` of a wrapped link may sit in an earlier piece, and a
-    // quotation or tag line straight after a cut paragraph is read before its last piece.
+    // quotation or tag line straight after a cut paragraph is read before its last piece, and
+    // lint reads some lines of a paragraph as other blocks.
     // CommonMark 6.3: autolinks, raw HTML tags and an inner link's title bind more tightly than
     // link brackets, so a `]` inside one closes nothing. 4.8: a blank line or a heading ends a
     // paragraph, and with it the link text.
@@ -135,6 +136,12 @@ fn a_bracket_that_lint_reads_apart_from_its_opener_still_closes_a_link() {
         ),
         ("> [a <b title=\"]\">c\n> d](#nowhere)\n", link),
         ("See [a  \nb](#nowhere)\n> [q\n", link),
+        // Lines lint reads as a fence or raw HTML that CommonMark reads as paragraph text.
+        ("See [the\n    ```\n    ```\nguide](#nowhere)\n", link),
+        (
+            "- a\n\n  > [!NOTE]\n  > <pre>\n > see [the\nguide](#nowhere)\n",
+            link,
+        ),
         ("A [stray bracket.\n\nThen x](#nowhere) y.\n", &[]),
         ("# See [notes\n\nThen x](#nowhere) y.\n", &[]),
         ("> See [the\n\n> guide](#nowhere) first.\n", &[]),

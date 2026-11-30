@@ -203,11 +203,11 @@ pub(super) struct Links {
     references: Vec<Target>,
     /// Normalised labels of reference definitions.
     defined: HashSet<String>,
-    /// The last line of each text collected that holds a `[`, or follows on the next line from
-    /// one that does. Lint hands over a quotation line by line and a paragraph in pieces, cut
-    /// at a hard break or after a line that opens with a tag, and not always in line order, so
-    /// link text may open in one piece and close in a piece that starts on a later line.
-    bracket_lines: HashSet<usize>,
+    /// For each inline target whose `](` has no `[` before it in the text collected, by its index
+    /// in `targets`: the line before that text. Lint hands over a quotation line by line and a
+    /// paragraph in pieces, cut at a hard break or after a line that opens with a tag, so the
+    /// `[` may sit on an earlier line; `findings` reads the document to see.
+    unopened: HashMap<usize, usize>,
 }
 
 impl Links {
@@ -263,15 +263,9 @@ impl Links {
         let openers = opening_brackets(chars, &in_code);
         // CommonMark 6.3: link text opens with a `[` earlier in its paragraph, so a `](` with
         // none before it is text. Any `[` counts, as `openers` also pairs a `]` inside an
-        // autolink, a raw HTML tag or an inner link's title, which closes no link text. A
-        // paragraph's lines are consecutive, so an earlier piece of it ends on the line before.
-        let is_open = |k: usize| chars[k] == '[' && !in_code[k] && !is_escaped(chars, k);
-        let first_open = (0..chars.len()).find(|&k| is_open(k));
-        let follows = !chars.is_empty() && self.bracket_lines.remove(&(at(0).0 - 1));
-        if follows || first_open.is_some() {
-            self.bracket_lines.insert(at(chars.len() - 1).0);
-        }
-        let opened = |i: usize| follows || first_open.is_some_and(|k| k < i);
+        // autolink, a raw HTML tag or an inner link's title, which closes no link text.
+        let first_open =
+            (0..chars.len()).find(|&k| chars[k] == '[' && !in_code[k] && !is_escaped(chars, k));
         let mut i = 0;
         while i < chars.len() {
             // Only `]` and `=` start anything, so only they are tested for an escape: testing
@@ -281,8 +275,11 @@ impl Links {
                 continue;
             }
             match chars[i] {
-                ']' if chars.get(i + 1) == Some(&'(') && opened(i) => {
+                ']' if chars.get(i + 1) == Some(&'(') => {
                     if let Some((target, start, end)) = inline_target(chars, i + 2) {
+                        if !first_open.is_some_and(|k| k < i) {
+                            self.unopened.insert(self.targets.len(), at(0).0 - 1);
+                        }
                         push(&mut self.targets, target, start);
                         i = end;
                         continue;
@@ -366,7 +363,22 @@ impl Links {
                 ));
             }
         }
-        for t in self.targets.iter().filter(live) {
+        // A paragraph holds no blank line, so such a `](` closes link text only when a `[` sits
+        // on an earlier line with none between: `open[k]` says so for the line after line k.
+        let mut bracket = false;
+        let open: Vec<bool> = std::iter::once(false)
+            .chain(text.lines().map(|line| {
+                bracket = !line.trim().is_empty() && (bracket || line.contains('['));
+                bracket
+            }))
+            .collect();
+        let targets = self.targets.iter().enumerate();
+        let opened = targets.filter(|(k, _)| {
+            self.unopened
+                .get(k)
+                .is_none_or(|&line| open.get(line) == Some(&true))
+        });
+        for (_, t) in opened.filter(|(_, t)| live(t)) {
             let Some((path, fragment)) = split_target(&t.text) else {
                 continue;
             };

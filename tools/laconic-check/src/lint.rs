@@ -913,7 +913,7 @@ fn scan(
         };
         // After paragraph text, only a bullet or an item numbered 1 opens a list, unless it is a
         // sibling in a list already open.
-        let digits: String = trimmed.chars().take_while(char::is_ascii_digit).collect();
+        let digits = &trimmed[..trimmed.bytes().take_while(u8::is_ascii_digit).count()];
         let opens = left_of_item || digits.is_empty() || digits.parse::<u32>() == Ok(1);
         let item_marker = marker_width.filter(|_| fresh || opens);
         // A block opens only up to 3 columns into its container, after paragraph text too, and
@@ -929,12 +929,14 @@ fn scan(
             String::new()
         };
         // A block that opens here ends the items it is left of, and sits in the one it opens or
-        // the innermost its indent reaches.
+        // the innermost its indent reaches. In an alert, its later lines may start anywhere
+        // after their `>`, so it sits in that item, not at the alert's content, and ends with
+        // the alert.
         let block_in = (
             alert,
             item_marker
                 .map(|width| columns + width)
-                .or((depth > 0).then_some(item)),
+                .or(items[..depth].last().copied()),
         );
         // A block of type 6, or of type 7, runs to a blank line. Type 7 is one tag, never an
         // autolink, at the start of a block, which a list item's marker line also is.

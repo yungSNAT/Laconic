@@ -299,3 +299,26 @@ fn no_workflow_installs_with_pip() {
         assert!(!pip_lines(text).is_empty(), "{text}");
     }
 }
+
+#[test]
+fn the_changelog_check_lists_what_ships_and_not_the_maintainer_cli() {
+    let workflow = read(&root().join(".github/workflows/changelog.yml"));
+    let shipped = workflow
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("shipped: '"))
+        .and_then(|rest| rest.strip_suffix('\''))
+        .expect("changelog.yml sets a single-quoted shipped pattern");
+    let pattern = re(shipped);
+    // The generators that decide shipped content, and the files they write.
+    for path in [
+        "tools/laconic-tools/src/packages.rs",
+        "tools/laconic-tools/src/plugin_dist.rs",
+        "tools/laconic-tools/src/web_page.rs",
+        "rules/laconic.md",
+        ".cursor-plugin/rules/laconic.mdc",
+    ] {
+        assert!(pattern.is_match(path), "{path} should count as shipped");
+    }
+    // The maintainer CLI ships nothing itself (`publish = false`).
+    assert!(!pattern.is_match("tools/laconic-tools/src/main.rs"));
+}

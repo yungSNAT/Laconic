@@ -140,14 +140,9 @@ fn continues_to_13(seg: &[char], mut k: usize) -> bool {
     false
 }
 
-fn is_valid_isbn13(digits: &[u8]) -> bool {
-    digits.len() == 13
-        && (digits.starts_with(b"978") || digits.starts_with(b"979"))
-        && isbn13_ok(digits)
-}
-
 fn should_stop_at_space(seg: &[char], k: usize, digits: &[u8], declared: Option<usize>) -> bool {
-    if is_valid_isbn13(digits) {
+    // An ISBN has 13 digits at most, so a later number is not part of it, even when the 13 fail.
+    if digits.len() >= 13 {
         return true;
     }
     if digits.len() == 10 && declared != Some(13) && isbn10_ok(digits) {

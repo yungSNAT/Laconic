@@ -649,8 +649,31 @@ fn a_marker_that_cannot_interrupt_a_paragraph_opens_no_block() {
 #[test]
 fn an_alert_counts_code_from_after_its_quote_marker() {
     // 5.1: an alert line 3 spaces after its `>` is prose in a list item too. A guard: a link
-    // wrapped across 2 such lines.
+    // wrapped across 2 such lines. 4.6: an HTML block in an alert in a list item runs on
+    // whatever follows the `>` of its later lines, and ends with the alert or the item; it
+    // opens only up to 3 columns after the `>` and its space.
     let wrong = wrong_rows(&[
+        (
+            "- a\n\n  > [!NOTE]\n  > <pre>\n  >[x](#nowhere)\n  > </pre>\n",
+            &[],
+        ),
+        (
+            "- a\n\n   > [!NOTE]\n   > <pre>\n  > [x](#nowhere)\n  > </pre>\n",
+            &[],
+        ),
+        ("- a\n\n  > [!NOTE]\n  > <div>\n  >[x](#nowhere)\n", &[]),
+        (
+            "- a\n\n  > [!NOTE]\n  > <pre>\n\n  [x](#nowhere)\n",
+            &["broken-anchor"],
+        ),
+        (
+            "- a\n\n  > [!NOTE]\n  > <pre>\n[x](#nowhere)\n",
+            &["broken-anchor"],
+        ),
+        (
+            "- a\n\n  > [!NOTE]\n  >     <pre>\n  > [x](#nowhere)\n",
+            &["broken-anchor"],
+        ),
         (
             "- a\n\n  > [!NOTE]\n  >    Text [x](#nowhere).\n",
             &["broken-anchor"],

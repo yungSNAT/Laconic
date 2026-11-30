@@ -104,9 +104,14 @@ fn a_bracket_with_no_opener_starts_no_link() {
         "Then x](#nowhere) y.\n",
         "a) b](#nowhere)\n",
         "\\[a](#nowhere)\n",
+        "[a] b](#nowhere)\n",
+        "[a] and [b] c](#nowhere)\n",
+        "[a]\nb](#nowhere)\n",
     ] {
         assert!(names(text, None).is_empty(), "{text:?}");
     }
+    // A guard: the `]` of a nested link leaves the outer `[` open.
+    assert_eq!(names("[a] [b [c](#nowhere) d](#nowhere)\n", None).len(), 2);
     // A guard: an image's `[` opens its text.
     assert_eq!(names("Then ![x](#nowhere) y.\n", None), ["broken-anchor"]);
 }
@@ -332,6 +337,8 @@ fn every_link_main_reads_is_still_read() {
         "# See [notes\n\nThen x](#nowhere) y.\n",
         "> See [the\n\n> guide](#nowhere) first.\n",
         "See [the\n \t\nguide](#nowhere)\n",
+        "[a] b](#nowhere)\n",
+        "[a]\nb](#nowhere)\n",
     ] {
         assert!(
             !on_main(text).is_empty() && found(text, None).is_empty(),

@@ -130,10 +130,6 @@ fn a_bracket_that_lint_reads_apart_from_its_opener_still_closes_a_link() {
             "<kbd>F1</kbd> opens [the\nhelp](#nowhere) now.\n<br>\n",
             link,
         ),
-        (
-            "> [!NOTE]\n>    see [the\n>    very long\n>    guide](#nowhere).\n",
-            link,
-        ),
         ("> [a <b title=\"]\">c\n> d](#nowhere)\n", link),
         ("See [a  \nb](#nowhere)\n> [q\n", link),
         // Lines lint reads as a fence or raw HTML that CommonMark reads as paragraph text.

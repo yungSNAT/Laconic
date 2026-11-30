@@ -298,6 +298,7 @@ fn every_link_main_reads_is_still_read() {
         "> See [a](#x)\n> then y](#nowhere)\n",
         "<!-- [ -->x](#nowhere)\n",
         "`[`x](#nowhere)\n",
+        "\\\\[a](#nowhere)\n",
     ];
     let generated = generated();
     let inputs = reviews
@@ -320,6 +321,7 @@ fn every_link_main_reads_is_still_read() {
         "Then x](#nowhere) y.\n",
         "a) b](#nowhere)\n",
         "\\[a](#nowhere)\n",
+        "\\\\\\[a](#nowhere)\n",
         "a \\[b\nc](#nowhere)\n",
         "A [stray bracket.\n\nThen x](#nowhere) y.\n",
         "# See [notes\n\nThen x](#nowhere) y.\n",

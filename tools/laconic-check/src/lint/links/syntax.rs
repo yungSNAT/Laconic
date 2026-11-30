@@ -4,7 +4,7 @@
 //! Markdown syntax the link rules read: code spans, link targets, reference definitions
 //! and HTML comments.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// A reference label as CommonMark matches it: case-folded, with runs of whitespace as one
 /// space and none at either end.
@@ -76,6 +76,83 @@ pub(in crate::lint) fn opening_brackets(chars: &[char], in_code: &[bool]) -> Vec
             ']' if !is_escaped(chars, k) => found[k] = open.pop(),
             _ => {}
         }
+    }
+    found
+}
+
+/// The index past the `>` of an HTML tag or autolink that opens at `from` and ends on its line,
+/// where the `]` inside binds tighter than link brackets (CommonMark 6.3).
+fn tag_end(chars: &[char], from: usize) -> Option<usize> {
+    chars
+        .get(from + 1)
+        .filter(|c| c.is_ascii_alphabetic() || **c == '/')?;
+    let mut quote = None;
+    for (k, &c) in chars.iter().enumerate().skip(from + 1) {
+        match (quote, c) {
+            (_, '\n') => return None,
+            (None, '>') => return Some(k + 1),
+            (None, '"' | '\'') => quote = Some(c),
+            (Some(q), _) if q == c => quote = None,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The line and column of each `]` in `text` that closes link text: one with an unclosed `[`
+/// before it in its paragraph, which holds no blank line (one of spaces or tabs alone). A `]`
+/// that closes an earlier `[...]` pair opens nothing, as CommonMark 6.3 pairs the brackets.
+/// Lint hands a paragraph over in pieces, so the document's own lines are read. Code spans,
+/// tags, autolinks and the destination of an inner link bind tighter than brackets, and a
+/// backslash before a bracket escapes it.
+pub(super) fn link_closers(text: &str) -> HashSet<(usize, usize)> {
+    let mut found = HashSet::new();
+    let (mut run, mut at) = (Vec::new(), Vec::new());
+    for (n, line) in text.lines().map(Some).chain([None]).enumerate() {
+        if let Some(line) = line.filter(|l| !l.trim_matches([' ', '\t']).is_empty()) {
+            let width = line.chars().count();
+            run.extend(line.chars().chain(['\n']));
+            at.extend((1..=width + 1).map(|column| (n + 1, column)));
+            continue;
+        }
+        let mut in_code = vec![false; run.len()];
+        for (start, end) in code_spans(&run) {
+            in_code[start..end].fill(true);
+        }
+        let (mut open, mut i) = (0_usize, 0);
+        while i < run.len() {
+            let escaped = matches!(run[i], '[' | ']' | '<') && is_escaped(&run, i);
+            if in_code[i] || escaped {
+                i += 1;
+                continue;
+            }
+            match run[i] {
+                '[' => open += 1,
+                ']' => {
+                    let inner = (run.get(i + 1) == Some(&'('))
+                        .then(|| inline_target(&run, i + 2))
+                        .flatten();
+                    if inner.is_some() && open > 0 {
+                        found.insert(at[i]);
+                    }
+                    open = open.saturating_sub(1);
+                    if let Some((_, _, end)) = inner {
+                        i = end;
+                        continue;
+                    }
+                }
+                '<' => {
+                    if let Some(end) = tag_end(&run, i) {
+                        i = end;
+                        continue;
+                    }
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+        run.clear();
+        at.clear();
     }
     found
 }

@@ -188,7 +188,7 @@ fn on_main(text: &str) -> Vec<(usize, usize, String, String)> {
 }
 
 /// Inputs of the form `<prefix>[<middle>](#nowhere)<suffix>`: the `[` is unescaped and no line
-/// of `middle` is blank, so CommonMark's paragraph, if any, holds the `[` before the `](`.
+/// of `middle` is blank and it holds no `]`, so CommonMark's paragraph, if any, holds the `[` before the `](`.
 fn generated() -> Vec<String> {
     const TOKENS: &[&str] = &[
         "[",
@@ -259,7 +259,9 @@ fn generated() -> Vec<String> {
         .filter(|(prefix, middle, _)| {
             let lines: Vec<&str> = middle.split('\n').collect();
             let whole = lines.get(1..lines.len().saturating_sub(1)).unwrap_or(&[]);
+            // A `]` in the middle may close the `[`: the pairing tests above cover those shapes.
             !prefix.contains("](")
+                && !middle.contains(']')
                 && whole
                     .iter()
                     .all(|l| !l.trim_matches([' ', '\t']).is_empty())

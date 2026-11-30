@@ -374,6 +374,11 @@ impl Links {
             .collect();
         let targets = self.targets.iter().enumerate();
         let opened = targets.filter(|(k, _)| {
+            // Main read every `](`; the differential test reads so to compare.
+            #[cfg(test)]
+            if tests::MAIN.get() {
+                return true;
+            }
             self.unopened
                 .get(k)
                 .is_none_or(|&line| open.get(line) == Some(&true))

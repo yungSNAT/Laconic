@@ -6,6 +6,11 @@ use crate::lint::{lint_all, lint_in};
 
 mod definitions;
 
+thread_local! {
+    /// Set, `findings` reads every `](` whose target parses as closing link text, as main did.
+    pub(super) static MAIN: Cell<bool> = const { Cell::new(false) };
+}
+
 /// Each `broken-anchor` or `broken-link` finding as (line, column, rule, message).
 fn found(text: &str, place: Option<(&Workspace, &Path)>) -> Vec<(usize, usize, String, String)> {
     lint_in(text, &[], true, place)
@@ -147,6 +152,164 @@ fn a_bracket_that_lint_reads_apart_from_its_opener_still_closes_a_link() {
     .filter(|(_, found, expected)| found != expected)
     .collect();
     assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// The findings of `found` as main read them: every `](` whose target parses closes link text.
+/// Main's `collect` read inline targets as now, so for inputs with no definition this is main.
+fn on_main(text: &str) -> Vec<(usize, usize, String, String)> {
+    MAIN.set(true);
+    let found = found(text, None);
+    MAIN.set(false);
+    found
+}
+
+/// Inputs of the form `<prefix>[<middle>](#nowhere)<suffix>`: the `[` is unescaped and no line
+/// of `middle` is blank, so CommonMark's paragraph, if any, holds the `[` before the `](`.
+fn generated() -> Vec<String> {
+    const TOKENS: &[&str] = &[
+        "[",
+        "]",
+        "(",
+        ")",
+        "`",
+        ">",
+        " ",
+        "x",
+        "\n",
+        "\u{a0}",
+        "  \n",
+        "\\\n",
+        "<b>",
+        "<b title=\"`\">",
+        "\n\n",
+    ];
+    let inner = &TOKENS[..TOKENS.len() - 1];
+    let join = |tokens: &[&str], seq: &[usize]| seq.iter().map(|&k| tokens[k]).collect::<String>();
+    let all = |tokens: &[&str], len: u32| -> Vec<String> {
+        let n = tokens.len();
+        (0..n.pow(len))
+            .map(|mut k| {
+                let seq: Vec<usize> = (0..len)
+                    .map(|_| {
+                        let t = k % n;
+                        k /= n;
+                        t
+                    })
+                    .collect();
+                join(tokens, &seq)
+            })
+            .collect()
+    };
+    let upto = |tokens: &[&str], max: u32| -> Vec<String> {
+        (0..=max).flat_map(|len| all(tokens, len)).collect()
+    };
+    let mut shapes: Vec<(String, String, String)> = upto(inner, 3)
+        .into_iter()
+        .map(|m| (String::new(), m, String::new()))
+        .collect();
+    for p in upto(TOKENS, 2) {
+        let with = upto(inner, 1)
+            .into_iter()
+            .map(|m| (p.clone(), m, String::new()));
+        shapes.extend(with);
+    }
+    // Longer shapes from a fixed xorshift sequence, so a failure reproduces.
+    let mut state = 0x2545_f491_4f6c_dd1d_u64;
+    let mut next = |n: usize| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state % n as u64) as usize
+    };
+    for _ in 0..4000 {
+        let mut pick = |tokens: &[&str], max: usize| {
+            let len = next(max + 1);
+            let seq: Vec<usize> = (0..len).map(|_| next(tokens.len())).collect();
+            join(tokens, &seq)
+        };
+        let shape = (pick(TOKENS, 4), pick(inner, 5), pick(TOKENS, 2));
+        shapes.push(shape);
+    }
+    shapes
+        .into_iter()
+        .filter(|(prefix, middle, _)| {
+            let lines: Vec<&str> = middle.split('\n').collect();
+            let whole = lines.get(1..lines.len().saturating_sub(1)).unwrap_or(&[]);
+            !prefix.contains("](")
+                && whole
+                    .iter()
+                    .all(|l| !l.trim_matches([' ', '\t']).is_empty())
+        })
+        .map(|(prefix, middle, suffix)| format!("{prefix}[{middle}](#nowhere){suffix}\n"))
+        .collect()
+}
+
+#[test]
+fn every_link_main_reads_is_still_read() {
+    // Each input from the 3 reviews, and the generated ones: what main reports, this reports.
+    let reviews = [
+        "> See [the installation\n> guide](#nowhere) first.\n",
+        "See [the long  \nguide](#nowhere).\n",
+        "<kbd>F1</kbd> opens [the\nhelp](#nowhere).\n",
+        "[a <b title=\"]\">c</b>](#nowhere)\n",
+        "[see <https://x.test/]y>](#nowhere)\n",
+        "[![alt](i.png \"a ] b\") text](#nowhere)\n",
+        "> See [the\n> very long\n> guide](#nowhere) first.\n",
+        "See [the  \nvery long  \nguide](#nowhere).\n",
+        "See [the long  \nguide](#nowhere).\n> Quote\n",
+        "<kbd>F1</kbd> opens [the\nhelp](#nowhere) now.\n<br>\n",
+        "> [!NOTE]\n>    see [the\n>    very long\n>    guide](#nowhere).\n",
+        "> [a <b title=\"]\">c\n> d](#nowhere)\n",
+        "See [a  \nb](#nowhere)\n> [q\n",
+        "See [the\n    ```\n    ```\nguide](#nowhere)\n",
+        "- a\n\n  > [!NOTE]\n  > <pre>\n > see [the\nguide](#nowhere)\n",
+        "> Use the `--long\n> flag` as in [the `cfg` guide](#nowhere)\n",
+        "<kbd>F1</kbd> runs `--long\nflag` as in [the `cfg` guide](#nowhere)\n",
+        "Run `a\\\nb` then [the `cfg` guide](#nowhere)\n",
+        "See <b title=\"`\">x</b> and [the `cfg` guide](#nowhere).\n",
+        "See <https://x.test/`> and [the `cfg` guide](#nowhere).\n",
+        "See [the\n\u{a0}\nguide](#nowhere)\n",
+        "See [the\n\u{3000}\nguide](#nowhere)\n",
+        "See [the\n\u{c}\nguide](#nowhere)\n",
+        "> See [the\n>\n> guide](#nowhere)\n",
+        "See [the\n    >\nguide](#nowhere)\n",
+        "- See [the\n- guide](#nowhere)\n",
+        "[a `]` b](#nowhere)\n",
+        "> See [the\nguide](#nowhere)\n",
+        "> See [a](#x)\n> then y](#nowhere)\n",
+        "<!-- [ -->x](#nowhere)\n",
+    ];
+    let generated = generated();
+    let inputs = reviews
+        .iter()
+        .copied()
+        .chain(generated.iter().map(String::as_str));
+    let lost: Vec<_> = inputs
+        .map(|text| (text, on_main(text), found(text, None)))
+        .filter(|(_, main, now)| main != now)
+        .collect();
+    assert!(
+        lost.is_empty(),
+        "{} lost: {:?}",
+        lost.len(),
+        &lost[..lost.len().min(8)]
+    );
+    // Main's false positives that this change removes: a `](` with no unescaped `[` before it
+    // since the last blank line is text in CommonMark (6.3, 4.8).
+    for text in [
+        "Then x](#nowhere) y.\n",
+        "a) b](#nowhere)\n",
+        "\\[a](#nowhere)\n",
+        "a \\[b\nc](#nowhere)\n",
+        "A [stray bracket.\n\nThen x](#nowhere) y.\n",
+        "# See [notes\n\nThen x](#nowhere) y.\n",
+        "> See [the\n\n> guide](#nowhere) first.\n",
+    ] {
+        assert!(
+            !on_main(text).is_empty() && found(text, None).is_empty(),
+            "{text:?}"
+        );
+    }
 }
 
 #[test]

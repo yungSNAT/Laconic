@@ -109,20 +109,39 @@ fn a_bracket_with_no_opener_starts_no_link() {
 #[test]
 fn a_bracket_that_lint_reads_apart_from_its_opener_still_closes_a_link() {
     // Lint reads a quotation line by line and cuts a paragraph at a hard break and after a line
-    // that opens with a tag, so the `[` of a wrapped link may sit in an earlier piece.
+    // that opens with a tag, so the `[` of a wrapped link may sit in an earlier piece, and a
+    // quotation or tag line straight after a cut paragraph is read before its last piece.
     // CommonMark 6.3: autolinks, raw HTML tags and an inner link's title bind more tightly than
-    // link brackets, so a `]` inside one closes nothing.
+    // link brackets, so a `]` inside one closes nothing. 4.8: a blank line or a heading ends a
+    // paragraph, and with it the link text.
+    let link: &[&str] = &["broken-anchor"];
     let wrong: Vec<_> = [
-        "> See [the installation\n> guide](#nowhere) first.\n",
-        "See [the long  \nguide](#nowhere).\n",
-        "<kbd>F1</kbd> opens [the\nhelp](#nowhere).\n",
-        "[a <b title=\"]\">c</b>](#nowhere)\n",
-        "[see <https://x.test/]y>](#nowhere)\n",
-        "[![alt](i.png \"a ] b\") text](#nowhere)\n",
+        ("> See [the installation\n> guide](#nowhere) first.\n", link),
+        ("See [the long  \nguide](#nowhere).\n", link),
+        ("<kbd>F1</kbd> opens [the\nhelp](#nowhere).\n", link),
+        ("[a <b title=\"]\">c</b>](#nowhere)\n", link),
+        ("[see <https://x.test/]y>](#nowhere)\n", link),
+        ("[![alt](i.png \"a ] b\") text](#nowhere)\n", link),
+        ("> See [the\n> very long\n> guide](#nowhere) first.\n", link),
+        ("See [the  \nvery long  \nguide](#nowhere).\n", link),
+        ("See [the long  \nguide](#nowhere).\n> Quote\n", link),
+        (
+            "<kbd>F1</kbd> opens [the\nhelp](#nowhere) now.\n<br>\n",
+            link,
+        ),
+        (
+            "> [!NOTE]\n>    see [the\n>    very long\n>    guide](#nowhere).\n",
+            link,
+        ),
+        ("> [a <b title=\"]\">c\n> d](#nowhere)\n", link),
+        ("See [a  \nb](#nowhere)\n> [q\n", link),
+        ("A [stray bracket.\n\nThen x](#nowhere) y.\n", &[]),
+        ("# See [notes\n\nThen x](#nowhere) y.\n", &[]),
+        ("> See [the\n\n> guide](#nowhere) first.\n", &[]),
     ]
     .into_iter()
-    .map(|text| (text, names(text, None)))
-    .filter(|(_, found)| found != &["broken-anchor"])
+    .map(|(text, expected)| (text, names(text, None), expected))
+    .filter(|(_, found, expected)| found != expected)
     .collect();
     assert!(wrong.is_empty(), "{wrong:?}");
 }

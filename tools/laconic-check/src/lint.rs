@@ -856,7 +856,7 @@ fn scan(
         // reaches (CommonMark 5.2), and ends the items it is left of.
         let left_of_item = items.last().is_some_and(|&content| columns < content);
         let depth = items.partition_point(|&content| content <= columns);
-        let item = items[..depth].last().copied().unwrap_or(base);
+        let item = items[..depth].last().copied().unwrap_or(0).max(base);
         // An HTML block of types 1 to 5 runs, blank lines included, to the line that meets its
         // end condition, whether it opened on that line or earlier. One opened inside an alert
         // or a list item ends with it: at the first line outside the alert, or the first line
@@ -911,9 +911,15 @@ fn scan(
         } else {
             list_marker_width(trimmed)
         };
+        // After paragraph text, only a bullet or an item numbered 1 opens a list, unless it is a
+        // sibling in a list already open.
+        let digits: String = trimmed.chars().take_while(char::is_ascii_digit).collect();
+        let opens = left_of_item || digits.is_empty() || digits.parse::<u32>() == Ok(1);
+        let item_marker = marker_width.filter(|_| fresh || opens);
         // A block opens only up to 3 columns into its container, after paragraph text too, and
-        // may open a list item's content on its marker line (5.2).
-        let opener = marker_width.map_or(trimmed, |width| trimmed[width..].trim_start());
+        // may open a list item's content on its marker line, which `list_marker_width` ends at
+        // the content (5.2).
+        let opener = item_marker.map_or(trimmed, |width| &trimmed[width..]);
         let opens_here = columns < item + 4 && opener.starts_with('<');
         let lower = if html_end.is_some() {
             trimmed.to_ascii_lowercase()
@@ -922,15 +928,16 @@ fn scan(
         } else {
             String::new()
         };
-        // A block that opens here ends the items left of it, and sits in the one it opens or
+        // A block that opens here ends the items it is left of, and sits in the one it opens or
         // the innermost its indent reaches.
         let block_in = (
             alert,
-            marker_width
+            item_marker
                 .map(|width| columns + width)
                 .or((depth > 0).then_some(item)),
         );
-        // A block of type 6, or of type 7, which cannot interrupt a paragraph, runs to a blank line.
+        // A block of type 6, or of type 7, runs to a blank line. Type 7 is one tag, never an
+        // autolink, at the start of a block, which a list item's marker line also is.
         if trimmed.is_empty() {
             html_to_blank = false;
         } else if !html_to_blank
@@ -939,15 +946,17 @@ fn scan(
             && html_block_end(&lower).is_none()
         {
             let chars: Vec<char> = opener.chars().collect();
-            let one_tag = tag_end(&chars, 0, false)
-                .is_some_and(|end| chars[end..].iter().all(|c| c.is_whitespace()));
-            html_to_blank = opens_html_block(&lower) || (paragraph.lines.is_empty() && one_tag);
+            let one_tag = autolink_end(&chars, 0).is_none()
+                && tag_end(&chars, 0, false)
+                    .is_some_and(|end| chars[end..].iter().all(|c| c.is_whitespace()));
+            html_to_blank =
+                opens_html_block(&lower) || ((fresh || item_marker.is_some()) && one_tag);
             if html_to_blank {
                 items.truncate(depth);
                 html_in = block_in;
             }
         }
-        // Whether the line is raw HTML, which holds no Markdown links (`Some`, holding whether
+        // Whether the line is raw HTML, which holds no Markdown links (`Some`, holding which of
         // its HTML tags render), and whether it ends the block.
         let (raw_html, html_ended) = match html_end
             .map(|ends| (ends, 0))
@@ -957,7 +966,10 @@ fn scan(
                 let opens = html_end.is_none();
                 if opens {
                     items.truncate(depth);
-                    html_in = block_in;
+                    // A block inside one that runs to a blank line ends with the outer one.
+                    if !html_to_blank {
+                        html_in = block_in;
+                    }
                     html_pre = lower.starts_with("<pre");
                 }
                 let met = ends.iter().any(|end| lower[from..].contains(end));
@@ -1059,7 +1071,7 @@ fn scan(
         // Headings, table rows, lines that open with an HTML tag (`<b>Title</b>`), thematic
         // breaks, setext underlines and indented code lines are one line each; a list item
         // opens a block that its wrapped lines continue.
-        let indented_code = paragraph.lines.is_empty() && indent >= 4 && !in_list;
+        let indented_code = paragraph.lines.is_empty() && indent >= base + 4 && !in_list;
         let single_line = trimmed.starts_with('#')
             || trimmed.starts_with('|')
             || (trimmed.starts_with('<') && !awaits_target)
@@ -1101,8 +1113,6 @@ fn scan(
             // A list item opens a block of its own, so its first line may define. After paragraph
             // text, only a bullet or an item numbered 1 opens a list, unless it is a sibling in a
             // list already open. Indented code defines nothing.
-            let digits: String = trimmed.chars().take_while(char::is_ascii_digit).collect();
-            let opens = left_of_item || digits.is_empty() || digits.parse::<u32>() == Ok(1);
             let in_html = html_end.is_some() || html_to_blank;
             paragraph.can_define = !code_line && (fresh || (list_item && !in_html && opens));
         }

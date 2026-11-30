@@ -203,11 +203,9 @@ pub(super) struct Links {
     references: Vec<Target>,
     /// Normalised labels of reference definitions.
     defined: HashSet<String>,
-    /// For each inline target whose `](` has no `[` before it in the text collected, by its index
-    /// in `targets`: the line before that text. Lint hands over a quotation line by line and a
-    /// paragraph in pieces, cut at a hard break or after a line that opens with a tag, so the
-    /// `[` may sit on an earlier line; `findings` reads the document to see.
-    unopened: HashMap<usize, usize>,
+    /// For each inline target, by its index in `targets`: the line and column of its `]`.
+    /// `findings` reads the document's own lines for the `[` that opens its text.
+    closes: HashMap<usize, (usize, usize)>,
 }
 
 impl Links {
@@ -261,11 +259,6 @@ impl Links {
                 .unwrap_or(chars.len());
         }
         let openers = opening_brackets(chars, &in_code);
-        // CommonMark 6.3: link text opens with a `[` earlier in its paragraph, so a `](` with
-        // none before it is text. Any `[` counts, as `openers` also pairs a `]` inside an
-        // autolink, a raw HTML tag or an inner link's title, which closes no link text.
-        let first_open =
-            (0..chars.len()).find(|&k| chars[k] == '[' && !in_code[k] && !is_escaped(chars, k));
         let mut i = 0;
         while i < chars.len() {
             // Only `]` and `=` start anything, so only they are tested for an escape: testing
@@ -277,9 +270,7 @@ impl Links {
             match chars[i] {
                 ']' if chars.get(i + 1) == Some(&'(') => {
                     if let Some((target, start, end)) = inline_target(chars, i + 2) {
-                        if !first_open.is_some_and(|k| k < i) {
-                            self.unopened.insert(self.targets.len(), at(0).0 - 1);
-                        }
+                        self.closes.insert(self.targets.len(), at(i));
                         push(&mut self.targets, target, start);
                         i = end;
                         continue;
@@ -363,14 +354,23 @@ impl Links {
                 ));
             }
         }
-        // A paragraph holds no blank line, so such a `](` closes link text only when a `[` sits
-        // on an earlier line with none between: `open[k]` says so for the line after line k.
-        let mut bracket = false;
-        let open: Vec<bool> = std::iter::once(false)
-            .chain(text.lines().map(|line| {
-                bracket = !line.trim().is_empty() && (bracket || line.contains('['));
-                bracket
-            }))
+        // CommonMark 6.3 and 4.8: link text opens with a `[` before its `](` in its paragraph,
+        // which holds no blank line (one of spaces or tabs alone). Lint hands a paragraph over in
+        // pieces and pairs code spans in each alone, so the document's own lines are read: a
+        // `](` closes link text when any unescaped `[` sits before it with no blank line
+        // between. A backslash right before a `[` escapes it, or sits with it in a code span,
+        // autolink or tag, so an escaped `[` opens nothing. Per line: whether an earlier line of
+        // its run holds such a `[`, and the index of the first on the line.
+        let mut before = false;
+        let lines: Vec<(bool, Option<usize>)> = text
+            .lines()
+            .map(|line| {
+                let chars: Vec<char> = line.chars().collect();
+                let first = (0..chars.len()).find(|&k| chars[k] == '[' && !is_escaped(&chars, k));
+                let earlier = before;
+                before = !line.trim_matches([' ', '\t']).is_empty() && (before || first.is_some());
+                (earlier, first)
+            })
             .collect();
         let targets = self.targets.iter().enumerate();
         let opened = targets.filter(|(k, _)| {
@@ -379,9 +379,10 @@ impl Links {
             if tests::MAIN.get() {
                 return true;
             }
-            self.unopened
-                .get(k)
-                .is_none_or(|&line| open.get(line) == Some(&true))
+            self.closes.get(k).is_none_or(|&(line, column)| {
+                let (earlier, first) = lines.get(line - 1).copied().unwrap_or((true, None));
+                earlier || first.is_some_and(|f| f + 1 < column)
+            })
         });
         for (_, t) in opened.filter(|(_, t)| live(t)) {
             let Some((path, fragment)) = split_target(&t.text) else {

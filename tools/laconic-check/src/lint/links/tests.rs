@@ -99,11 +99,11 @@ fn code_spans_fences_and_escapes_hold_no_links() {
 #[test]
 fn a_bracket_with_no_opener_starts_no_link() {
     // CommonMark 6.3: link text is enclosed in square brackets, so a `](` with no `[` before
-    // it, or only one inside a code span, opens no inline link.
+    // it, or only an escaped one, opens no inline link.
     for text in [
         "Then x](#nowhere) y.\n",
         "a) b](#nowhere)\n",
-        "`[`x](#nowhere)\n",
+        "\\[a](#nowhere)\n",
     ] {
         assert!(names(text, None).is_empty(), "{text:?}");
     }
@@ -143,6 +143,25 @@ fn a_bracket_that_lint_reads_apart_from_its_opener_still_closes_a_link() {
             "- a\n\n  > [!NOTE]\n  > <pre>\n > see [the\nguide](#nowhere)\n",
             link,
         ),
+        // Code spans lint pairs in one piece alone, and a line CommonMark does not read as blank.
+        (
+            "> Use the `--long\n> flag` as in [the `cfg` guide](#nowhere)\n",
+            link,
+        ),
+        (
+            "<kbd>F1</kbd> runs `--long\nflag` as in [the `cfg` guide](#nowhere)\n",
+            link,
+        ),
+        ("Run `a\\\nb` then [the `cfg` guide](#nowhere)\n", link),
+        (
+            "See <b title=\"`\">x</b> and [the `cfg` guide](#nowhere).\n",
+            link,
+        ),
+        (
+            "See <https://x.test/`> and [the `cfg` guide](#nowhere).\n",
+            link,
+        ),
+        ("See [the\n\u{a0}\nguide](#nowhere)\n", link),
         ("A [stray bracket.\n\nThen x](#nowhere) y.\n", &[]),
         ("# See [notes\n\nThen x](#nowhere) y.\n", &[]),
         ("> See [the\n\n> guide](#nowhere) first.\n", &[]),
@@ -278,6 +297,7 @@ fn every_link_main_reads_is_still_read() {
         "> See [the\nguide](#nowhere)\n",
         "> See [a](#x)\n> then y](#nowhere)\n",
         "<!-- [ -->x](#nowhere)\n",
+        "`[`x](#nowhere)\n",
     ];
     let generated = generated();
     let inputs = reviews

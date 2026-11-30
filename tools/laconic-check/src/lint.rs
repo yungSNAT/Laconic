@@ -939,6 +939,11 @@ fn scan(
         // A block of type 6, or of type 7, runs to a blank line. Type 7 is one tag, never an
         // autolink, at the start of a block, which a list item's marker line also is.
         if trimmed.is_empty() {
+            // A start condition inside the block opens no block of its own, so whatever its
+            // lines opened ends here too.
+            if html_to_blank {
+                html_end = None;
+            }
             html_to_blank = false;
         } else if !html_to_blank
             && html_end.is_none()

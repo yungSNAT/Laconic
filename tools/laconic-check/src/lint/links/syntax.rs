@@ -109,16 +109,17 @@ pub(super) fn link_closers(text: &str) -> HashSet<(usize, usize)> {
     let (mut run, mut at) = (Vec::new(), Vec::new());
     // A new quote interrupts its enclosing paragraph, but a lazy continuation may omit markers.
     let mut depth = 0;
-    for (n, line) in text.lines().map(Some).chain([None]).enumerate() {
-        let line = line.filter(|l| !l.trim_matches([' ', '\t']).is_empty());
-        let next_depth = line.map_or(0, quote_depth);
-        if line.is_none() || next_depth > depth {
+    for (n, raw) in text.lines().map(Some).chain([None]).enumerate() {
+        let next_depth = raw.and_then(quote_depth);
+        if next_depth.is_none_or(|d| d > depth) {
             scan_link_closers(&run, &at, &mut found);
             run.clear();
             at.clear();
-            depth = next_depth;
+            depth = next_depth.unwrap_or(0);
         }
-        if let Some(line) = line {
+        if next_depth.is_some()
+            && let Some(line) = raw
+        {
             let width = line.chars().count();
             run.extend(line.chars().chain(['\n']));
             at.extend((1..=width + 1).map(|column| (n + 1, column)));
@@ -127,19 +128,20 @@ pub(super) fn link_closers(text: &str) -> HashSet<(usize, usize)> {
     found
 }
 
-fn quote_depth(mut line: &str) -> usize {
+fn quote_depth(mut line: &str) -> Option<usize> {
     let mut depth = 0;
     loop {
         let trimmed = line.trim_start_matches(' ');
         if line.len() - trimmed.len() >= 4 {
-            return depth;
+            break;
         }
         let Some(after) = trimmed.strip_prefix('>') else {
-            return depth;
+            break;
         };
         depth += 1;
         line = after.strip_prefix([' ', '\t']).unwrap_or(after);
     }
+    (!line.trim_matches([' ', '\t']).is_empty()).then_some(depth)
 }
 
 fn scan_link_closers(chars: &[char], at: &[Place], found: &mut HashSet<Place>) {
@@ -189,16 +191,25 @@ pub(super) fn closing(chars: &[char], from: usize, close: char, stop: &[char]) -
     (chars[k] == close).then_some(k)
 }
 
+fn skip_inline_ws(chars: &[char], mut i: usize) -> usize {
+    while matches!(chars.get(i), Some(' ' | '\t')) {
+        i += 1;
+    }
+    let after_cr = i + usize::from(chars.get(i) == Some(&'\r'));
+    let after_eol = after_cr + usize::from(chars.get(after_cr) == Some(&'\n'));
+    if after_eol > i {
+        i = after_eol;
+        while matches!(chars.get(i), Some(' ' | '\t')) {
+            i += 1;
+        }
+    }
+    i
+}
+
 /// The index past the `)` that ends an inline link whose destination ends just before `from`,
 /// after an optional title in quotes or parentheses, which whitespace must precede.
 fn link_end(chars: &[char], from: usize) -> Option<usize> {
-    let skip = |mut i: usize| {
-        while chars.get(i).is_some_and(|c| c.is_whitespace()) {
-            i += 1;
-        }
-        i
-    };
-    let mut i = skip(from);
+    let mut i = skip_inline_ws(chars, from);
     if i > from
         && let Some(&quote) = chars.get(i).filter(|c| matches!(c, '"' | '\'' | '('))
     {
@@ -207,7 +218,7 @@ fn link_end(chars: &[char], from: usize) -> Option<usize> {
         } else {
             (quote, &[][..])
         };
-        i = skip(closing(chars, i + 1, close, stop)? + 1);
+        i = skip_inline_ws(chars, closing(chars, i + 1, close, stop)? + 1);
     }
     (chars.get(i) == Some(&')')).then_some(i + 1)
 }
@@ -220,10 +231,7 @@ pub(in crate::lint) fn inline_target(
     chars: &[char],
     from: usize,
 ) -> Option<(String, usize, usize)> {
-    let mut i = from;
-    while chars.get(i).is_some_and(|c| c.is_whitespace()) {
-        i += 1;
-    }
+    let mut i = skip_inline_ws(chars, from);
     if chars.get(i) == Some(&'<') {
         let end = closing(chars, i + 1, '>', &['<', '\n'])?;
         return Some((
@@ -244,7 +252,7 @@ pub(in crate::lint) fn inline_target(
                 depth -= 1;
             }
             ']' if chars.get(i + 1) == Some(&'(') && !is_escaped(chars, i) => return None,
-            c if c.is_whitespace() => break,
+            c if c == ' ' || c.is_ascii_control() => break,
             _ => {}
         }
         i += 1;

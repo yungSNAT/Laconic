@@ -20,9 +20,11 @@ use super::{Finding, RuleId};
 
 mod anchors;
 mod syntax;
-use anchors::*;
-use syntax::*;
+#[cfg(test)]
+use anchors::slug;
+use anchors::{anchors, has_anchor};
 pub(super) use syntax::{Place, code_spans, comment_spans, inline_target, opening_brackets};
+use syntax::{attribute, definition, is_escaped, link_closers, normalise, split_target, title_end};
 
 /// True when `at` lies inside one of the non-overlapping, ordered HTML `comments`.
 pub(super) fn in_comment(comments: &[(Place, Place)], at: Place) -> bool {

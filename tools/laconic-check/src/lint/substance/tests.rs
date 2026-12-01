@@ -307,8 +307,8 @@ fn bracket_placeholders_read_line_breaks_in_link_syntax() {
 #[test]
 fn bare_link_destinations_are_read_in_linear_time() {
     // A bare destination runs to the next space, and each `](` it passes adds a level of
-    // parentheses, so a paragraph of them was read again from every `]`. Quadrupling a shape must
-    // take well under the 16 times a square gives; the fastest of 5 runs decides.
+    // parentheses, so a paragraph of them was read again from every `]`. Increasing the input
+    // 16 times must take well under the 256 times a square gives; the fastest of 5 runs decides.
     let fastest = |text: &str| {
         let chars: Vec<char> = text.chars().collect();
         (0..5)
@@ -324,10 +324,10 @@ fn bare_link_destinations_are_read_in_linear_time() {
         .iter()
         .filter_map(|unit| {
             let text = |chars: usize| unit.repeat(chars / unit.len());
-            let (small, large) = (fastest(&text(16_000)), fastest(&text(64_000)));
-            (large >= small * 8).then(|| {
+            let (small, large) = (fastest(&text(16_000)), fastest(&text(256_000)));
+            (large >= small * 64).then(|| {
                 format!(
-                    "{unit:?}: 4 times the input took {:.1} times as long ({small:?} to {large:?})",
+                    "{unit:?}: 16 times the input took {:.1} times as long ({small:?} to {large:?})",
                     large.as_secs_f64() / small.as_secs_f64()
                 )
             })

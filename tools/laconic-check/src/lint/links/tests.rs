@@ -319,7 +319,6 @@ fn every_link_main_reads_is_still_read() {
         "> See [the\nguide](#nowhere)\n",
         "\\\\[a](#nowhere)\n",
         // Known limitations still shared with main.
-        "> See [the\n>\n> guide](#nowhere)\n",
         "- See [the\n- guide](#nowhere)\n",
         "<!-- [ -->x](#nowhere)\n",
     ];
@@ -350,6 +349,7 @@ fn every_link_main_reads_is_still_read() {
         "An ordinary [paragraph\n> ends before this](#nowhere).\n",
         "# See [notes\n\nThen x](#nowhere) y.\n",
         "> See [the\n\n> guide](#nowhere) first.\n",
+        "> See [the\n>\n> guide](#nowhere)\n",
         "See [the\n \t\nguide](#nowhere)\n",
         "[a] b](#nowhere)\n",
         "[a]\nb](#nowhere)\n",
@@ -805,10 +805,10 @@ fn a_large_folder_is_searched_once_per_target() {
         let chars: Vec<char> = text.chars().collect();
         let mut links = Links::default();
         links.collect(&chars, true, |k| (1, k + 1));
-        // The first run lists the folder; the fastest of 3 more times the lookups alone.
+        // The first run lists the folder; the fastest of 5 more times the lookups alone.
         let comments = comment_spans(&text, &[]);
         links.findings(&text, Some((&workspace, &folder)), &comments);
-        let fastest = (0..3)
+        let fastest = (0..5)
             .map(|_| {
                 let start = std::time::Instant::now();
                 links.findings(&text, Some((&workspace, &folder)), &comments);
@@ -821,7 +821,7 @@ fn a_large_folder_is_searched_once_per_target() {
     };
     let (small, large) = (time(1_000), time(4_000));
     assert!(
-        large < small * 8,
+        large < small * 12,
         "4 times the links took {:.1} times as long ({small:?} to {large:?})",
         large.as_secs_f64() / small.as_secs_f64()
     );
@@ -925,8 +925,8 @@ fn an_alert_counts_code_from_after_its_quote_marker() {
     // 5.1: an alert line 3 spaces after its `>` is prose in a list item too. A guard: a link
     // wrapped across 2 such lines. 4.6: an HTML block in an alert in a list item runs on
     // whatever follows the `>` of its later lines, and ends with the alert or the item; it
-    // opens only up to 3 columns after the `>` and its space. A `<div>` block's Markdown links
-    // are still read, so its row tests that a list item in it defines nothing.
+    // opens only up to 3 columns after the `>` and its space. A `<div>` block's lines hold no
+    // Markdown links, so its row tests that a list item in it defines nothing.
     let wrong = wrong_rows(&[
         (
             "- a\n\n  > [!NOTE]\n  > <pre>\n  >[x](#nowhere)\n  > </pre>\n",

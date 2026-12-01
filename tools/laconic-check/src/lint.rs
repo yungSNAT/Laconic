@@ -993,6 +993,10 @@ fn scan(
                 };
                 (Some(html), met)
             }
+            None if html_to_blank => {
+                html_lines.push(line_no);
+                (Some(Html::Tags), false)
+            }
             None => (None, false),
         };
         // A fence line inside the block, or the one that closes it, is raw HTML too.
@@ -1624,7 +1628,7 @@ impl Html {
 
 impl Paragraph {
     fn push(&mut self, raw: &str, line: usize) {
-        let kept: Vec<char> = raw.trim_end().chars().collect();
+        let kept: Vec<char> = raw.trim_end_matches([' ', '\t', '\r']).chars().collect();
         // A continuation line's indent is layout; the first line keeps its columns.
         let indent = if let Some(&(last_line, last_column)) = self.origin.last() {
             self.chars.push(' ');

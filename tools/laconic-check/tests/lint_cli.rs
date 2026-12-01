@@ -489,3 +489,32 @@ fn broken_link_checks_relative_targets_from_the_current_folder_when_enabled() {
     let (_, out, _) = lint(&dir, &["index.md"]);
     assert!(!out.contains("broken-link"), "{out}");
 }
+
+#[test]
+fn broken_anchor_checks_attribute_tags_between_tilde_markers_in_html_blocks() {
+    let dir = folder(
+        "tilde-attrs",
+        &[
+            (
+                "div.md",
+                "<div>\n~~~\n<a href=\"#missing\">bad</a>\n~~~\n</div>\n",
+            ),
+            (
+                "span.md",
+                "<span>\n~~~\n<img src=\"#missing\">\n~~~\n</span>\n",
+            ),
+            ("fenced.md", "~~~\n<img src=\"#missing\">\n~~~\n"),
+        ],
+    );
+    for file in ["div.md", "span.md"] {
+        let (code, out, err) = lint(&dir, &["--only", "broken-anchor", file]);
+        assert_eq!((code, err.as_str()), (1, ""), "{file}: {out}");
+        assert_eq!(out.lines().count(), 1, "{file}: {out}");
+        assert!(
+            out.contains(&format!("{file}:3:")) && out.contains("broken-anchor"),
+            "{file}: {out}"
+        );
+    }
+    let (code, out, err) = lint(&dir, &["--only", "broken-anchor", "fenced.md"]);
+    assert_eq!((code, out.as_str(), err.as_str()), (0, "", ""));
+}

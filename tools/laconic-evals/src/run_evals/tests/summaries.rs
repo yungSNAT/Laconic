@@ -81,6 +81,17 @@ fn case_catalog_is_valid_and_balanced() {
         .map(|c| c["category"].as_str().unwrap())
         .collect();
     assert!(categories.len() >= 8);
+    for id in [
+        "informal-chat-delay",
+        "informal-forum-router",
+        "informal-mate-email",
+        "informal-triage-note",
+        "informal-oncall-handoff",
+        "informal-sms-parcel",
+    ] {
+        let case = cases.iter().find(|c| c["id"] == id).expect(id);
+        assert!(case["checks"].is_object(), "{id}");
+    }
 }
 
 #[test]

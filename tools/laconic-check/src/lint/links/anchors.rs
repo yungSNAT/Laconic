@@ -5,7 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::syntax::*;
+use super::syntax::{closing, code_spans, inline_target, is_escaped};
 
 /// Whether `fragment` names one of `anchors`, ignoring case and GitHub's `user-content-` prefix.
 pub(super) fn has_anchor(anchors: &HashSet<String>, fragment: &str) -> bool {

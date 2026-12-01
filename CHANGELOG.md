@@ -69,6 +69,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### laconic-check: fixed
 
+- `broken-link` and `broken-anchor` follow CommonMark 0.31.2 in 4 more places: inline link destinations and titles separate only with spaces, tabs and at most one line ending; block quote lines holding only `>` markers end their paragraph; definition lines keep trailing non-space whitespace as prose; and fenced code lines inside type 6 or 7 HTML blocks stay raw HTML.
 - `broken-link` and `broken-anchor` skip a `](` whose `]` closes an earlier `[...]` pair (`[a] b](#x)`), as CommonMark 6.3 pairs brackets; a nested link, a `]` in a code span, tag, autolink or inner link title, and a link text that wraps lines still close link text.
 - `broken-link` and `broken-anchor` read link syntax as CommonMark does in 3 more places: a `](` with no unescaped `[` before it since the last blank line opens no link; a definition takes one title, which may run on to later lines; and a bare target ends at a space or an ASCII control character, after which only spaces or tabs, or a title, may follow on its line. Known limits: a `](` is still read after any unclosed unescaped `[` before it with no blank line between, in its paragraph or in another block such as a heading or list item just above, and a quotation line holding only `>` does not count as blank; and a title is missed where one of its lines ends in a hard break or where lint cuts the paragraph at a line CommonMark reads as its continuation, such as one opening with `#`, `|`, `<b>` or `2.`.
 - The link rules read more HTML blocks as CommonMark does: a block may open on a list item's marker line (`- <pre>`), up to 4 spaces after the marker and, after paragraph text, only on a bullet or an item numbered 1, and ends inside that item; a block of type 7 opens only on a tag (never an autolink) at the start of a block, not on a line that continues a paragraph; a list item inside a block of type 6 or 7 defines nothing, unless a fence or a block of types 1 to 5 inside it has just closed; a block that interrupts a paragraph ends the list items it is left of; and only the opening tag of a `<script>`, `<style>` or `<textarea>` block is read for `href` and `src`. In an alert, every rule now counts the 4 columns of indented code from after its `> `, in a list item too, so a line 3 or 4 spaces after the `>` is prose, and an HTML block that opens in an alert inside a list item ends with the alert or the item, however far its later lines start after their `>`; a later line whose `>` sits left of the item's content is still read in the item, as before.
@@ -254,7 +255,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Turn the i-have-adhd fork into Laconic: concise, answer-first output in correct Australian English, with the No AI Slop prose skill merged into the response rules.
 - Rename every adapter, hook, flag, manifest, test and doc to `laconic`.
 
-### Removed
+### Plugin 0.5.0: removed
 
 - The stale translations, upstream eval results and logo.
 

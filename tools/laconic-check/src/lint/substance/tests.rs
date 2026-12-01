@@ -324,10 +324,10 @@ fn bare_link_destinations_are_read_in_linear_time() {
         .iter()
         .filter_map(|unit| {
             let text = |chars: usize| unit.repeat(chars / unit.len());
-            let (small, large) = (fastest(&text(16_000)), fastest(&text(64_000)));
-            (large >= small * 8).then(|| {
+            let (small, large) = (fastest(&text(16_000)), fastest(&text(256_000)));
+            (large >= small * 64).then(|| {
                 format!(
-                    "{unit:?}: 4 times the input took {:.1} times as long ({small:?} to {large:?})",
+                    "{unit:?}: 16 times the input took {:.1} times as long ({small:?} to {large:?})",
                     large.as_secs_f64() / small.as_secs_f64()
                 )
             })

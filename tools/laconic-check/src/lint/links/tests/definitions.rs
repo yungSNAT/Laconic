@@ -593,3 +593,44 @@ fn a_fence_inside_an_html_block_of_type_6_or_7_opens_no_fence() {
         assert_eq!(names(&text, None), ["broken-anchor"], "{marker}");
     }
 }
+
+#[test]
+fn type_6_and_7_html_blocks_keep_raw_html_and_still_check_attributes() {
+    for text in [
+        "<div>\n~~~\n[missing](#missing)\n~~~\n</div>\n",
+        "<span>\n~~~\n[missing](#missing)\n~~~\n</span>\n",
+        "<div>\n[missing](#missing)\n[ref][missing]\n</div>\n",
+        "<span>\n[missing](#missing)\n[ref][missing]\n</span>\n",
+        "<div>[missing](#missing)</div>\n",
+        "<div>\n- [missing](#missing)\n> [missing](#missing)\n\n",
+        "<div>\n~~~\n<!--\n~~~\n\n[inside-comment](#missing)\n-->\n",
+    ] {
+        assert!(names(text, None).is_empty(), "{text:?}");
+    }
+    for (text, line) in [
+        (
+            "<div>\n<a href=\"#missing\">bad</a>\n[ignored](#missing)\n</div>\n",
+            2,
+        ),
+        (
+            "<span>\n<img src=\"#missing\">\n~~~\n[ignored](#missing)\n~~~\n</span>\n",
+            2,
+        ),
+        ("<a href=\"#missing\">\n[ignored](#missing)\n</a>\n", 1),
+        ("<div href=\"#missing\">[ignored](#missing)</div>\n", 1),
+        (
+            "Before [before](#missing)\n<div>\n[inside](#missing)\n</div>\n",
+            1,
+        ),
+        ("<span>inline</span>\n[missing](#missing)\n", 2),
+    ] {
+        assert_eq!(
+            found(text, None)
+                .into_iter()
+                .map(|(l, _, r, _)| (l, r))
+                .collect::<Vec<_>>(),
+            [(line, "broken-anchor".to_owned())],
+            "{text:?}"
+        );
+    }
+}

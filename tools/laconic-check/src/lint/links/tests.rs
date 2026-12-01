@@ -925,8 +925,8 @@ fn an_alert_counts_code_from_after_its_quote_marker() {
     // 5.1: an alert line 3 spaces after its `>` is prose in a list item too. A guard: a link
     // wrapped across 2 such lines. 4.6: an HTML block in an alert in a list item runs on
     // whatever follows the `>` of its later lines, and ends with the alert or the item; it
-    // opens only up to 3 columns after the `>` and its space. A `<div>` block's Markdown links
-    // are still read, so its row tests that a list item in it defines nothing.
+    // opens only up to 3 columns after the `>` and its space. A `<div>` block's lines hold no
+    // Markdown links, so its row tests that a list item in it defines nothing.
     let wrong = wrong_rows(&[
         (
             "- a\n\n  > [!NOTE]\n  > <pre>\n  >[x](#nowhere)\n  > </pre>\n",

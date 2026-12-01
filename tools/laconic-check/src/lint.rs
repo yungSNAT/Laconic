@@ -993,13 +993,14 @@ fn scan(
                 };
                 (Some(html), met)
             }
+            None if html_to_blank => {
+                html_lines.push(line_no);
+                (Some(Html::Tags), false)
+            }
             None => (None, false),
         };
         // A fence line inside the block, or the one that closes it, is raw HTML too.
-        if !html_to_blank
-            && raw_html.is_none()
-            && (trimmed.starts_with("```") || trimmed.starts_with("~~~"))
-        {
+        if raw_html.is_none() && (trimmed.starts_with("```") || trimmed.starts_with("~~~")) {
             paragraph.flush(
                 &mut findings,
                 &mut document,

@@ -167,7 +167,9 @@ _laconic-check() {{
                         '2:edited:_files'
                     ;;
                 diff)
-                    _arguments                         '1:original:_files'                         '2:edited:_files'
+                    _arguments \
+                        '1:original:_files' \
+                        '2:edited:_files'
                     ;;
                 completions)
                     _arguments \

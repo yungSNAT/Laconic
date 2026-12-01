@@ -1,13 +1,19 @@
 // Copyright 2026 Ryan Duguid
 // SPDX-License-Identifier: Apache-2.0
 
-//! The edit hunks between an original and an edited text, by line, each marked when it drops or
-//! adds a protected item that `preserve` tracks: a number, quotation, negation, code and the
-//! rest. A moved line is a deletion and an insertion, so each side is marked for what it holds.
+//! The edit hunks between an original and an edited text, by line, each marked when it holds an
+//! item `preserve` reports dropped or added from the whole pair: a number, quotation, negation,
+//! code and the rest. A hunk holds an item when applying that hunk alone to the original, with
+//! every unchanged line in place, drops or adds it, so a changed line inside a fence or a
+//! quotation wrapped across lines is read in its context. An item no single hunk holds, such as
+//! a figure that 2 hunks both remove, is listed after the hunks. A moved line shows as a deletion
+//! and an insertion, and marks nothing when `preserve` finds nothing lost.
+
+use std::collections::{BTreeMap, HashSet};
 
 use crate::preserve::{added, missing};
 
-/// What `diff` prints, and whether any hunk was marked.
+/// What `diff` prints, and how many hunks or items it marked.
 pub struct Report {
     pub lines: Vec<String>,
     pub marked: usize,
@@ -16,30 +22,45 @@ pub struct Report {
 /// A hunk: original lines `a.0..a.1` became edited lines `b.0..b.1`.
 type Hunk = ((usize, usize), (usize, usize));
 
+/// The most edits (deleted plus inserted lines) the line matching searches for; beyond it the
+/// lines between the shared head and tail form one hunk, which still marks correctly.
+const MAX_EDITS: usize = 1000;
+
 pub fn report(original: &str, edited: &str) -> Report {
-    let (a, b): (Vec<&str>, Vec<&str>) = (original.lines().collect(), edited.lines().collect());
-    let hunks = hunks(&a, &b);
+    // Raw lines keep their line ends, so a hunk applied alone rebuilds the text exactly; they are
+    // compared without them, so a change of line end alone is no hunk.
+    let (a, b): (Vec<&str>, Vec<&str>) = (
+        original.split_inclusive('\n').collect(),
+        edited.split_inclusive('\n').collect(),
+    );
+    let (ka, kb): (Vec<&str>, Vec<&str>) = (
+        a.iter().map(|l| l.trim_end_matches(['\r', '\n'])).collect(),
+        b.iter().map(|l| l.trim_end_matches(['\r', '\n'])).collect(),
+    );
+    let hunks = hunks(&ka, &kb);
     if hunks.is_empty() {
         return Report {
             lines: vec!["No changes.".to_string()],
             marked: 0,
         };
     }
-    let mut lines = Vec::new();
-    let mut marked = 0;
-    for &((a0, a1), (b0, b1)) in &hunks {
-        let (old, new) = (a[a0..a1].join("\n"), b[b0..b1].join("\n"));
-        let found: Vec<String> = [
-            ("dropped", missing(&old, &new)),
-            ("added", added(&old, &new)),
-        ]
-        .into_iter()
-        .flat_map(|(verb, items)| {
-            items
-                .into_iter()
-                .map(move |(kind, list)| format!("{verb} {kind}: {}", list.join(", ")))
-        })
+    let global: Vec<String> = labels("dropped", missing(original, edited))
+        .chain(labels("added", added(original, edited)))
         .collect();
+    let wanted: HashSet<&str> = global.iter().map(|l| key(l)).collect();
+    let mut placed = HashSet::new();
+    let (mut lines, mut marked) = (Vec::new(), 0);
+    for &((a0, a1), (b0, b1)) in &hunks {
+        let found: Vec<String> = if global.is_empty() {
+            Vec::new()
+        } else {
+            let text = [&a[..a0], &b[b0..b1], &a[a1..]].concat().concat();
+            labels("dropped", missing(original, &text))
+                .chain(labels("added", added(original, &text)))
+                .filter(|l| wanted.contains(key(l)))
+                .collect()
+        };
+        placed.extend(found.iter().map(|l| key(l).to_string()));
         let range =
             |(from, to): (usize, usize)| format!("{},{}", from + usize::from(to > from), to - from);
         let header = format!("@@ -{} +{} @@", range((a0, a1)), range((b0, b1)));
@@ -47,21 +68,45 @@ pub fn report(original: &str, edited: &str) -> Report {
             lines.push(header);
         } else {
             marked += 1;
-            lines.push(format!("! {header} {}", found.join("; ")));
+            lines.push(format!("! {header} {}", one_line(&found.join("; "))));
         }
-        lines.extend(a[a0..a1].iter().map(|l| format!("- {l}")));
-        lines.extend(b[b0..b1].iter().map(|l| format!("+ {l}")));
+        lines.extend(ka[a0..a1].iter().map(|l| format!("- {l}")));
+        lines.extend(kb[b0..b1].iter().map(|l| format!("+ {l}")));
     }
+    let unplaced: Vec<&String> = global.iter().filter(|l| !placed.contains(key(l))).collect();
+    lines.extend(unplaced.iter().map(|l| format!("! {}", one_line(l))));
     let n = hunks.len();
     lines.push(format!(
         "{n} hunk{}, {marked} marked.",
         if n == 1 { "" } else { "s" }
     ));
-    Report { lines, marked }
+    Report {
+        lines,
+        marked: marked + unplaced.len(),
+    }
 }
 
-/// Runs of changed lines, from the longest common subsequence of the lines between the shared
-/// head and tail.
+/// One `dropped kind: item` label for each item.
+fn labels(
+    verb: &'static str,
+    items: BTreeMap<&'static str, Vec<String>>,
+) -> impl Iterator<Item = String> {
+    items
+        .into_iter()
+        .flat_map(move |(kind, list)| list.into_iter().map(move |i| format!("{verb} {kind}: {i}")))
+}
+
+/// An item that spans lines, such as a fenced block, written on one line.
+fn one_line(text: &str) -> String {
+    text.replace('\n', "\\n")
+}
+
+/// A label without a meaning word's counts, which differ between a hunk and the whole pair.
+fn key(label: &str) -> &str {
+    label.split(" (").next().unwrap_or(label)
+}
+
+/// Runs of changed lines between the shared head and tail.
 fn hunks(a: &[&str], b: &[&str]) -> Vec<Hunk> {
     let head = a.iter().zip(b).take_while(|(x, y)| x == y).count();
     let tail = a[head..]
@@ -71,38 +116,70 @@ fn hunks(a: &[&str], b: &[&str]) -> Vec<Hunk> {
         .take_while(|(x, y)| x == y)
         .count();
     let (n, m) = (a.len() - tail, b.len() - tail);
-    // `lcs[i][j]`: the common length of a[i..n] and b[j..m], flattened.
-    let width = m - head + 1;
-    let at = |i: usize, j: usize| (i - head) * width + (j - head);
-    let mut lcs = vec![0u32; (n - head + 1) * width];
-    for i in (head..n).rev() {
-        for j in (head..m).rev() {
-            lcs[at(i, j)] = if a[i] == b[j] {
-                lcs[at(i + 1, j + 1)] + 1
-            } else {
-                lcs[at(i + 1, j)].max(lcs[at(i, j + 1)])
-            };
-        }
-    }
     let mut out = Vec::new();
-    let (mut i, mut j, mut open) = (head, head, None);
-    while i < n || j < m {
-        if i < n && j < m && a[i] == b[j] {
-            if let Some((si, sj)) = open.take() {
-                out.push(((si, i), (sj, j)));
+    let (mut i, mut j) = (head, head);
+    for (x, y) in matches(&a[head..n], &b[head..m]) {
+        let (x, y) = (x + head, y + head);
+        if (i, j) != (x, y) {
+            out.push(((i, x), (j, y)));
+        }
+        (i, j) = (x + 1, y + 1);
+    }
+    if (i, j) != (n, m) {
+        out.push(((i, n), (j, m)));
+    }
+    out
+}
+
+/// Index pairs of equal lines in a shortest edit script (Myers), ascending, or none when the
+/// script needs more than `MAX_EDITS` edits. Memory is at most about `MAX_EDITS` squared.
+fn matches(a: &[&str], b: &[&str]) -> Vec<(usize, usize)> {
+    let (n, m) = (a.len() as isize, b.len() as isize);
+    let cap = ((n + m) as usize).min(MAX_EDITS) as isize;
+    let at = |k: isize| (k + cap + 1) as usize;
+    let mut v = vec![0isize; 2 * cap as usize + 3];
+    let mut trace = Vec::new();
+    let mut found = None;
+    'search: for d in 0..=cap {
+        trace.push(v.clone());
+        for k in (-d..=d).step_by(2) {
+            let mut x = if k == -d || (k != d && v[at(k - 1)] < v[at(k + 1)]) {
+                v[at(k + 1)]
+            } else {
+                v[at(k - 1)] + 1
+            };
+            while x < n && x - k < m && a[x as usize] == b[(x - k) as usize] {
+                x += 1;
             }
-            (i, j) = (i + 1, j + 1);
-            continue;
+            v[at(k)] = x;
+            if x >= n && x - k >= m {
+                found = Some(d);
+                break 'search;
+            }
         }
-        open.get_or_insert((i, j));
-        if j == m || (i < n && lcs[at(i + 1, j)] >= lcs[at(i, j + 1)]) {
-            i += 1;
+    }
+    let Some(edits) = found else {
+        return Vec::new();
+    };
+    let (mut x, mut y, mut out) = (n, m, Vec::new());
+    for d in (0..=edits).rev() {
+        let before = &trace[d as usize];
+        let k = x - y;
+        let (px, py, ex, ey) = if d == 0 {
+            (0, 0, 0, 0)
+        } else if k == -d || (k != d && before[at(k - 1)] < before[at(k + 1)]) {
+            let px = before[at(k + 1)];
+            (px, px - (k + 1), px, px - (k + 1) + 1)
         } else {
-            j += 1;
+            let px = before[at(k - 1)];
+            (px, px - (k - 1), px + 1, px - (k - 1))
+        };
+        while x > ex && y > ey {
+            (x, y) = (x - 1, y - 1);
+            out.push((x as usize, y as usize));
         }
+        (x, y) = (px, py);
     }
-    if let Some((si, sj)) = open {
-        out.push(((si, n), (sj, m)));
-    }
+    out.reverse();
     out
 }

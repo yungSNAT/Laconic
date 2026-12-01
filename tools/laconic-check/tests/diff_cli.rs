@@ -150,7 +150,7 @@ fn an_item_only_both_hunks_together_drop_is_listed_unplaced() {
     let (code, out) = diff("unplaced", "5\nx\n5\n", "6\nx\n6\n");
     assert_eq!(code, 1);
     assert!(out.contains("\n! dropped number: 5\n"), "{out}");
-    assert!(out.ends_with("2 hunks, 0 marked.\n"), "{out}");
+    assert!(out.ends_with("2 hunks, 2 marked.\n"), "{out}");
 }
 
 /// The dropped and added items on the marked lines, hunk headers removed.
@@ -164,6 +164,25 @@ fn items(output: &str) -> BTreeSet<String> {
                 .map_or(l, |r| r.split_once("@@ ").unwrap().1);
             l.split("; ").map(str::to_owned).collect::<Vec<_>>()
         })
+        .collect()
+}
+
+/// `preserve`'s dropped and added items; an item that spans lines is joined with a backslash and
+/// 'n', as `diff` writes it.
+fn preserve_items(output: &str) -> BTreeSet<String> {
+    let mut items: Vec<String> = Vec::new();
+    for line in output.lines().take_while(|l| !l.starts_with("length:")) {
+        match items.last_mut() {
+            Some(item) if !line.starts_with("dropped ") && !line.starts_with("added ") => {
+                item.push_str("\\n");
+                item.push_str(line);
+            }
+            _ => items.push(line.to_owned()),
+        }
+    }
+    items
+        .into_iter()
+        .filter(|i| i.starts_with("dropped ") || i.starts_with("added "))
         .collect()
 }
 
@@ -185,12 +204,7 @@ fn diff_and_preserve_report_the_same_items() {
         ("5\nx\n5\n", "6\nx\n6\n"),
         ("x 5\ny\n", "y\nx 5\n"),
     ] {
-        let preserve: BTreeSet<String> = run("preserve", "agree-p", original, edited)
-            .1
-            .lines()
-            .filter(|l| l.starts_with("dropped ") || l.starts_with("added "))
-            .map(str::to_owned)
-            .collect();
+        let preserve = preserve_items(&run("preserve", "agree-p", original, edited).1);
         assert_eq!(
             items(&diff("agree-d", original, edited).1),
             preserve,
@@ -221,7 +235,7 @@ fn a_large_file_with_both_ends_changed_diffs_in_bounded_time() {
 fn a_file_changed_beyond_the_edit_limit_is_one_hunk() {
     let lines = |tag: &str| {
         (0..3_000)
-            .map(|i| format!("{tag} {i}\n"))
+            .map(|i| format!("{tag} {}\n", i + if tag == "new" { 5_000 } else { 0 }))
             .collect::<String>()
     };
     let start = Instant::now();

@@ -60,7 +60,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### laconic-check: added
 
-- `laconic-check diff <original> <edited>` prints the edit hunks by line and marks each that drops or adds a number, quotation, negation, code or another item `preserve` tracks; it exits 1 when it marks one.
+- `laconic-check diff <original> <edited>` prints the edit hunks by line and marks each that drops or adds an item `preserve` reports, such as a number, quotation, negation or code, read in the context of its fence or wrapped quotation; it exits 1 when it marks a hunk, so unlike `preserve` it also fails on an addition.
 - `laconic-check instructions [config|rules]` prints what a coding agent needs to use the checker in a repository, the project file's keys or every rule with its kind; `laconic-check mcp` offers the same text as the prompt `instructions`, and the completions cover it.
 - A test that one `[protect]` phrase exempts every seeded fault from its rule, through the filter the CLI, MCP server, language server and Stop hook share.
 - 2 opt-in failing rules for links that lead nowhere, checked offline: `broken-anchor`, a `#fragment` with no heading or HTML id in the same file or a reference link with no definition, which needs only the text; and `broken-link`, a relative target that names no file or folder (or one only in another letter case) or a `file.md#fragment` whose file has no such heading. `broken-link` reads only inside the folder `lint` runs in (the repository root for the Stop hook, the workspace folder for the language server), never through a symbolic link or junction, with caps on reads and file size. `--only`, a project file or the `docs` profile turns them on.

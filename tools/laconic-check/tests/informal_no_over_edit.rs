@@ -40,7 +40,7 @@ const FIXTURES: &[Fixture] = &[
     Fixture {
         name: "triage-note",
         original: "yep saw that in staging too — `cache_ttl` wasn't bumped past 60s so maybe 20% of hits still read stale rows. haven't checked prod yet, don't merge #412 till we confirm",
-        light_edit: "yep saw that in staging too: `cache_ttl` wasn't bumped past 60s, so maybe 20% of hits still read stale rows. haven't checked prod yet, don't merge #412 till we confirm",
+        light_edit: "yep saw that in staging too: `cache_ttl` wasn't bumped past 60s so maybe 20% of hits still read stale rows. haven't checked prod yet, don't merge #412 till we confirm",
         over_edit: "We observed this issue in staging — because `cache_ttl` was not increased above 60s, 20% of hits read stale rows. Do not merge #412 until production is verified. Let me know if you need anything else!",
         original_has_lint: true,
     },
@@ -75,7 +75,8 @@ fn lint(name: &str, text: &str) -> (i32, String) {
     let file = folder.join("note.md");
     std::fs::write(&file, format!("{text}\n")).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
-        .args(["lint", "--warn", file.to_str().unwrap()])
+        .current_dir(&folder)
+        .args(["lint", "--warn", "note.md"])
         .output()
         .unwrap();
     let _ = std::fs::remove_dir_all(&folder);
@@ -91,12 +92,8 @@ fn preserve(name: &str, original: &str, edited: &str) -> (i32, String) {
     std::fs::write(&orig, format!("{original}\n")).unwrap();
     std::fs::write(&edit, format!("{edited}\n")).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
-        .args([
-            "preserve",
-            "--strict",
-            orig.to_str().unwrap(),
-            edit.to_str().unwrap(),
-        ])
+        .current_dir(&folder)
+        .args(["preserve", "--strict", "orig.md", "edit.md"])
         .output()
         .unwrap();
     let _ = std::fs::remove_dir_all(&folder);
@@ -111,7 +108,13 @@ fn light_informal_edits_raise_no_lint_and_pass_preserve_strict() {
     for f in FIXTURES {
         let (orig_code, orig_out) = lint(f.name, f.original);
         assert_eq!(orig_code, 0, "{}", f.name);
-        if !f.original_has_lint {
+        if f.original_has_lint {
+            assert!(
+                !orig_out.is_empty() && orig_out.contains(": em-dash: "),
+                "expected em-dash lint in original {}: {orig_out}",
+                f.name
+            );
+        } else {
             assert_eq!(orig_out, "", "unexpected lint in original {}", f.name);
         }
         assert_eq!(

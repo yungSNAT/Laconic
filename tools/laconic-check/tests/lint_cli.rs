@@ -503,6 +503,14 @@ fn broken_anchor_checks_attribute_tags_between_tilde_markers_in_html_blocks() {
                 "span.md",
                 "<span>\n~~~\n<img src=\"#missing\">\n~~~\n</span>\n",
             ),
+            (
+                "valid-div.md",
+                "<div id=\"ok\">\n~~~\n<a href=\"#ok\">ok</a>\n~~~\n</div>\n",
+            ),
+            (
+                "valid-span.md",
+                "<span id=\"ok\">\n~~~\n<a href=\"#ok\">ok</a>\n~~~\n</span>\n",
+            ),
             ("fenced.md", "~~~\n<img src=\"#missing\">\n~~~\n"),
         ],
     );
@@ -515,6 +523,12 @@ fn broken_anchor_checks_attribute_tags_between_tilde_markers_in_html_blocks() {
             "{file}: {out}"
         );
     }
-    let (code, out, err) = lint(&dir, &["--only", "broken-anchor", "fenced.md"]);
-    assert_eq!((code, out.as_str(), err.as_str()), (0, "", ""));
+    for file in ["valid-div.md", "valid-span.md", "fenced.md"] {
+        let (code, out, err) = lint(&dir, &["--only", "broken-anchor", file]);
+        assert_eq!(
+            (code, out.as_str(), err.as_str()),
+            (0, "", ""),
+            "{file}: {out}"
+        );
+    }
 }

@@ -6,6 +6,7 @@
 
 pub mod action;
 pub mod completions;
+pub mod diff;
 pub mod hook;
 pub mod instructions;
 pub mod lint;

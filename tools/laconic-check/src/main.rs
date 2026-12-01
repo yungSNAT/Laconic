@@ -18,7 +18,9 @@ use std::process::ExitCode;
 use laconic_check::mcp::Json;
 use laconic_check::metrics::ProseMetrics;
 use laconic_check::settings::{self, LineProtectCache, Settings};
-use laconic_check::{action, completions, hook, instructions, lint, lsp, mcp, preserve, sarif};
+use laconic_check::{
+    action, completions, diff, hook, instructions, lint, lsp, mcp, preserve, sarif,
+};
 
 fn usage_text() -> String {
     let advisory: Vec<&str> = lint::RULES
@@ -27,7 +29,7 @@ fn usage_text() -> String {
         .map(|r| r.name)
         .collect();
     format!(
-        "usage:\n  laconic-check lint [options] <file.md | ->...\n  laconic-check preserve [--strict] [--loose] <original> <edited>\n  laconic-check mcp\n  laconic-check lsp\n  laconic-check hook\n  laconic-check completions <bash|zsh|fish|powershell>\n  laconic-check instructions [config|rules]\n\n\
+        "usage:\n  laconic-check lint [options] <file.md | ->...\n  laconic-check preserve [--strict] [--loose] <original> <edited>\n  laconic-check diff <original> <edited>\n  laconic-check mcp\n  laconic-check lsp\n  laconic-check hook\n  laconic-check completions <bash|zsh|fish|powershell>\n  laconic-check instructions [config|rules]\n\n\
          lint options:\n  \
            --format <name>     output format: text (default), json or sarif\n  \
            --json              print one JSON document instead of a line a finding\n  \
@@ -51,6 +53,9 @@ fn usage_text() -> String {
          'can', to check instead; a swap such as 'all' to 'some' adds a word, which --strict\n\
          fails on.\n\
          A clean result does not check meaning.\n\
+         diff prints the edit hunks of 2 texts by line and marks each that holds an item preserve\n\
+         reports dropped or added; it exits 1 when a hunk or item is marked, so it is stricter than preserve\n\
+         without --strict, which ignores additions. A moved line shows as a deletion and an insertion.\n\
          mcp serves lint and preserve as MCP tools over standard input and output; its\n\
          lint applies the laconic.toml or .laconic-check file in the directory it runs in.\n\
          lsp is a language server over standard input and output: it publishes lint's\n\
@@ -384,6 +389,27 @@ fn main() -> ExitCode {
                 println!("{line}");
             }
             if report.dropped || (strict && report.added) {
+                ExitCode::from(1)
+            } else {
+                ExitCode::SUCCESS
+            }
+        }
+        Some("diff") => {
+            let [original, edited] = &args[1..] else {
+                return usage();
+            };
+            if original == "-" && edited == "-" {
+                return usage();
+            }
+            let (original, edited) = match (read(original), read(edited)) {
+                (Ok(o), Ok(e)) => (o, e),
+                (Err(code), _) | (_, Err(code)) => return code,
+            };
+            let report = diff::report(&original, &edited);
+            for line in &report.lines {
+                println!("{line}");
+            }
+            if report.marked > 0 {
                 ExitCode::from(1)
             } else {
                 ExitCode::SUCCESS

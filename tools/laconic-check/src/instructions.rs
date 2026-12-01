@@ -30,6 +30,9 @@ Check prose:
   laconic-check preserve <original> <edited>
                                        fail when an edit dropped a number, date, name, quotation,
                                        URL, inline code or a word such as 'not' or 'must'
+  laconic-check diff <original> <edited>
+                                       show the edit hunks and mark each that dropped or added
+                                       such an item (exit 1 when a hunk or item is marked)
 
 Read a finding: it is a reason to look, not proof of a defect. A finding whose message
 contains '(advisory)', or whose `advisory` field is true with --json, never fails lint;
@@ -56,8 +59,9 @@ register profile or protect terms; `laconic-check instructions config` shows its
 `laconic-check mcp` serves lint and preserve as MCP tools, and `laconic-check hook` is a Stop
 hook that asks the agent to look at failing findings before it finishes a turn.
 
-Exit codes: 1 when failing findings exceed max_findings (0 unless set) without --warn, or
-when preserve finds dropped items; 2 a usage or read error; otherwise 0.
+Exit codes: 1 when failing findings exceed max_findings (0 unless set) without --warn, when
+preserve finds dropped items or when a diff hunk or item is marked; 2 a usage or read error;
+otherwise 0.
 ";
 
 const CONFIG: &str = "\

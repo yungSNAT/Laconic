@@ -54,7 +54,7 @@ fn usage_text() -> String {
          fails on.\n\
          A clean result does not check meaning.\n\
          diff prints the edit hunks of 2 texts by line and marks each that holds an item preserve\n\
-         reports dropped or added; it exits 1 when it marks a hunk, so it is stricter than preserve\n\
+         reports dropped or added; it exits 1 when a hunk or item is marked, so it is stricter than preserve\n\
          without --strict, which ignores additions. A moved line shows as a deletion and an insertion.\n\
          mcp serves lint and preserve as MCP tools over standard input and output; its\n\
          lint applies the laconic.toml or .laconic-check file in the directory it runs in.\n\

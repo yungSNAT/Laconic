@@ -38,15 +38,16 @@ pub fn report(original: &str, edited: &str) -> Report {
         b.iter().map(|l| l.trim_end_matches(['\r', '\n'])).collect(),
     );
     let hunks = hunks(&ka, &kb);
-    if hunks.is_empty() {
+    let global: Vec<String> = labels("dropped", missing(original, edited))
+        .chain(labels("added", added(original, edited)))
+        .collect();
+    // A change of line end alone is no hunk but can still change an item, such as a fenced block.
+    if hunks.is_empty() && global.is_empty() {
         return Report {
             lines: vec!["No changes.".to_string()],
             marked: 0,
         };
     }
-    let global: Vec<String> = labels("dropped", missing(original, edited))
-        .chain(labels("added", added(original, edited)))
-        .collect();
     let wanted: HashSet<&str> = global.iter().map(|l| key(l)).collect();
     let mut placed = HashSet::new();
     let (mut lines, mut marked) = (Vec::new(), 0);
@@ -54,7 +55,12 @@ pub fn report(original: &str, edited: &str) -> Report {
         let found: Vec<String> = if global.is_empty() {
             Vec::new()
         } else {
-            let text = [&a[..a0], &b[b0..b1], &a[a1..]].concat().concat();
+            let mut text = a[..a0].concat();
+            // The original's last line has no line end and the hunk inserts after it.
+            if !text.is_empty() && !text.ends_with('\n') {
+                text.push('\n');
+            }
+            text.extend(b[b0..b1].iter().chain(&a[a1..]).copied());
             labels("dropped", missing(original, &text))
                 .chain(labels("added", added(original, &text)))
                 .filter(|l| wanted.contains(key(l)))
@@ -77,8 +83,9 @@ pub fn report(original: &str, edited: &str) -> Report {
     lines.extend(unplaced.iter().map(|l| format!("! {}", one_line(l))));
     let n = hunks.len();
     lines.push(format!(
-        "{n} hunk{}, {marked} marked.",
-        if n == 1 { "" } else { "s" }
+        "{n} hunk{}, {marked} marked, {} unplaced.",
+        if n == 1 { "" } else { "s" },
+        unplaced.len()
     ));
     Report {
         lines,
@@ -103,7 +110,11 @@ fn one_line(text: &str) -> String {
 
 /// A label without a meaning word's counts, which differ between a hunk and the whole pair.
 fn key(label: &str) -> &str {
-    label.split(" (").next().unwrap_or(label)
+    if label.starts_with("dropped meaning word: ") || label.starts_with("added meaning word: ") {
+        label.rsplit_once(" (").map_or(label, |(word, _)| word)
+    } else {
+        label
+    }
 }
 
 /// Runs of changed lines between the shared head and tail.

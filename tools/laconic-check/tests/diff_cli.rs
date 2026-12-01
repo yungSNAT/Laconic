@@ -181,6 +181,17 @@ fn an_item_whose_text_has_a_parenthesis_matches_only_itself() {
 }
 
 #[test]
+fn quotations_with_the_same_prefix_mark_only_the_dropped_one() {
+    let original = "The first clause says 'fee (inclusive)'.\n\nThe second says 'fee (exclusive)'.\n\nThe final clause stays.\n";
+    let edited = "The first clause was removed.\n\nThe second was moved.\n\nThe final clause says 'fee (exclusive)'.\n";
+    let (code, out) = diff("quotation-prefix", original, edited);
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("dropped quotation: fee (inclusive)"), "{out}");
+    assert!(!out.contains("dropped quotation: fee (exclusive)"), "{out}");
+    assert!(out.ends_with("3 hunks, 1 marked, 0 unplaced.\n"), "{out}");
+}
+
+#[test]
 fn an_insertion_after_a_last_line_without_a_line_end_is_read_on_its_own_line() {
     let (code, out) = diff("no-eol", "Pay 5", "Pay 5\n10 days later\n");
     assert_eq!(code, 1);

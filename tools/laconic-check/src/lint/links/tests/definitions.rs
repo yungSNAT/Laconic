@@ -534,3 +534,62 @@ fn a_title_may_run_on_to_later_lines() {
         assert_eq!(names(text, None), ["broken-anchor"], "{text:?}");
     }
 }
+
+#[test]
+fn inline_links_separate_targets_and_titles_with_ascii_whitespace_only() {
+    for text in [
+        "[a](#x\u{a0}\"t\")\n",
+        "[a](#x\u{a0}y)\n",
+        "[a](#x\r\n  \"t\")\n",
+    ] {
+        assert_eq!(names(text, None), ["broken-anchor"], "{text:?}");
+    }
+    for text in [
+        "[a](<#x>\u{a0}\"t\")\n",
+        "[a](<#x>\u{a0})\n",
+        "[a](#x\x0b\"t\")\n",
+        "[a](#x\x0c\"t\")\n",
+        "[a](#x\n\n\"t\")\n",
+    ] {
+        assert!(names(text, None).is_empty(), "{text:?}");
+    }
+    let target = |text: &str| inline_target(&text.chars().collect::<Vec<_>>(), 0).map(|t| t.0);
+    assert_eq!(target("\u{a0}#x)").as_deref(), Some("\u{a0}#x"));
+    assert_eq!(target("#x\r\n  \"t\")").as_deref(), Some("#x"));
+    assert_eq!(target("#x\n\n\"t\")"), None);
+}
+
+#[test]
+fn a_quote_line_with_only_markers_ends_its_paragraph() {
+    for text in [
+        "> See [the\n>\n> guide](#nowhere)\n",
+        "> See [the\n>   \t\n> guide](#nowhere)\n",
+        "> > See [the\n>\n> > guide](#nowhere)\n",
+        "> See [the\nlazy\n>\n> guide](#nowhere)\n",
+    ] {
+        assert!(names(text, None).is_empty(), "{text:?}");
+    }
+    assert_eq!(
+        names("> > See [the\n> guide](#nowhere)\n", None),
+        ["broken-anchor"]
+    );
+}
+
+#[test]
+fn a_definition_line_ending_in_non_space_whitespace_is_prose() {
+    for text in [
+        "[a]: x.md \"T\"\u{a0}\n\n[x][a]\n",
+        "[a]: x.md \"T\"\x0c\n\n[x][a]\n",
+    ] {
+        assert_eq!(names(text, None), ["broken-anchor"], "{text:?}");
+    }
+    assert!(names("[a]: x.md \"T\" \t\n\n[x][a]\n", None).is_empty());
+}
+
+#[test]
+fn a_fence_inside_an_html_block_of_type_6_or_7_opens_no_fence() {
+    for marker in ["```", "~~~"] {
+        let text = format!("<div>\n{marker}\ncode\n{marker}\n[a]: x.md\n\n[x][a]\n");
+        assert_eq!(names(&text, None), ["broken-anchor"], "{marker}");
+    }
+}

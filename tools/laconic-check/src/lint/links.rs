@@ -354,24 +354,9 @@ impl Links {
                 ));
             }
         }
-        // CommonMark 6.3 and 4.8: link text opens with a `[` before its `](` in its paragraph,
-        // which holds no blank line (one of spaces or tabs alone). Lint hands a paragraph over in
-        // pieces and pairs code spans in each alone, so the document's own lines are read: a
-        // `](` closes link text when any unescaped `[` sits before it with no blank line
-        // between. A backslash right before a `[` escapes it, or sits with it in a code span,
-        // autolink or tag, so an escaped `[` opens nothing. Per line: whether an earlier line of
-        // its run holds such a `[`, and the index of the first on the line.
-        let mut before = false;
-        let lines: Vec<(bool, Option<usize>)> = text
-            .lines()
-            .map(|line| {
-                let chars: Vec<char> = line.chars().collect();
-                let first = (0..chars.len()).find(|&k| chars[k] == '[' && !is_escaped(&chars, k));
-                let earlier = before;
-                before = !line.trim_matches([' ', '\t']).is_empty() && (before || first.is_some());
-                (earlier, first)
-            })
-            .collect();
+        // CommonMark 6.3 and 4.8: a `](` closes link text only after an unclosed `[` in its
+        // paragraph; `link_closers` reads the document's own lines, as lint hands over pieces.
+        let closers = link_closers(text);
         let targets = self.targets.iter().enumerate();
         let opened = targets.filter(|(k, _)| {
             // Main read every `](`; the differential test reads so to compare.
@@ -379,10 +364,7 @@ impl Links {
             if tests::MAIN.get() {
                 return true;
             }
-            self.closes.get(k).is_none_or(|&(line, column)| {
-                let (earlier, first) = lines.get(line - 1).copied().unwrap_or((true, None));
-                earlier || first.is_some_and(|f| f + 1 < column)
-            })
+            self.closes.get(k).is_none_or(|at| closers.contains(at))
         });
         for (_, t) in opened.filter(|(_, t)| live(t)) {
             let Some((path, fragment)) = split_target(&t.text) else {

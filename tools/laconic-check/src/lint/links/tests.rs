@@ -104,11 +104,24 @@ fn a_bracket_with_no_opener_starts_no_link() {
         "Then x](#nowhere) y.\n",
         "a) b](#nowhere)\n",
         "\\[a](#nowhere)\n",
+        "[a] b](#nowhere)\n",
+        "[a] and [b] c](#nowhere)\n",
+        "[a]\nb](#nowhere)\n",
     ] {
         assert!(names(text, None).is_empty(), "{text:?}");
     }
+    // A guard: the `]` of a nested link leaves the outer `[` open.
+    assert_eq!(names("[a] [b [c](#nowhere) d](#nowhere)\n", None).len(), 2);
     // A guard: an image's `[` opens its text.
     assert_eq!(names("Then ![x](#nowhere) y.\n", None), ["broken-anchor"]);
+}
+
+#[test]
+fn a_malformed_tag_before_a_valid_tag_keeps_the_link_between_them() {
+    assert_eq!(
+        names("See <a [section](#nowhere) <b>\n", None),
+        ["broken-anchor"]
+    );
 }
 
 #[test]
@@ -162,6 +175,11 @@ fn a_bracket_that_lint_reads_apart_from_its_opener_still_closes_a_link() {
             link,
         ),
         ("See [the\n\u{a0}\nguide](#nowhere)\n", link),
+        ("An unmatched `\n> [the `cfg` guide](#nowhere)\n", link),
+        ("> An unmatched `\n> > [the `cfg` guide](#nowhere)\n", link),
+        ("> See [the\n> > guide](#nowhere)\n", &[]),
+        ("See \\<a title=\"`\"> ` [x](#nowhere) `\n", link),
+        ("Stray ](then[x](#nowhere))\n", link),
         ("A [stray bracket.\n\nThen x](#nowhere) y.\n", &[]),
         ("# See [notes\n\nThen x](#nowhere) y.\n", &[]),
         ("> See [the\n\n> guide](#nowhere) first.\n", &[]),
@@ -183,15 +201,15 @@ fn on_main(text: &str) -> Vec<(usize, usize, String, String)> {
 }
 
 /// Inputs of the form `<prefix>[<middle>](#nowhere)<suffix>`: the `[` is unescaped and no line
-/// of `middle` is blank, so CommonMark's paragraph, if any, holds the `[` before the `](`.
+/// of `middle` is blank and it holds no `]`, so CommonMark's paragraph, if any, holds the `[` before the `](`.
 fn generated() -> Vec<String> {
     const TOKENS: &[&str] = &[
         "[",
         "]",
         "(",
         ")",
-        "`",
-        ">",
+        " `[` ",
+        "x>",
         " ",
         "x",
         "\n",
@@ -254,7 +272,9 @@ fn generated() -> Vec<String> {
         .filter(|(prefix, middle, _)| {
             let lines: Vec<&str> = middle.split('\n').collect();
             let whole = lines.get(1..lines.len().saturating_sub(1)).unwrap_or(&[]);
+            // A `]` in the middle may close the `[`: the pairing tests above cover those shapes.
             !prefix.contains("](")
+                && !middle.contains(']')
                 && whole
                     .iter()
                     .all(|l| !l.trim_matches([' ', '\t']).is_empty())
@@ -268,7 +288,8 @@ fn generated() -> Vec<String> {
 /// `syntax.rs` or lint that both sides share passes it unseen.
 #[test]
 fn every_link_main_reads_is_still_read() {
-    // Each input from the 3 reviews, and the generated ones: what main reports, this reports.
+    // The generated links use balanced code spans and no quote markers at the start of their
+    // lines. The cases below check block quote boundaries and code precedence explicitly.
     let reviews = [
         "> See [the installation\n> guide](#nowhere) first.\n",
         "See [the long  \nguide](#nowhere).\n",
@@ -297,13 +318,10 @@ fn every_link_main_reads_is_still_read() {
         "[a `]` b](#nowhere)\n",
         "> See [the\nguide](#nowhere)\n",
         "\\\\[a](#nowhere)\n",
-        // Known wrong, as on main: CommonMark reads each as text. Kept equal as the CHANGELOG's
-        // known limits; a fix to one moves it to the removed false positives below.
+        // Known limitations still shared with main.
         "> See [the\n>\n> guide](#nowhere)\n",
         "- See [the\n- guide](#nowhere)\n",
-        "> See [a](#x)\n> then y](#nowhere)\n",
         "<!-- [ -->x](#nowhere)\n",
-        "`[`x](#nowhere)\n",
     ];
     let generated = generated();
     let inputs = reviews
@@ -329,9 +347,14 @@ fn every_link_main_reads_is_still_read() {
         "\\\\\\[a](#nowhere)\n",
         "a \\[b\nc](#nowhere)\n",
         "A [stray bracket.\n\nThen x](#nowhere) y.\n",
+        "An ordinary [paragraph\n> ends before this](#nowhere).\n",
         "# See [notes\n\nThen x](#nowhere) y.\n",
         "> See [the\n\n> guide](#nowhere) first.\n",
         "See [the\n \t\nguide](#nowhere)\n",
+        "[a] b](#nowhere)\n",
+        "[a]\nb](#nowhere)\n",
+        "> See [a](https://example.com)\n> then y](#nowhere)\n",
+        "`[`x](#nowhere)\n",
     ] {
         assert!(
             !on_main(text).is_empty() && found(text, None).is_empty(),

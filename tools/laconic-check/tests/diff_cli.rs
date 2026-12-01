@@ -1,11 +1,14 @@
 // Copyright 2026 Ryan Duguid
 // SPDX-License-Identifier: Apache-2.0
 
-//! `diff` shows the edit hunks and marks each that touches a number, quotation, negation or code;
-//! it exits 1 when it marks one.
+//! `diff` shows the edit hunks and marks each that holds an item `preserve` reports dropped or
+//! added; it exits 1 when it marks one or finds an item no single hunk holds.
 
+use std::collections::BTreeSet;
+use std::io::Write;
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 fn files(name: &str, original: &str, edited: &str) -> (PathBuf, PathBuf) {
     let dir =
@@ -17,10 +20,10 @@ fn files(name: &str, original: &str, edited: &str) -> (PathBuf, PathBuf) {
     (o, e)
 }
 
-fn diff(name: &str, original: &str, edited: &str) -> (i32, String) {
+fn run(command: &str, name: &str, original: &str, edited: &str) -> (i32, String) {
     let (o, e) = files(name, original, edited);
     let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
-        .arg("diff")
+        .arg(command)
         .arg(o)
         .arg(e)
         .output()
@@ -29,6 +32,10 @@ fn diff(name: &str, original: &str, edited: &str) -> (i32, String) {
         out.status.code().unwrap(),
         String::from_utf8(out.stdout).unwrap(),
     )
+}
+
+fn diff(name: &str, original: &str, edited: &str) -> (i32, String) {
+    run("diff", name, original, edited)
 }
 
 #[test]
@@ -88,6 +95,31 @@ fn a_changed_code_span_marks_its_hunk() {
 }
 
 #[test]
+fn a_changed_line_inside_a_fence_marks_its_hunk() {
+    let (code, out) = diff(
+        "fence",
+        "Build it:\n\n```sh\ncargo build --release\n```\n",
+        "Build it:\n\n```sh\ncargo build\n```\n",
+    );
+    assert_eq!(code, 1);
+    assert!(out.contains("! @@ -4,1 +4,1 @@ dropped code:"), "{out}");
+}
+
+#[test]
+fn a_quotation_wrapped_across_lines_marks_the_changed_line() {
+    let (code, out) = diff(
+        "wrapped",
+        "The court said 'the fee is\npayable in full'.\n",
+        "The court said 'the fee is\npayable'.\n",
+    );
+    assert_eq!(code, 1);
+    assert!(
+        out.contains("! @@ -2,1 +2,1 @@ dropped quotation:"),
+        "{out}"
+    );
+}
+
+#[test]
 fn an_inserted_figure_and_a_deleted_line_are_separate_hunks() {
     let (code, out) = diff("ins-del", "a\nb\nc\n", "a\nc\nIt costs 9.\n");
     assert_eq!(code, 1);
@@ -100,46 +132,137 @@ fn an_inserted_figure_and_a_deleted_line_are_separate_hunks() {
 }
 
 #[test]
-fn a_moved_line_is_a_deletion_and_an_insertion() {
-    let (code, out) = diff("move", "x\ny\n", "y\nx\n");
+fn a_moved_line_is_a_deletion_and_an_insertion_and_marks_nothing_preserve_keeps() {
+    let (code, out) = diff("move", "x 5\ny\n", "y\nx 5\n");
     assert_eq!(code, 0);
     assert!(out.ends_with("2 hunks, 0 marked.\n"), "{out}");
 }
 
 #[test]
 fn unchanged_lines_between_changes_split_the_hunks() {
-    let (code, out) = diff(
-        "split",
-        "p
-q
-r
-s
-t
-",
-        "P
-q
-r
-S
-t
-",
-    );
+    let (code, out) = diff("split", "p\nq\nr\ns\nt\n", "P\nq\nr\nS\nt\n");
     assert_eq!(code, 0);
-    assert!(
-        out.ends_with(
-            "2 hunks, 0 marked.
-"
-        ),
-        "{out}"
-    );
+    assert!(out.ends_with("2 hunks, 0 marked.\n"), "{out}");
 }
 
 #[test]
-fn bad_arguments_and_unreadable_files_exit_2() {
+fn an_item_only_both_hunks_together_drop_is_listed_unplaced() {
+    let (code, out) = diff("unplaced", "5\nx\n5\n", "6\nx\n6\n");
+    assert_eq!(code, 1);
+    assert!(out.contains("\n! dropped number: 5\n"), "{out}");
+    assert!(out.ends_with("2 hunks, 0 marked.\n"), "{out}");
+}
+
+/// The dropped and added items on the marked lines, hunk headers removed.
+fn items(output: &str) -> BTreeSet<String> {
+    output
+        .lines()
+        .filter_map(|l| l.strip_prefix("! "))
+        .flat_map(|l| {
+            let l = l
+                .strip_prefix("@@")
+                .map_or(l, |r| r.split_once("@@ ").unwrap().1);
+            l.split("; ").map(str::to_owned).collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+#[test]
+fn diff_and_preserve_report_the_same_items() {
+    for (original, edited) in [
+        (
+            "Build it:\n\n```sh\ncargo build --release\n```\n",
+            "Build it:\n\n```sh\ncargo build\n```\n",
+        ),
+        (
+            "The court said 'the fee is\npayable in full'.\n",
+            "The court said 'the fee is\npayable'.\n",
+        ),
+        (
+            "Keep.\nThe fee is $47 on 3 May.\nRun `make all`.\n",
+            "Keep.\nThe fee is $48.\nRun `make`.\nIt costs 9.\n",
+        ),
+        ("5\nx\n5\n", "6\nx\n6\n"),
+        ("x 5\ny\n", "y\nx 5\n"),
+    ] {
+        let preserve: BTreeSet<String> = run("preserve", "agree-p", original, edited)
+            .1
+            .lines()
+            .filter(|l| l.starts_with("dropped ") || l.starts_with("added "))
+            .map(str::to_owned)
+            .collect();
+        assert_eq!(
+            items(&diff("agree-d", original, edited).1),
+            preserve,
+            "{original:?}"
+        );
+    }
+}
+
+#[test]
+fn a_large_file_with_both_ends_changed_diffs_in_bounded_time() {
+    let body: String = (0..20_000).map(|i| format!("line {i}\n")).collect();
+    let (original, edited) = (
+        format!("first\n{body}last\n"),
+        format!("FIRST\n{body}LAST\n"),
+    );
+    let start = Instant::now();
+    let (code, out) = diff("large", &original, &edited);
+    assert_eq!(code, 0);
+    assert!(
+        out.ends_with("2 hunks, 0 marked.\n"),
+        "{}",
+        &out[out.len() - 40..]
+    );
+    assert!(start.elapsed() < Duration::from_secs(20));
+}
+
+#[test]
+fn a_file_changed_beyond_the_edit_limit_is_one_hunk() {
+    let lines = |tag: &str| {
+        (0..3_000)
+            .map(|i| format!("{tag} {i}\n"))
+            .collect::<String>()
+    };
+    let start = Instant::now();
+    let (code, out) = diff("rewrite", &lines("old"), &lines("new"));
+    assert_eq!(code, 1);
+    assert!(
+        out.ends_with("1 hunk, 1 marked.\n"),
+        "{}",
+        &out[out.len() - 40..]
+    );
+    assert!(start.elapsed() < Duration::from_secs(20));
+}
+
+#[test]
+fn a_dash_reads_one_text_from_standard_input() {
+    let (_, e) = files("stdin", "", "It is safe.\n");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
+        .args(["diff", "-"])
+        .arg(e)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"It is not safe.\n")
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+}
+
+#[test]
+fn bad_arguments_print_diff_usage_and_unreadable_files_exit_2() {
     let bin = env!("CARGO_BIN_EXE_laconic-check");
     for args in [&["diff"][..], &["diff", "-", "-"], &["diff", "only-one"]] {
-        assert_eq!(
-            Command::new(bin).args(args).output().unwrap().status.code(),
-            Some(2)
+        let out = Command::new(bin).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(2));
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("laconic-check diff <original> <edited>")
         );
     }
     let missing = Command::new(bin)
@@ -147,4 +270,15 @@ fn bad_arguments_and_unreadable_files_exit_2() {
         .output()
         .unwrap();
     assert_eq!(missing.status.code(), Some(2));
+}
+
+#[test]
+fn help_describes_diff() {
+    let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
+        .arg("--help")
+        .output()
+        .unwrap();
+    let text =
+        String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
+    assert!(text.contains("diff prints the edit hunks"), "{text}");
 }

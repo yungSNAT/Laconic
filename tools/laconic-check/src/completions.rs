@@ -49,7 +49,7 @@ fn bash(rules: &[&str]) -> String {
     prev="${{COMP_WORDS[COMP_CWORD-1]}}"
 
     if [[ $COMP_CWORD -eq 1 ]]; then
-        COMPREPLY=( $(compgen -W "lint preserve mcp lsp hook completions instructions --help --version" -- "$cur") )
+        COMPREPLY=( $(compgen -W "lint preserve diff mcp lsp hook completions instructions --help --version" -- "$cur") )
         return
     fi
 
@@ -90,6 +90,9 @@ fn bash(rules: &[&str]) -> String {
                 COMPREPLY=( $(compgen -f -- "$cur") )
             fi
             ;;
+        diff)
+            COMPREPLY=( $(compgen -f -- "$cur") )
+            ;;
         completions)
             if [[ $COMP_CWORD -eq 2 ]]; then
                 COMPREPLY=( $(compgen -W "bash zsh fish powershell" -- "$cur") )
@@ -121,6 +124,7 @@ _laconic-check() {{
     commands=(
         'lint:Flag house-style candidates in Markdown prose'
         'preserve:Check that an edit kept numbers, dates, code, URLs and quotations'
+        'diff:Show the edit hunks and mark those that touch protected items'
         'mcp:Serve lint and preserve as MCP tools over standard input and output'
         'lsp:Run the language server over standard input and output'
         'hook:Run the Stop hook for Claude Code and Codex'
@@ -162,6 +166,9 @@ _laconic-check() {{
                         '1:original:_files' \
                         '2:edited:_files'
                     ;;
+                diff)
+                    _arguments                         '1:original:_files'                         '2:edited:_files'
+                    ;;
                 completions)
                     _arguments \
                         '1:shell:(bash zsh fish powershell)'
@@ -194,6 +201,7 @@ fn fish(rules: &[&str]) -> String {
 complete -c laconic-check -n "__fish_use_subcommand" -l version -d "Print version information"
 complete -c laconic-check -n "__fish_use_subcommand" -f -a "lint" -d "Flag house-style candidates in Markdown prose"
 complete -c laconic-check -n "__fish_use_subcommand" -f -a "preserve" -d "Check that an edit kept protected items"
+complete -c laconic-check -n "__fish_use_subcommand" -f -a "diff" -d "Mark edit hunks that touch protected items"
 complete -c laconic-check -n "__fish_use_subcommand" -f -a "mcp" -d "Serve lint and preserve as MCP tools"
 complete -c laconic-check -n "__fish_use_subcommand" -f -a "lsp" -d "Run the language server"
 complete -c laconic-check -n "__fish_use_subcommand" -f -a "hook" -d "Run the Stop hook for Claude Code and Codex"
@@ -252,6 +260,7 @@ fn powershell(rules: &[&str]) -> String {
         $candidates = @(
             [System.Management.Automation.CompletionResult]::new('lint', 'lint', [System.Management.Automation.CompletionResultType]::ParameterValue, 'Flag house-style candidates in Markdown prose')
             [System.Management.Automation.CompletionResult]::new('preserve', 'preserve', [System.Management.Automation.CompletionResultType]::ParameterValue, 'Check that an edit kept protected items')
+            [System.Management.Automation.CompletionResult]::new('diff', 'diff', [System.Management.Automation.CompletionResultType]::ParameterValue, 'Mark edit hunks that touch protected items')
             [System.Management.Automation.CompletionResult]::new('mcp', 'mcp', [System.Management.Automation.CompletionResultType]::ParameterValue, 'Serve lint and preserve as MCP tools')
             [System.Management.Automation.CompletionResult]::new('lsp', 'lsp', [System.Management.Automation.CompletionResultType]::ParameterValue, 'Run the language server')
             [System.Management.Automation.CompletionResult]::new('hook', 'hook', [System.Management.Automation.CompletionResultType]::ParameterValue, 'Run the Stop hook for Claude Code and Codex')
@@ -336,6 +345,7 @@ mod tests {
         let subcommands = [
             "lint",
             "preserve",
+            "diff",
             "mcp",
             "lsp",
             "hook",

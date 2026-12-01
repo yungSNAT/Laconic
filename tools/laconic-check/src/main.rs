@@ -18,7 +18,9 @@ use std::process::ExitCode;
 use laconic_check::mcp::Json;
 use laconic_check::metrics::ProseMetrics;
 use laconic_check::settings::{self, LineProtectCache, Settings};
-use laconic_check::{action, completions, hook, instructions, lint, lsp, mcp, preserve, sarif};
+use laconic_check::{
+    action, completions, diff, hook, instructions, lint, lsp, mcp, preserve, sarif,
+};
 
 fn usage_text() -> String {
     let advisory: Vec<&str> = lint::RULES
@@ -384,6 +386,27 @@ fn main() -> ExitCode {
                 println!("{line}");
             }
             if report.dropped || (strict && report.added) {
+                ExitCode::from(1)
+            } else {
+                ExitCode::SUCCESS
+            }
+        }
+        Some("diff") => {
+            let [original, edited] = &args[1..] else {
+                return usage();
+            };
+            if original == "-" && edited == "-" {
+                return usage();
+            }
+            let (original, edited) = match (read(original), read(edited)) {
+                (Ok(o), Ok(e)) => (o, e),
+                (Err(code), _) | (_, Err(code)) => return code,
+            };
+            let report = diff::report(&original, &edited);
+            for line in &report.lines {
+                println!("{line}");
+            }
+            if report.marked > 0 {
                 ExitCode::from(1)
             } else {
                 ExitCode::SUCCESS

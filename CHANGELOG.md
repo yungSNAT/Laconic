@@ -23,6 +23,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: changed
 
+- The plugin directory icon and the browser page draw platinum (`#E5E4E2`) where they drew ivory (`#FFFFF0`), which the house palette retired.
 - The pattern coverage page moved from `docs/humanizer-coverage.md` to `docs/pattern-coverage.md`.
 - Relicense Ryan Duguid's work under Apache-2.0 instead of FSL-1.1-ALv2; the MIT portions stay MIT. Earlier commits keep the licence their LICENSE file named.
 - The GitHub prose reference keeps session IDs, local paths, private host names and internal IDs out of posted text, and points the reader to the public artefact instead.

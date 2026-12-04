@@ -2,7 +2,7 @@
   "name": "laconic-ci-pi",
   "private": true,
   "dependencies": {
-    "@earendil-works/pi-coding-agent": "1.6.0"
+    "@earendil-works/pi-coding-agent": "1.8.0"
   },
   "overrides": {
     "@earendil-works/pi-coding-agent": {

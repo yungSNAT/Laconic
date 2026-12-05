@@ -47,6 +47,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: fixed
 
+- The rule reference's `bold-label` entry says where its suppression comment goes, `--only X` is described as running the rule alone, and 7 passing examples are now the corrected form of their failing example. `laconic-evals lint-speed` reports the true median for an even run count and the `laconic-check` version it timed, and the README timing names the commit it was measured at.
 - The evaluation preflight now reports a runner's nonzero exit even if the runner had already called the expected skill. It retains the reported cost.
 - The prose skill asks for each quotation to be kept word for word, sample sentences and examples included, and each name and term the draft uses, and for both to be compared with the draft before it finishes. It has not been measured again. In the rewrites of the AI Humanizer Benchmark's 2026-10 texts (#171) it had changed words inside sample sentences set in quotation marks and dropped a programme name; its 3 new regression cases come from those edits.
 - The always-on banner names 'normal mode' beside 'stop laconic', as the skill turns off on either, and INSTALL.md shows how to run the shell and PowerShell versions of the hook where Node is missing.

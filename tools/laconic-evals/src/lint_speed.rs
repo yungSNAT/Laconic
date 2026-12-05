@@ -25,8 +25,14 @@ fn checked(exec: Exec, command: &[String]) -> Result<String, String> {
     text(&done.stdout)
 }
 
+/// The median of sorted, non-empty `seconds`: the mean of the 2 middle values for an even count.
+pub fn median(seconds: &[f64]) -> f64 {
+    (seconds[(seconds.len() - 1) / 2] + seconds[seconds.len() / 2]) / 2.0
+}
+
 /// Lints every tracked `.md` file under `root` in one `laconic-check lint --warn` call, `runs`
-/// times, and prints the file count, their bytes and the median and range of the wall times.
+/// times, and prints the file count, their bytes, the `laconic-check` version timed and the median (the mean of the
+/// 2 middle times for an even `runs`) and range of the wall times.
 pub fn time(root: &Path, runs: u32, exec: Exec, out: &mut dyn Write) -> Result<u8, String> {
     let root_arg = root.display().to_string();
     let list = ["git", "-C", &root_arg, "ls-files", "-z", "--", "*.md"].map(String::from);
@@ -44,6 +50,7 @@ pub fn time(root: &Path, runs: u32, exec: Exec, out: &mut dyn Write) -> Result<u
             .map_err(|e| format!("{file}: {e}"))?
             .len();
     }
+    let version = checked(exec, &["laconic-check", "--version"].map(String::from))?;
     let lint: Vec<String> = ["laconic-check", "lint", "--warn"]
         .map(String::from)
         .into_iter()
@@ -58,9 +65,10 @@ pub fn time(root: &Path, runs: u32, exec: Exec, out: &mut dyn Write) -> Result<u
     seconds.sort_by(f64::total_cmp);
     writeln!(
         out,
-        "{} Markdown files, {bytes} bytes; lint wall time over {runs} runs: median {:.3} s, range {:.3} to {:.3} s.",
+        "{} Markdown files, {bytes} bytes; lint wall time of {} over {runs} runs: median {:.3} s, range {:.3} to {:.3} s.",
         files.len(),
-        seconds[seconds.len() / 2],
+        version.trim(),
+        median(&seconds),
         seconds[0],
         seconds[seconds.len() - 1]
     )

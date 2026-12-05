@@ -32,6 +32,14 @@ const CLEAN: &[&str] = &[
     "The patterns credit [humanizer](https://github.com/blader/humanizer) and [the house guide](https://example.com/guide).",
     "Fees were low in the 1980s, but 2020's budget took the rate to 5% and the charge to $27.99 from 21 September.",
     "Each member gets a healthcare plan.",
+    "It saves 40 hours a week.",
+    "This is a fast parser.",
+    "A 2025 Treasury survey shows faster builds.",
+    "The final total is $412.",
+    "Define the checks before coding.",
+    "Each member gets a [plan](Cargo.toml).",
+    "The guide (ISBN 978-0-306-40615-7) is short.",
+    "The paper (arXiv:2312.12345) is short.",
     "The Bureau of Meteorology (BOM) issued 2 warnings.",
     "- **Keep:** a single bold label.",
 ];
@@ -160,7 +168,7 @@ const SEEDS: &[(&str, &str, &str)] = &[
     ),
     (
         "unanchored-magnitude",
-        "Each member gets a healthcare plan.",
+        "It saves 40 hours a week.",
         "It saves thousands of hours.",
     ),
     (
@@ -170,17 +178,17 @@ const SEEDS: &[(&str, &str, &str)] = &[
     ),
     (
         "unattributed-superlative",
-        "Each member gets a healthcare plan.",
+        "This is a fast parser.",
         "This is a best-in-class parser.",
     ),
     (
         "unnamed-evidence",
-        "Each member gets a healthcare plan.",
+        "A 2025 Treasury survey shows faster builds.",
         "Studies show faster builds.",
     ),
     (
         "ai-placeholder",
-        "Each member gets a healthcare plan.",
+        "The final total is $412.",
         "The final total is TBD.",
     ),
     (
@@ -190,7 +198,7 @@ const SEEDS: &[(&str, &str, &str)] = &[
     ),
     (
         "chat-filler",
-        "Each member gets a healthcare plan.",
+        "Define the checks before coding.",
         "Define clean gates and seams before coding.",
     ),
     (
@@ -200,18 +208,18 @@ const SEEDS: &[(&str, &str, &str)] = &[
     ),
     (
         "broken-link",
-        "Each member gets a healthcare plan.",
-        "Each member gets a [healthcare plan](plans.md).",
+        "Each member gets a [plan](Cargo.toml).",
+        "Each member gets a [plan](plans.md).",
     ),
     (
         "reference-shape",
-        "Each member gets a healthcare plan.",
-        "Each member gets a healthcare plan (ISBN 978-0-306-40615-8).",
+        "The guide (ISBN 978-0-306-40615-7) is short.",
+        "The guide (ISBN 978-0-306-40615-8) is short.",
     ),
     (
         "reference-shape",
-        "Each member gets a healthcare plan.",
-        "Each member gets a healthcare plan (arXiv:2313.12345).",
+        "The paper (arXiv:2312.12345) is short.",
+        "The paper (arXiv:2313.12345) is short.",
     ),
     (
         "unused-suppression",
@@ -621,7 +629,7 @@ fn configure(rule: &Rule) -> String {
         .iter()
         .filter_map(|name| Profile::parse(name))
         .collect();
-    let mut changes = Vec::new();
+    let mut changes: Vec<(Vec<String>, Vec<&str>)> = Vec::new();
     let effects: [Effect; 4] = [
         ("turns it on", "turn it on", &|p| p.enables(id)),
         ("drops it", "drop it", &|p| p.disables(id)),
@@ -638,17 +646,27 @@ fn configure(rule: &Rule) -> String {
             .filter(|p| applies(**p))
             .map(|p| format!("`{}`", p.name()))
             .collect();
-        if !names.is_empty() {
-            let (label, verb) = if names.len() == 1 {
-                ("profile", one)
-            } else {
-                ("profiles", many)
-            };
-            changes.push(format!("the {} {label} {verb}", and_list(&names)));
+        let verb = if names.len() == 1 { one } else { many };
+        match changes.iter_mut().find(|(n, _)| *n == names) {
+            _ if names.is_empty() => {}
+            Some(same) => same.1.push(verb),
+            None => changes.push((names, vec![verb])),
         }
     }
+    let changes: Vec<String> = changes
+        .into_iter()
+        .map(|(names, verbs)| {
+            let label = if names.len() == 1 {
+                "profile"
+            } else {
+                "profiles"
+            };
+            let verbs: Vec<String> = verbs.iter().map(|v| (*v).to_owned()).collect();
+            format!("the {} {label} {}", and_list(&names), and_list(&verbs))
+        })
+        .collect();
     let mut text = if rule.opt_in {
-        format!("Off by default: `--only {}` turns it on. ", rule.name)
+        format!("Off by default: `--only {}` runs it alone. ", rule.name)
     } else {
         String::new()
     };
@@ -657,6 +675,9 @@ fn configure(rule: &Rule) -> String {
         changes[..1].make_ascii_uppercase();
         let _ = write!(text, "{changes}. ");
     }
+    let multi_line = SEEDS
+        .iter()
+        .any(|(r, _, to)| *r == rule.name && to.contains('\n'));
     let _ = if id == RuleId::UnusedSuppression {
         write!(
             text,
@@ -666,8 +687,13 @@ fn configure(rule: &Rule) -> String {
     } else {
         write!(
             text,
-            "`--disable {0}` turns it off, and `<!-- laconic-check-disable-next-line {0} -->` silences it on the next non-blank line.",
-            rule.name
+            "`--disable {0}` turns it off, and `<!-- laconic-check-disable-next-line {0} -->` silences it on the next non-blank line{1}",
+            rule.name,
+            if multi_line {
+                ". A run is reported on its third bullet, so put the comment directly before that bullet: above the list it silences nothing and is itself reported as `unused-suppression`."
+            } else {
+                "."
+            }
         )
     };
     text
@@ -690,14 +716,20 @@ fn every_rule_has_a_passing_example_that_passes() {
 }
 
 /// docs/rules.md says a suppression comment silences each rule but `unused-suppression`;
-/// every one-line example proves it.
+/// every example proves it, the comment going before the line its finding is reported on.
 #[test]
-fn every_one_line_example_is_silenced_by_its_suppression_comment() {
+fn every_example_is_silenced_by_its_suppression_comment() {
     let loud: Vec<String> = SEEDS
         .iter()
-        .filter(|(_, _, to)| !to.contains('\n'))
         .filter(|(rule, _, to)| {
-            let text = format!("<!-- laconic-check-disable-next-line {rule} -->\n{to}");
+            let at = lint_all(to)
+                .iter()
+                .find(|f| f.rule.house().map(|id| id.name()) == Some(rule))
+                .map_or(1, |f| f.line);
+            let mut lines: Vec<&str> = to.lines().collect();
+            let comment = format!("<!-- laconic-check-disable-next-line {rule} -->");
+            lines.insert(if to.contains('\n') { at - 1 } else { 0 }, &comment);
+            let text = lines.join("\n");
             rules_for(rule, &text).contains(rule) != (*rule == "unused-suppression")
         })
         .map(|(rule, _, to)| format!("{rule}: {to:?}"))

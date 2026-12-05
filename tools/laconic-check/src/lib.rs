@@ -19,3 +19,4 @@ pub mod sarif;
 #[cfg(test)]
 mod seeded_faults;
 pub mod settings;
+pub mod style_pages;

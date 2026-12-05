@@ -7,10 +7,9 @@
 //! planting one known fault in it must produce exactly that rule, once. The rule reference,
 //! `docs/rules.md`, is generated here from the rule table, the seeds and the human corpus.
 
-use crate::lint::{
-    Finding, RULES, Rule, RuleId, STYLE_PAGES, Workspace, lint, lint_all, lint_in, style_pages,
-};
+use crate::lint::{Finding, RULES, Rule, RuleId, Workspace, lint, lint_all, lint_in};
 use crate::profile::Profile;
+use crate::style_pages::{HOST, STYLE_PAGES, style_pages};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::path::Path;
@@ -817,8 +816,7 @@ fn reference() -> String {
     let section_link = |s: &str| format!("[{s}]({style_rules}#{})", anchor(s));
     let page_links = |rule: &str, none: &str| {
         let links: Vec<String> = style_pages(rule)
-            .iter()
-            .map(|p| format!("[{}: {}]({})", p.page, p.heading, p.url))
+            .map(|(p, heading)| format!("[{}: {heading}]({})", p.title, p.url()))
             .collect();
         if links.is_empty() {
             none.to_owned()
@@ -1005,42 +1003,29 @@ fn every_rule_section_is_a_style_manual_heading() {
 
 #[test]
 fn style_manual_pages_are_complete_and_on_the_style_manual_host() {
-    let mut seen = Vec::new();
-    for (name, pages) in STYLE_PAGES {
+    assert!(HOST.starts_with("https://www.stylemanual.gov.au/"));
+    for (name, page, heading) in STYLE_PAGES {
         let rule = RULES
             .iter()
             .find(|r| r.name == *name)
             .unwrap_or_else(|| panic!("STYLE_PAGES names {name}, which is not a rule"));
-        assert!(!pages.is_empty(), "{name}: no pages");
         assert!(
             rule.section.is_some(),
             "{name}: the AI-tell and link rules have no Style Manual basis"
         );
-        assert!(!seen.contains(name), "{name}: listed twice");
-        seen.push(name);
-        for p in *pages {
-            let path = p
-                .url
-                .strip_prefix("https://www.stylemanual.gov.au/")
-                .unwrap_or_else(|| panic!("{name}: {} is not on stylemanual.gov.au", p.url));
-            assert!(
-                !path.is_empty() && !path.contains(['#', '?', ' ', ':', '\\']),
-                "{name}: {} is not a plain page address",
-                p.url
-            );
-            assert!(
-                !p.page.trim().is_empty() && !p.heading.trim().is_empty(),
-                "{name}: {} needs a page title and a section name",
-                p.url
-            );
-        }
+        assert!(
+            !page.title.trim().is_empty() && !heading.trim().is_empty(),
+            "{name}: {} needs a page title and a section name",
+            page.path
+        );
+        assert!(
+            !page.path.is_empty() && !page.path.contains(['#', '?', ' ', ':', '\\']),
+            "{name}: {} is not a plain page path",
+            page.path
+        );
     }
     for rule in RULES.iter().filter(|r| r.section.is_none()) {
-        assert!(
-            style_pages(rule.name).is_empty(),
-            "{}: unexpected pages",
-            rule.name
-        );
+        assert_eq!(style_pages(rule.name).count(), 0, "{}", rule.name);
     }
 }
 
@@ -1062,10 +1047,11 @@ fn rule_reference_links_resolve() {
             assert!(path.is_file(), "{target}: no {}", path.display());
             continue;
         }
-        if STYLE_PAGES
-            .iter()
-            .any(|(_, pages)| pages.iter().any(|p| p.url == target))
-        {
+        if target.starts_with(HOST) {
+            assert!(
+                STYLE_PAGES.iter().any(|(_, p, _)| p.url() == target),
+                "{target}: not a cited Style Manual page"
+            );
             continue;
         }
         assert!(!target.contains("://"), "unexpected external link {target}");

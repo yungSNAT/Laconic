@@ -427,7 +427,7 @@ A relative link, image, reference definition, or HTML href or src target that na
 
 Fails `lint`: yes. Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
-Example: `Each member gets a [plan](plans.md).`.
+Example: `Each member gets a [healthcare plan](plans.md).`.
 
 Passes: `Each member gets a [plan](Cargo.toml).`.
 
@@ -439,7 +439,7 @@ Labelled ISBNs with an invalid length, prefix or checksum (ISBN-10 and ISBN-13),
 
 Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
-Examples: `The guide (ISBN 978-0-306-40615-8) is short.`, `The paper (arXiv:2313.12345) is short.`.
+Examples: `Each member gets a healthcare plan (ISBN 978-0-306-40615-8).`, `Each member gets a healthcare plan (arXiv:2313.12345).`.
 
 Passes: `The guide (ISBN 978-0-306-40615-7) is short.`.
 

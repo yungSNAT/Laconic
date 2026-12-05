@@ -32,14 +32,6 @@ const CLEAN: &[&str] = &[
     "The patterns credit [humanizer](https://github.com/blader/humanizer) and [the house guide](https://example.com/guide).",
     "Fees were low in the 1980s, but 2020's budget took the rate to 5% and the charge to $27.99 from 21 September.",
     "Each member gets a healthcare plan.",
-    "It saves 40 hours a week.",
-    "This is a fast parser.",
-    "A 2025 Treasury survey shows faster builds.",
-    "The final total is $412.",
-    "Define the checks before coding.",
-    "Each member gets a [plan](Cargo.toml).",
-    "The guide (ISBN 978-0-306-40615-7) is short.",
-    "The paper (arXiv:2312.12345) is short.",
     "The Bureau of Meteorology (BOM) issued 2 warnings.",
     "- **Keep:** a single bold label.",
 ];
@@ -168,7 +160,7 @@ const SEEDS: &[(&str, &str, &str)] = &[
     ),
     (
         "unanchored-magnitude",
-        "It saves 40 hours a week.",
+        "Each member gets a healthcare plan.",
         "It saves thousands of hours.",
     ),
     (
@@ -178,17 +170,17 @@ const SEEDS: &[(&str, &str, &str)] = &[
     ),
     (
         "unattributed-superlative",
-        "This is a fast parser.",
+        "Each member gets a healthcare plan.",
         "This is a best-in-class parser.",
     ),
     (
         "unnamed-evidence",
-        "A 2025 Treasury survey shows faster builds.",
+        "Each member gets a healthcare plan.",
         "Studies show faster builds.",
     ),
     (
         "ai-placeholder",
-        "The final total is $412.",
+        "Each member gets a healthcare plan.",
         "The final total is TBD.",
     ),
     (
@@ -198,7 +190,7 @@ const SEEDS: &[(&str, &str, &str)] = &[
     ),
     (
         "chat-filler",
-        "Define the checks before coding.",
+        "Each member gets a healthcare plan.",
         "Define clean gates and seams before coding.",
     ),
     (
@@ -208,18 +200,18 @@ const SEEDS: &[(&str, &str, &str)] = &[
     ),
     (
         "broken-link",
-        "Each member gets a [plan](Cargo.toml).",
-        "Each member gets a [plan](plans.md).",
+        "Each member gets a healthcare plan.",
+        "Each member gets a [healthcare plan](plans.md).",
     ),
     (
         "reference-shape",
-        "The guide (ISBN 978-0-306-40615-7) is short.",
-        "The guide (ISBN 978-0-306-40615-8) is short.",
+        "Each member gets a healthcare plan.",
+        "Each member gets a healthcare plan (ISBN 978-0-306-40615-8).",
     ),
     (
         "reference-shape",
-        "The paper (arXiv:2312.12345) is short.",
-        "The paper (arXiv:2313.12345) is short.",
+        "Each member gets a healthcare plan.",
+        "Each member gets a healthcare plan (arXiv:2313.12345).",
     ),
     (
         "unused-suppression",
@@ -602,12 +594,36 @@ fn style_manual_sections() -> Vec<String> {
         .collect()
 }
 
-/// The clean form of `rule`'s first seed that has one: docs/rules.md's passing example.
+/// The corrected form of a rule's first example, where the clean fragment its seed replaces
+/// is an unrelated sentence.
+const CORRECTED: &[(&str, &str)] = &[
+    ("unanchored-magnitude", "It saves 40 hours a week."),
+    ("unattributed-superlative", "This is a fast parser."),
+    (
+        "unnamed-evidence",
+        "A 2025 Treasury survey shows faster builds.",
+    ),
+    ("ai-placeholder", "The final total is $412."),
+    ("chat-filler", "Define the checks before coding."),
+    ("broken-link", "Each member gets a [plan](Cargo.toml)."),
+    (
+        "reference-shape",
+        "The guide (ISBN 978-0-306-40615-7) is short.",
+    ),
+];
+
+/// docs/rules.md's passing example: the corrected form if there is one, else the clean
+/// fragment the rule's first seed replaces.
 fn passing(rule: &str) -> &'static str {
-    SEEDS
-        .iter()
-        .find(|(r, from, _)| *r == rule && !from.trim().is_empty())
-        .map_or("", |(_, from, _)| from)
+    CORRECTED.iter().find(|(r, _)| *r == rule).map_or_else(
+        || {
+            SEEDS
+                .iter()
+                .find(|(r, from, _)| *r == rule && !from.trim().is_empty())
+                .map_or("", |(_, from, _)| from)
+        },
+        |(_, clean)| clean,
+    )
 }
 
 /// 'a', 'a and b', 'a, b and c'.

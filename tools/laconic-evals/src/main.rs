@@ -12,6 +12,7 @@ mod fact_setups;
 mod fact_survival;
 mod humanise;
 mod judge;
+mod lint_speed;
 mod proc;
 mod py;
 mod run_evals;
@@ -421,6 +422,10 @@ fn run(cli: Cli, out: &mut dyn Write, tools: &Tools) -> Result<u8, Stop> {
                 "{}\n",
                 humanise::command(&responses, &cases, &checkers, tools.checker)?
             )
+        }
+        Command::LintSpeed { root, runs } => {
+            let root = root.unwrap_or_else(cases::root);
+            return Ok(lint_speed::time(&root, runs, tools.checker, out)?);
         }
         Command::AgentBench { args } => {
             let python = agent_bench::python(tools.which)?;

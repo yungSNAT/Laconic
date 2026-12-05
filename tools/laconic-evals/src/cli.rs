@@ -167,6 +167,14 @@ pub(super) enum Command {
         #[arg(long)]
         dslop: bool,
     },
+    /// Times laconic-check lint on the Markdown files git tracks.
+    LintSpeed {
+        /// [default: this repository]
+        #[arg(long)]
+        root: Option<PathBuf>,
+        #[arg(long, default_value_t = 5, value_parser = clap::value_parser!(u32).range(1..))]
+        runs: u32,
+    },
     /// Agentic cost benchmark: <rules-a.md> <rules-b.md> <trials> <out.jsonl>.
     AgentBench {
         #[arg(num_args = 0.., allow_hyphen_values = true, trailing_var_arg = true)]

@@ -255,7 +255,7 @@ Example: `Each member gets a QBR plan.`.
 
 Passes: `Each member gets a healthcare plan.`.
 
-Off by default: `--only unglossed-term` turns it on. The `email`, `report` and `essay` profiles turn it on. `--disable unglossed-term` turns it off, and `<!-- laconic-check-disable-next-line unglossed-term -->` silences it on the next non-blank line.
+Off by default: `--only unglossed-term` runs it alone. The `email`, `report` and `essay` profiles turn it on. `--disable unglossed-term` turns it off, and `<!-- laconic-check-disable-next-line unglossed-term -->` silences it on the next non-blank line.
 
 ### closer
 
@@ -309,7 +309,7 @@ Example:
 
 Passes: `Bring the logs, metrics and traces to the review.`.
 
-The `docs` profile drops it and the `email`, `chat` and `essay` profiles make it fail. `--disable bold-label` turns it off, and `<!-- laconic-check-disable-next-line bold-label -->` silences it on the next non-blank line.
+The `docs` profile drops it and the `email`, `chat` and `essay` profiles make it fail. `--disable bold-label` turns it off, and `<!-- laconic-check-disable-next-line bold-label -->` silences it on the next non-blank line. A run is reported on its third bullet, so put the comment directly before that bullet: above the list it silences nothing and is itself reported as `unused-suppression`.
 
 ### staged-contrast
 
@@ -357,9 +357,9 @@ Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 0 fin
 
 Examples: `It saves thousands of hours.`, `The tool runs 10x faster and reads the meter`.
 
-Passes: `Each member gets a healthcare plan.`.
+Passes: `It saves 40 hours a week.`.
 
-Off by default: `--only unanchored-magnitude` turns it on. The `report` and `essay` profiles turn it on. `--disable unanchored-magnitude` turns it off, and `<!-- laconic-check-disable-next-line unanchored-magnitude -->` silences it on the next non-blank line.
+Off by default: `--only unanchored-magnitude` runs it alone. The `report` and `essay` profiles turn it on. `--disable unanchored-magnitude` turns it off, and `<!-- laconic-check-disable-next-line unanchored-magnitude -->` silences it on the next non-blank line.
 
 ### unattributed-superlative
 
@@ -369,9 +369,9 @@ Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 6 fin
 
 Example: `This is a best-in-class parser.`.
 
-Passes: `Each member gets a healthcare plan.`.
+Passes: `This is a fast parser.`.
 
-Off by default: `--only unattributed-superlative` turns it on. The `report`, `docs` and `essay` profiles turn it on. `--disable unattributed-superlative` turns it off, and `<!-- laconic-check-disable-next-line unattributed-superlative -->` silences it on the next non-blank line.
+Off by default: `--only unattributed-superlative` runs it alone. The `report`, `docs` and `essay` profiles turn it on. `--disable unattributed-superlative` turns it off, and `<!-- laconic-check-disable-next-line unattributed-superlative -->` silences it on the next non-blank line.
 
 ### unnamed-evidence
 
@@ -381,9 +381,9 @@ Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 23 fi
 
 Example: `Studies show faster builds.`.
 
-Passes: `Each member gets a healthcare plan.`.
+Passes: `A 2025 Treasury survey shows faster builds.`.
 
-Off by default: `--only unnamed-evidence` turns it on. The `report` and `essay` profiles turn it on. `--disable unnamed-evidence` turns it off, and `<!-- laconic-check-disable-next-line unnamed-evidence -->` silences it on the next non-blank line.
+Off by default: `--only unnamed-evidence` runs it alone. The `report` and `essay` profiles turn it on. `--disable unnamed-evidence` turns it off, and `<!-- laconic-check-disable-next-line unnamed-evidence -->` silences it on the next non-blank line.
 
 ### ai-placeholder
 
@@ -393,9 +393,9 @@ Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 0 fin
 
 Examples: `The final total is TBD.`, `Add [insert metric] and read the meter`.
 
-Passes: `Each member gets a healthcare plan.`.
+Passes: `The final total is $412.`.
 
-Off by default: `--only ai-placeholder` turns it on. The `email`, `report`, `docs`, `chat` and `essay` profiles turn it on. `--disable ai-placeholder` turns it off, and `<!-- laconic-check-disable-next-line ai-placeholder -->` silences it on the next non-blank line.
+Off by default: `--only ai-placeholder` runs it alone. The `email`, `report`, `docs`, `chat` and `essay` profiles turn it on. `--disable ai-placeholder` turns it off, and `<!-- laconic-check-disable-next-line ai-placeholder -->` silences it on the next non-blank line.
 
 ### chat-filler
 
@@ -405,9 +405,9 @@ Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 0 fin
 
 Example: `Define clean gates and seams before coding.`.
 
-Passes: `Each member gets a healthcare plan.`.
+Passes: `Define the checks before coding.`.
 
-Off by default: `--only chat-filler` turns it on. The `chat` profile turns it on and the `chat` profile makes it fail. `--disable chat-filler` turns it off, and `<!-- laconic-check-disable-next-line chat-filler -->` silences it on the next non-blank line.
+Off by default: `--only chat-filler` runs it alone. The `chat` profile turns it on and makes it fail. `--disable chat-filler` turns it off, and `<!-- laconic-check-disable-next-line chat-filler -->` silences it on the next non-blank line.
 
 ### broken-anchor
 
@@ -419,7 +419,7 @@ Example: `Each member gets a [healthcare plan](#plans).`.
 
 Passes: `Each member gets a healthcare plan.`.
 
-Off by default: `--only broken-anchor` turns it on. The `docs` profile turns it on. `--disable broken-anchor` turns it off, and `<!-- laconic-check-disable-next-line broken-anchor -->` silences it on the next non-blank line.
+Off by default: `--only broken-anchor` runs it alone. The `docs` profile turns it on. `--disable broken-anchor` turns it off, and `<!-- laconic-check-disable-next-line broken-anchor -->` silences it on the next non-blank line.
 
 ### broken-link
 
@@ -429,9 +429,9 @@ Fails `lint`: yes. Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,
 
 Example: `Each member gets a [healthcare plan](plans.md).`.
 
-Passes: `Each member gets a healthcare plan.`.
+Passes: `Each member gets a [plan](Cargo.toml).`.
 
-Off by default: `--only broken-link` turns it on. The `docs` profile turns it on. `--disable broken-link` turns it off, and `<!-- laconic-check-disable-next-line broken-link -->` silences it on the next non-blank line.
+Off by default: `--only broken-link` runs it alone. The `docs` profile turns it on. `--disable broken-link` turns it off, and `<!-- laconic-check-disable-next-line broken-link -->` silences it on the next non-blank line.
 
 ### reference-shape
 
@@ -441,9 +441,9 @@ Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 0 fin
 
 Examples: `Each member gets a healthcare plan (ISBN 978-0-306-40615-8).`, `Each member gets a healthcare plan (arXiv:2313.12345).`.
 
-Passes: `Each member gets a healthcare plan.`.
+Passes: `The guide (ISBN 978-0-306-40615-7) is short.`.
 
-Off by default: `--only reference-shape` turns it on. The `report`, `docs` and `essay` profiles turn it on. `--disable reference-shape` turns it off, and `<!-- laconic-check-disable-next-line reference-shape -->` silences it on the next non-blank line.
+Off by default: `--only reference-shape` runs it alone. The `report`, `docs` and `essay` profiles turn it on. `--disable reference-shape` turns it off, and `<!-- laconic-check-disable-next-line reference-shape -->` silences it on the next non-blank line.
 
 ### unused-suppression
 

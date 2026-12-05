@@ -594,12 +594,36 @@ fn style_manual_sections() -> Vec<String> {
         .collect()
 }
 
-/// The clean form of `rule`'s first seed that has one: docs/rules.md's passing example.
+/// The corrected form of a rule's first example, where the clean fragment its seed replaces
+/// is an unrelated sentence.
+const CORRECTED: &[(&str, &str)] = &[
+    ("unanchored-magnitude", "It saves 40 hours a week."),
+    ("unattributed-superlative", "This is a fast parser."),
+    (
+        "unnamed-evidence",
+        "A 2025 Treasury survey shows faster builds.",
+    ),
+    ("ai-placeholder", "The final total is $412."),
+    ("chat-filler", "Define the checks before coding."),
+    ("broken-link", "Each member gets a [plan](Cargo.toml)."),
+    (
+        "reference-shape",
+        "The guide (ISBN 978-0-306-40615-7) is short.",
+    ),
+];
+
+/// docs/rules.md's passing example: the corrected form if there is one, else the clean
+/// fragment the rule's first seed replaces.
 fn passing(rule: &str) -> &'static str {
-    SEEDS
-        .iter()
-        .find(|(r, from, _)| *r == rule && !from.trim().is_empty())
-        .map_or("", |(_, from, _)| from)
+    CORRECTED.iter().find(|(r, _)| *r == rule).map_or_else(
+        || {
+            SEEDS
+                .iter()
+                .find(|(r, from, _)| *r == rule && !from.trim().is_empty())
+                .map_or("", |(_, from, _)| from)
+        },
+        |(_, clean)| clean,
+    )
 }
 
 /// 'a', 'a and b', 'a, b and c'.
@@ -621,7 +645,7 @@ fn configure(rule: &Rule) -> String {
         .iter()
         .filter_map(|name| Profile::parse(name))
         .collect();
-    let mut changes = Vec::new();
+    let mut changes: Vec<(Vec<String>, Vec<&str>)> = Vec::new();
     let effects: [Effect; 4] = [
         ("turns it on", "turn it on", &|p| p.enables(id)),
         ("drops it", "drop it", &|p| p.disables(id)),
@@ -638,17 +662,27 @@ fn configure(rule: &Rule) -> String {
             .filter(|p| applies(**p))
             .map(|p| format!("`{}`", p.name()))
             .collect();
-        if !names.is_empty() {
-            let (label, verb) = if names.len() == 1 {
-                ("profile", one)
-            } else {
-                ("profiles", many)
-            };
-            changes.push(format!("the {} {label} {verb}", and_list(&names)));
+        let verb = if names.len() == 1 { one } else { many };
+        match changes.iter_mut().find(|(n, _)| *n == names) {
+            _ if names.is_empty() => {}
+            Some(same) => same.1.push(verb),
+            None => changes.push((names, vec![verb])),
         }
     }
+    let changes: Vec<String> = changes
+        .into_iter()
+        .map(|(names, verbs)| {
+            let label = if names.len() == 1 {
+                "profile"
+            } else {
+                "profiles"
+            };
+            let verbs: Vec<String> = verbs.iter().map(|v| (*v).to_owned()).collect();
+            format!("the {} {label} {}", and_list(&names), and_list(&verbs))
+        })
+        .collect();
     let mut text = if rule.opt_in {
-        format!("Off by default: `--only {}` turns it on. ", rule.name)
+        format!("Off by default: `--only {}` runs it alone. ", rule.name)
     } else {
         String::new()
     };
@@ -657,6 +691,9 @@ fn configure(rule: &Rule) -> String {
         changes[..1].make_ascii_uppercase();
         let _ = write!(text, "{changes}. ");
     }
+    let multi_line = SEEDS
+        .iter()
+        .any(|(r, _, to)| *r == rule.name && to.contains('\n'));
     let _ = if id == RuleId::UnusedSuppression {
         write!(
             text,
@@ -666,8 +703,13 @@ fn configure(rule: &Rule) -> String {
     } else {
         write!(
             text,
-            "`--disable {0}` turns it off, and `<!-- laconic-check-disable-next-line {0} -->` silences it on the next non-blank line.",
-            rule.name
+            "`--disable {0}` turns it off, and `<!-- laconic-check-disable-next-line {0} -->` silences it on the next non-blank line{1}",
+            rule.name,
+            if multi_line {
+                ". A run is reported on its third bullet, so put the comment directly before that bullet: above the list it silences nothing and is itself reported as `unused-suppression`."
+            } else {
+                "."
+            }
         )
     };
     text
@@ -690,14 +732,20 @@ fn every_rule_has_a_passing_example_that_passes() {
 }
 
 /// docs/rules.md says a suppression comment silences each rule but `unused-suppression`;
-/// every one-line example proves it.
+/// every example proves it, the comment going before the line its finding is reported on.
 #[test]
-fn every_one_line_example_is_silenced_by_its_suppression_comment() {
+fn every_example_is_silenced_by_its_suppression_comment() {
     let loud: Vec<String> = SEEDS
         .iter()
-        .filter(|(_, _, to)| !to.contains('\n'))
         .filter(|(rule, _, to)| {
-            let text = format!("<!-- laconic-check-disable-next-line {rule} -->\n{to}");
+            let at = lint_all(to)
+                .iter()
+                .find(|f| f.rule.house().map(|id| id.name()) == Some(rule))
+                .map_or(1, |f| f.line);
+            let mut lines: Vec<&str> = to.lines().collect();
+            let comment = format!("<!-- laconic-check-disable-next-line {rule} -->");
+            lines.insert(if to.contains('\n') { at - 1 } else { 0 }, &comment);
+            let text = lines.join("\n");
             rules_for(rule, &text).contains(rule) != (*rule == "unused-suppression")
         })
         .map(|(rule, _, to)| format!("{rule}: {to:?}"))

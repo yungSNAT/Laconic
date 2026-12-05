@@ -214,7 +214,7 @@ Homebrew のフォーミュラと winget のマニフェストは tap と winget
 
 [docs/rules.md](docs/rules.md) は各ルールを名前ごとに、例、対応する Style Manual の節、人が書いた文章をどのくらいの頻度で指摘するかとともに説明し、チェッカーが扱う Style Manual の節も示します。誤検知は [issue フォーム](https://github.com/yungSNAT/Laconic/issues/new?template=false-positive.yml)で報告してください。[docs/pattern-coverage.md](docs/pattern-coverage.md) は、同種のヒューマナイザースキルが挙げる 26 パターンそれぞれを、それを扱うルールと散文スキルの節に対応付けています。スキルは 26 すべてを扱い、`lint` はそのうち 8 つを何らかの形で指摘します。
 
-2026 年 12 月 6 日、`laconic-evals lint-speed` は、このリポジトリで git が追跡していた 61 個の Markdown ファイル (2085935 バイト、この段落を追加する前に測定) に対する `lint` の時間を、`laconic-check` のリリースビルドで計測しました。マシンは Linux を実行する 8 コアの AMD Ryzen 7 4800H ノートパソコンで、ほかのジョブと共有していました。連続した 3 回の実行はそれぞれ全ファイルを 5 回検査し、中央値は 0.730 秒、0.682 秒、0.640 秒でした。最も遅い検査 (2.122 秒) は最初の実行のコールドスタートです。計測するのはこのチェッカーだけで、ほかのツールとは比較しません。`laconic-check` のリリースビルドを PATH に置き、リポジトリのルートから再実行するには次のようにします。
+2026 年 12 月 6 日、`laconic-evals lint-speed` は、このリポジトリで git が追跡していた 61 個の Markdown ファイル (コミット 0df68c9、2090389 バイト) に対する `lint` の時間を、`laconic-check` 0.6.1 のリリースビルドで計測しました。マシンは Linux を実行する 8 コアの AMD Ryzen 7 4800H ノートパソコンで、ほかのジョブと共有していました。連続した 3 回の実行はそれぞれ全ファイルを 5 回検査し、中央値は 0.813 秒、0.727 秒、0.642 秒でした。最も遅い検査は 1.368 秒でした。計測するのはこのチェッカーだけで、ほかのツールとは比較しません。`laconic-check` のリリースビルドを PATH に置き、リポジトリのルートから再実行するには次のようにします。
 
 ```bash
 cargo run --quiet --locked --manifest-path tools/laconic-evals/Cargo.toml -- lint-speed

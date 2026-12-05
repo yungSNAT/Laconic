@@ -212,7 +212,7 @@ scoop install https://github.com/yungSNAT/Laconic/releases/latest/download/lacon
 
 Homebrew 포뮬러와 winget 매니페스트는 탭과 winget 카탈로그용으로 첨부되지만, 둘 다 아직 laconic-check를 등록하지 않았습니다.
 
-[docs/rules.md](docs/rules.md)는 각 규칙을 이름별로 예시, Style Manual 해당 절, 사람이 쓴 산문을 얼마나 자주 지적하는지와 함께 설명하고, 검사기가 다루는 Style Manual 절도 보여 줍니다. 오탐은 [이슈 양식](https://github.com/yungSNAT/Laconic/issues/new?template=false-positive.yml)으로 알려 주세요. [docs/pattern-coverage.md](docs/pattern-coverage.md)는 비슷한 휴머나이저 스킬이 나열하는 패턴 26개 각각을 그것을 다루는 규칙과 산문 스킬 절에 대응시킵니다. 스킬은 26개 모두를 다루고, `lint`는 그중 8개를 어떤 형태로든 지적합니다.
+[docs/rules.md](docs/rules.md)는 각 규칙을 이름별로 예시, 근거가 되는 Style Manual 페이지와 절(없으면 없다고 표시), 사람이 쓴 산문을 얼마나 자주 지적하는지와 함께 설명하고, 검사기가 다루는 Style Manual 절도 보여 줍니다. 오탐은 [이슈 양식](https://github.com/yungSNAT/Laconic/issues/new?template=false-positive.yml)으로 알려 주세요. [docs/pattern-coverage.md](docs/pattern-coverage.md)는 비슷한 휴머나이저 스킬이 나열하는 패턴 26개 각각을 그것을 다루는 규칙과 산문 스킬 절에 대응시킵니다. 스킬은 26개 모두를 다루고, `lint`는 그중 8개를 어떤 형태로든 지적합니다.
 
 2026년 12월 6일 `laconic-evals lint-speed`는 이 저장소에서 git이 추적하던 Markdown 파일 61개(커밋 0df68c9, 2090389바이트)에 대한 `lint` 시간을 `laconic-check` 0.6.1 릴리스 빌드로 측정했습니다. 장비는 Linux를 실행하는 8코어 AMD Ryzen 7 4800H 노트북이며 다른 작업과 함께 쓰였습니다. 연속 3회 실행은 각각 모든 파일을 5번 검사했고, 중앙값은 0.813초, 0.727초, 0.642초였습니다. 가장 느린 단일 검사는 1.368초였습니다. 이 검사기만 측정하며 다른 도구와 비교하지 않습니다. `laconic-check` 릴리스 빌드를 PATH에 두고 저장소 루트에서 다시 실행하려면:
 

@@ -154,3 +154,12 @@ pub fn style_pages<'a>(rule: &'a str) -> impl Iterator<Item = (&'static Page, &'
         .filter(move |(name, _, _)| *name == rule)
         .map(|&(_, page, heading)| (page, heading))
 }
+
+/// The sections for a rule as plain text for a tool that shows help, or `None` when it has no
+/// Style Manual basis.
+pub fn citation(rule: &str) -> Option<String> {
+    let cited: Vec<String> = style_pages(rule)
+        .map(|(page, heading)| format!("{}: {heading} ({})", page.title, page.url()))
+        .collect();
+    (!cited.is_empty()).then(|| format!("Style Manual: {}.", cited.join("; ")))
+}

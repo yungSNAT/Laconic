@@ -10,6 +10,7 @@ use std::rc::Rc;
 
 use crate::lint::{Finding, ProjectRule, RULES, RULES_URL, RuleRef, SCOPE_NOTE};
 use crate::mcp::{Json, object, text};
+use crate::style_pages::citation;
 
 /// A rule's level: advisory findings are notes and the rest warnings, since a finding is a
 /// reason to look, not proof of a defect; `lint`'s exit status is the gate.
@@ -88,6 +89,12 @@ pub fn result(
     ])
 }
 
+/// A rule's help text: what it checks, the Style Manual sections behind it and its reference.
+fn help(rule: &str, checks: &str, url: &str) -> String {
+    let cited = citation(rule).map_or(String::new(), |c| format!(" {c}"));
+    format!("{checks}{cited} See {url}")
+}
+
 /// The log of one `lint` run: every house rule and project rule, then `results`. `complete`
 /// is false when a file could not be read.
 pub fn log(results: Vec<Json>, complete: bool, project: &[Rc<ProjectRule>]) -> Json {
@@ -97,7 +104,7 @@ pub fn log(results: Vec<Json>, complete: bool, project: &[Rc<ProjectRule>]) -> J
             ("id", text(rule.name)),
             ("shortDescription", message(rule.checks)),
             ("fullDescription", message(rule.checks)),
-            ("help", message(&format!("{} See {url}", rule.checks))),
+            ("help", message(&help(rule.name, rule.checks, &url))),
             ("helpUri", text(&url)),
             (
                 "defaultConfiguration",
@@ -223,6 +230,16 @@ fn encode(path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn help_cites_the_style_manual_only_for_a_mapped_rule() {
+        let mapped = help("em-dash", "Em dashes.", "https://x/#em-dash");
+        assert!(mapped.starts_with(
+            "Em dashes. Style Manual: Dashes: Em dash (https://www.stylemanual.gov.au/"
+        ));
+        assert!(mapped.ends_with(". See https://x/#em-dash"));
+        assert_eq!(help("closer", "A closer.", "u"), "A closer. See u");
+    }
 
     #[test]
     fn a_path_becomes_a_uri_reference() {

@@ -63,7 +63,7 @@ jobs:
           PRE_COMMIT_SHA256: 393488513aed286d7a5a978a1fe79b2f5a8802927242a2d241ff10c1a8e8c885
         run: |
           pyz="$RUNNER_TEMP/pre-commit.pyz"
-          curl -fsSL --retry 3 -o "$pyz" "$PRE_COMMIT_URL"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o "$pyz" "$PRE_COMMIT_URL"
           echo "$PRE_COMMIT_SHA256  $pyz" | sha256sum --check --strict
           export PATH="$GITHUB_WORKSPACE/tools/laconic-check/target/debug:$PATH"
           hook() { python3 "$pyz" try-repo . "$@"; }

@@ -30,7 +30,10 @@ fn usage_row(condition: &str, response: &str, cost: f64, usage: Value) -> Value 
 fn validate_and_plan_read_the_shipped_catalogue_by_default() {
     assert_eq!(
         call(&["validate"], &NONE),
-        (Ok(0), "Evaluation cases are valid.\n".into())
+        (
+            Ok(0),
+            crate::testing::valid_summary(&cases::root().join("evals/cases.jsonl"))
+        )
     );
     let holdout = cases::root().join("evals/holdout-cases.jsonl");
     let (status, printed) = call(

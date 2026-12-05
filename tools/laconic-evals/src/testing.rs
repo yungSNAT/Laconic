@@ -136,3 +136,18 @@ impl<F: Fn(usize, &Run) -> Result<Output, Failure> + Sync> Runs<F> {
         self.calls.lock().unwrap().clone()
     }
 }
+
+/// What `validate` prints for a valid catalogue, counted from its text: one case a
+/// line, and a case with regex checks holds a `"checks"` key.
+pub fn valid_summary(cases: &Path) -> String {
+    let text = fs::read_to_string(cases).unwrap();
+    let lines: Vec<&str> = text.lines().filter(|line| !line.is_empty()).collect();
+    let checked = lines
+        .iter()
+        .filter(|line| line.contains("\"checks\""))
+        .count();
+    format!(
+        "{} evaluation cases are valid, {checked} with regex checks.\n",
+        lines.len()
+    )
+}

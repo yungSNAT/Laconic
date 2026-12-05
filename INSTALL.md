@@ -1025,6 +1025,26 @@ opencode mcp add laconic-check -- laconic-check mcp               # OpenCode 2
 
 Other hosts that start local MCP servers take the command `laconic-check` with the argument `mcp`. [README.md](README.md#checker) describes both checks.
 
+To lint Markdown files and commit messages before each commit, put `laconic-check` on the PATH, add its hooks to `.pre-commit-config.yaml` with a commit of this repository as `rev`, then run `pre-commit install --hook-type pre-commit --hook-type commit-msg`:
+
+```yaml
+repos:
+  - repo: https://github.com/yungSNAT/Laconic
+    rev: <commit>
+    hooks:
+      - id: laconic-check
+      - id: laconic-check-commit-msg
+```
+
+To lint pull requests in GitHub Actions, add the composite Action after the checkout. It downloads a `laconic-check` release, checks its SHA-256 file and annotates each finding:
+
+```yaml
+- uses: actions/checkout@v7
+- uses: yungSNAT/Laconic@<commit>
+```
+
+The `tests` workflow runs both hooks on every pull request, and the `laconic-check action` workflow runs the Action on Linux, Windows and macOS. [README.md](README.md#checker) lists the Action's inputs and the `lint` options either gate accepts.
+
 ## How activation works
 
 1. **Installed, not invoked.** In Claude Code, Qwen Code, Codex and Grok, nothing happens until you invoke the skill explicitly. Claude Code, Qwen Code and Grok honour `disable-model-invocation: true` in `SKILL.md`; Codex honours `policy.allow_implicit_invocation: false` in `agents/openai.yaml`. Other harnesses may load every skill's description at startup and activate the skill themselves.

@@ -206,6 +206,12 @@ The Homebrew formula and winget manifests are attached for a tap and the winget 
 
 [docs/rules.md](docs/rules.md) describes each rule under its name, with examples, its Style Manual section and how often it flags human prose; it also shows which Style Manual sections the checker covers. Report a false positive with the [issue form](https://github.com/yungSNAT/Laconic/issues/new?template=false-positive.yml). [docs/pattern-coverage.md](docs/pattern-coverage.md) maps each of the 26 patterns a comparable humaniser skill lists to the rule and the prose skill section that cover it: the skill covers all 26, and `lint` flags some form of 8.
 
+On 6 December 2026, `laconic-evals lint-speed` timed `lint` on the 61 Markdown files git tracked in this repository (2085935 bytes, measured before this paragraph was added), with a release build of `laconic-check` on an 8-core AMD Ryzen 7 4800H laptop running Linux whilst other jobs shared it. Each of 3 consecutive runs linted all the files 5 times; their median wall times were 0.730 s, 0.682 s and 0.640 s, and the slowest single lint, 2.122 s, was the first run's cold start. It times this checker alone and compares no other tool. Rerun it from the repository root with a release build of `laconic-check` on the PATH:
+
+```bash
+cargo run --quiet --locked --manifest-path tools/laconic-evals/Cargo.toml -- lint-speed
+```
+
 To run `lint` as a gate in CI or a pre-commit hook, these options set what it reports and what fails:
 
 | Option | Effect |

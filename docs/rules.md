@@ -4,7 +4,7 @@
 
 `laconic-check lint` reports each finding as `file:line:column: rule: message`. Each rule below is headed by its name, so `docs/rules.md#<rule>` links to it. A finding is a reason to look, not proof of a defect. Advisory rules never fail `lint`.
 
-Each example is a seeded fault: the tests plant it in clean prose, and `lint` must flag it exactly once. The human prose figures count findings in 3 Productivity Commission reports released in 2018 and 2021 (205,299 whitespace-separated words of Australian Government prose under CC BY 3.0 AU, in `tools/laconic-check/tests/corpus`). Most of them are house-style differences the Commission's own style allows, such as spaced dashes, words for numbers below 10 and serial commas, rather than errors.
+Each example is a seeded fault: the tests plant it in clean prose, and `lint` must flag it exactly once. The passing example is the clean prose a seed replaces, which must not raise that rule. The last line under each rule says which profiles change it and how to turn it off or silence one line; a project file's `disable` list turns rules off as `--disable` does. The human prose figures count findings in 3 Productivity Commission reports released in 2018 and 2021 (205,299 whitespace-separated words of Australian Government prose under CC BY 3.0 AU, in `tools/laconic-check/tests/corpus`). Most of them are house-style differences the Commission's own style allows, such as spaced dashes, words for numbers below 10 and serial commas, rather than errors.
 
 The outside figures come from the 150 human-written news articles in `human_detectors.json` from jenna-russell/human_detectors at commit `afcf03d` (110,723 words of mostly American prose, not stored here because the texts have no stated licence). `laconic-tools calibrate` lints them from a local download. Articles with odd prompt ids are the calibration half, for tuning rules; the even half is held out, and the table shows how many of those 75 articles each rule flags. A new advisory or opt-in rule must flag under 5% of them. Measured and dropped as advisories: sentence-length rhythm, which flagged 3 of the 75 held-out human articles but only 4 of the 75 AI-written ones in the same corpus, so it does not mark the pattern it targets; capitalisation consistency, which flagged 71 of 75; and meaning reversals in edits, which need before-and-after pairs that this corpus lacks.
 
@@ -73,6 +73,10 @@ Fails `lint`: yes. Style Manual: [Spelling](../skills/laconic-prose/references/s
 
 Examples: `organized`, `color plates`, `the center`, `catalog`, `analyzed`, `the skeptical review`, `Prices rose 12 percent`, `[the house color guide]`.
 
+Passes: `organised`.
+
+`--disable us-spelling` turns it off, and `<!-- laconic-check-disable-next-line us-spelling -->` silences it on the next non-blank line.
+
 ### word-choice
 
 'while' and 'among' as a conjunction or preposition, where the house rule writes 'whilst' and 'amongst'. Noun uses such as 'a while' pass.
@@ -80,6 +84,10 @@ Examples: `organized`, `color plates`, `the center`, `catalog`, `analyzed`, `the
 Fails `lint`: yes. Style Manual: [Spelling](../skills/laconic-prose/references/style-manual-rules.md#spelling). Human prose: 297 findings, 1.45 per 1,000 words. Outside articles: flags 44 of 75 held out (72 findings) and 44 of 75 for calibration.
 
 Examples: `while demand`, `among small`.
+
+Passes: `whilst demand`.
+
+`--disable word-choice` turns it off, and `<!-- laconic-check-disable-next-line word-choice -->` silences it on the next non-blank line.
 
 ### double-quotes
 
@@ -89,6 +97,10 @@ Fails `lint`: yes. Style Manual: [Percentages, quotes and titles](../skills/laco
 
 Example: `"the licence is current"`.
 
+Passes: `'the licence is current'`.
+
+`--disable double-quotes` turns it off, and `<!-- laconic-check-disable-next-line double-quotes -->` silences it on the next non-blank line.
+
 ### symbol-space
 
 A space before a percentage sign or after a dollar sign, with or without a currency code, as in '5 %', '$ 27.99' or 'A$ 5'.
@@ -96,6 +108,10 @@ A space before a percentage sign or after a dollar sign, with or without a curre
 Fails `lint`: yes. Style Manual: [Percentages, quotes and titles](../skills/laconic-prose/references/style-manual-rules.md#percentages-quotes-and-titles). Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Examples: `the rate to 5 %`, `the charge to $ 27.99`.
+
+Passes: `the rate to 5%`.
+
+`--disable symbol-space` turns it off, and `<!-- laconic-check-disable-next-line symbol-space -->` silences it on the next non-blank line.
 
 ### serial-comma
 
@@ -105,6 +121,10 @@ Fails `lint`: yes. Style Manual: [Punctuation](../skills/laconic-prose/reference
 
 Example: `logs, metrics, and traces`.
 
+Passes: `logs, metrics and traces`.
+
+`--disable serial-comma` turns it off, and `<!-- laconic-check-disable-next-line serial-comma -->` silences it on the next non-blank line.
+
 ### em-dash
 
 Em dashes in original prose.
@@ -112,6 +132,10 @@ Em dashes in original prose.
 Fails `lint`: yes. Style Manual: [Dashes](../skills/laconic-prose/references/style-manual-rules.md#dashes). Human prose: 1,415 findings, 6.89 per 1,000 words. Outside articles: flags 58 of 75 held out (248 findings) and 64 of 75 for calibration.
 
 Example: `after the go-ahead — finally.`.
+
+Passes: `after the go-ahead.`.
+
+`--disable em-dash` turns it off, and `<!-- laconic-check-disable-next-line em-dash -->` silences it on the next non-blank line.
 
 ### clause-dashes
 
@@ -121,6 +145,10 @@ Fails `lint`: no (advisory). Style Manual: [Dashes](../skills/laconic-prose/refe
 
 Example: `and stayed low - for a while. Supply rose - slowly.`.
 
+Passes: `and stayed low for a while.`.
+
+The `chat` and `essay` profiles make it fail. `--disable clause-dashes` turns it off, and `<!-- laconic-check-disable-next-line clause-dashes -->` silences it on the next non-blank line.
+
 ### hyphen
 
 Unnecessary hyphens in open set phrases and closed compounds, such as 'open-source' and 'e-mail'.
@@ -128,6 +156,10 @@ Unnecessary hyphens in open set phrases and closed compounds, such as 'open-sour
 Fails `lint`: yes. Style Manual: [Hyphens](../skills/laconic-prose/references/style-manual-rules.md#hyphens). Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Examples: `the open-source program`, `e-mailed the centre`.
+
+Passes: `the program`.
+
+`--disable hyphen` turns it off, and `<!-- laconic-check-disable-next-line hyphen -->` silences it on the next non-blank line.
 
 ### hyphen-consistency
 
@@ -137,6 +169,10 @@ Fails `lint`: no (advisory). Style Manual: [Hyphens](../skills/laconic-prose/ref
 
 Example: `a healthcare plan and a health-care card`.
 
+Passes: `a healthcare plan`.
+
+The `chat` profile drops it and the `report` profile makes it fail. `--disable hyphen-consistency` turns it off, and `<!-- laconic-check-disable-next-line hyphen-consistency -->` silences it on the next non-blank line.
+
 ### number-word
 
 Numbers from 2 to 20 written as words where the Style Manual uses numerals.
@@ -144,6 +180,10 @@ Numbers from 2 to 20 written as words where the Style Manual uses numerals.
 Fails `lint`: yes. Style Manual: [Numbers](../skills/laconic-prose/references/style-manual-rules.md#numbers). Human prose: 329 findings, 1.60 per 1,000 words. Outside articles: flags 57 of 75 held out (137 findings) and 56 of 75 for calibration.
 
 Example: `organised three workshops`.
+
+Passes: `organised 3 workshops`.
+
+The `docs` profile makes it advisory. `--disable number-word` turns it off, and `<!-- laconic-check-disable-next-line number-word -->` silences it on the next non-blank line.
 
 ### date
 
@@ -153,6 +193,10 @@ Fails `lint`: yes. Style Manual: [Dates and time](../skills/laconic-prose/refere
 
 Examples: `on 19th October 2026`, `on 19 October, 2026`, `on October 19`, `from the 21st of September`, `in the 1980's`.
 
+Passes: `on 19 October 2026`.
+
+`--disable date` turns it off, and `<!-- laconic-check-disable-next-line date -->` silences it on the next non-blank line.
+
 ### weekday
 
 A weekday that does not match its date, such as 'Wednesday 22 October 2026'.
@@ -160,6 +204,10 @@ A weekday that does not match its date, such as 'Wednesday 22 October 2026'.
 Fails `lint`: yes. Style Manual: [Dates and time](../skills/laconic-prose/references/style-manual-rules.md#dates-and-time). Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example: `on Tuesday 19 October 2026`.
+
+Passes: `on 19 October 2026`.
+
+`--disable weekday` turns it off, and `<!-- laconic-check-disable-next-line weekday -->` silences it on the next non-blank line.
 
 ### time
 
@@ -169,6 +217,10 @@ Fails `lint`: yes. Style Manual: [Dates and time](../skills/laconic-prose/refere
 
 Examples: `at 9.30am`, `at 9:30 a.m.`.
 
+Passes: `at 9:30 am`.
+
+`--disable time` turns it off, and `<!-- laconic-check-disable-next-line time -->` silences it on the next non-blank line.
+
 ### latin
 
 The Latin abbreviations 'e.g.' and 'i.e.', with or without full stops, where 'for example' and 'that is' are preferred.
@@ -176,6 +228,10 @@ The Latin abbreviations 'e.g.' and 'i.e.', with or without full stops, where 'fo
 Fails `lint`: yes. Style Manual: [Shortened forms](../skills/laconic-prose/references/style-manual-rules.md#shortened-forms). Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example: `e.g. the colour`.
+
+Passes: `for example the colour`.
+
+`--disable latin` turns it off, and `<!-- laconic-check-disable-next-line latin -->` silences it on the next non-blank line.
 
 ### acronym-before-definition
 
@@ -185,6 +241,10 @@ Fails `lint`: no (advisory). Style Manual: [Shortened forms](../skills/laconic-p
 
 Example: `The BOM forecast came from the Bureau of Meteorology (BOM), which`.
 
+Passes: `The Bureau of Meteorology (BOM)`.
+
+The `docs` and `chat` profiles drop it and the `report` profile makes it fail. `--disable acronym-before-definition` turns it off, and `<!-- laconic-check-disable-next-line acronym-before-definition -->` silences it on the next non-blank line.
+
 ### unglossed-term
 
 An unfamiliar uppercase acronym of 3 to 8 capitals used without an earlier gloss such as 'Full Name (ACR)', 'ACR (Full Name)' or a naming phrase ('is called SLSA', 'known as SLSA', 'SLSA stands for'). The Style Manual's examples (ACT, BHP, DNA), other widely known forms, Roman numerals, words in capitals for emphasis ('NOTE', 'FAILED') and runs of capitals pass. Enabled by --only, a project file or the email, report and essay profiles.
@@ -192,6 +252,10 @@ An unfamiliar uppercase acronym of 3 to 8 capitals used without an earlier gloss
 Fails `lint`: no (advisory, opt-in). Style Manual: [Shortened forms](../skills/laconic-prose/references/style-manual-rules.md#shortened-forms). Human prose: 209 findings, 1.02 per 1,000 words. Outside articles: flags 17 of 75 held out (19 findings) and 22 of 75 for calibration.
 
 Example: `Each member gets a QBR plan.`.
+
+Passes: `Each member gets a healthcare plan.`.
+
+Off by default: `--only unglossed-term` turns it on. The `email`, `report` and `essay` profiles turn it on. `--disable unglossed-term` turns it off, and `<!-- laconic-check-disable-next-line unglossed-term -->` silences it on the next non-blank line.
 
 ### closer
 
@@ -201,6 +265,10 @@ Fails `lint`: yes. Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,
 
 Example: `to the review. Hope this helps!`.
 
+Passes: `to the review.`.
+
+`--disable closer` turns it off, and `<!-- laconic-check-disable-next-line closer -->` silences it on the next non-blank line.
+
 ### stock-phrase
 
 Stock phrases that rarely carry meaning, such as 'Bottom line:', 'circle back' and 'it's worth noting', and timeless openers such as 'since the dawn of time'.
@@ -209,6 +277,10 @@ Fails `lint`: yes. Not a Style Manual rule. Human prose: 5 findings, 0.02 per 1,
 
 Example: `to the review. Bottom line: it works.`.
 
+Passes: `to the review.`.
+
+`--disable stock-phrase` turns it off, and `<!-- laconic-check-disable-next-line stock-phrase -->` silences it on the next non-blank line.
+
 ### stacked-hedge
 
 Stacked hedges such as 'could potentially' and 'may possibly'.
@@ -216,6 +288,10 @@ Stacked hedges such as 'could potentially' and 'may possibly'.
 Fails `lint`: no (advisory). Not a Style Manual rule. Human prose: 8 findings, 0.04 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example: `delay could potentially affect`.
+
+Passes: `delay may affect`.
+
+The `email`, `report`, `chat` and `essay` profiles make it fail. `--disable stacked-hedge` turns it off, and `<!-- laconic-check-disable-next-line stacked-hedge -->` silences it on the next non-blank line.
 
 ### bold-label
 
@@ -231,6 +307,10 @@ Example:
 - **Traces:** bring them.
 ```
 
+Passes: `Bring the logs, metrics and traces to the review.`.
+
+The `docs` profile drops it and the `email`, `chat` and `essay` profiles make it fail. `--disable bold-label` turns it off, and `<!-- laconic-check-disable-next-line bold-label -->` silences it on the next non-blank line.
+
 ### staged-contrast
 
 Staged contrasts: 'it's not X, it's Y' and 'not just X but Y'.
@@ -239,6 +319,10 @@ Fails `lint`: yes. Not a Style Manual rule. Human prose: 1 finding, under 0.01 p
 
 Examples: `It's not a log review, it's a trace review.`, `to the review, not just a quick look but a full audit.`.
 
+Passes: `Bring the logs, metrics and traces to the review.`.
+
+`--disable staged-contrast` turns it off, and `<!-- laconic-check-disable-next-line staged-contrast -->` silences it on the next non-blank line.
+
 ### reveal-question
 
 Verbless reveal questions, such as 'The result? A 40% cut.'
@@ -246,6 +330,10 @@ Verbless reveal questions, such as 'The result? A 40% cut.'
 Fails `lint`: yes. Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 1 of 75 held out (1 finding) and 1 of 75 for calibration.
 
 Example: `The result? Two reviewers checked`.
+
+Passes: `Two reviewers checked`.
+
+`--disable reveal-question` turns it off, and `<!-- laconic-check-disable-next-line reveal-question -->` silences it on the next non-blank line.
 
 ### residue
 
@@ -257,6 +345,10 @@ Examples: `after the go-ahead.\u{200b}`, `https://example.com/guide?utm_source=c
 
 Invisible characters appear here as `\u{...}` escapes, so copying an example does not reproduce them; the tests plant the characters themselves.
 
+Passes: `after the go-ahead.`.
+
+`--disable residue` turns it off, and `<!-- laconic-check-disable-next-line residue -->` silences it on the next non-blank line.
+
 ### unanchored-magnitude
 
 Vague or dramatic magnitudes ('thousands of hours', '10x faster', '90% reduction') with no nearby citation, denominator, baseline, link or period in the sentence. Enabled by --only, a project file or the report and essay profiles.
@@ -264,6 +356,10 @@ Vague or dramatic magnitudes ('thousands of hours', '10x faster', '90% reduction
 Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 4 of 75 held out (5 findings) and 2 of 75 for calibration.
 
 Examples: `It saves thousands of hours.`, `The tool runs 10x faster and reads the meter`.
+
+Passes: `Each member gets a healthcare plan.`.
+
+Off by default: `--only unanchored-magnitude` turns it on. The `report` and `essay` profiles turn it on. `--disable unanchored-magnitude` turns it off, and `<!-- laconic-check-disable-next-line unanchored-magnitude -->` silences it on the next non-blank line.
 
 ### unattributed-superlative
 
@@ -273,6 +369,10 @@ Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 6 fin
 
 Example: `This is a best-in-class parser.`.
 
+Passes: `Each member gets a healthcare plan.`.
+
+Off by default: `--only unattributed-superlative` turns it on. The `report`, `docs` and `essay` profiles turn it on. `--disable unattributed-superlative` turns it off, and `<!-- laconic-check-disable-next-line unattributed-superlative -->` silences it on the next non-blank line.
+
 ### unnamed-evidence
 
 Appeals to unnamed evidence or authority ('studies show', 'experts agree', 'research proves', 'vast datasets') without a named source or citation in the sentence. Enabled by --only, a project file or the report and essay profiles.
@@ -280,6 +380,10 @@ Appeals to unnamed evidence or authority ('studies show', 'experts agree', 'rese
 Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 23 findings, 0.11 per 1,000 words. Outside articles: flags 12 of 75 held out (15 findings) and 6 of 75 for calibration.
 
 Example: `Studies show faster builds.`.
+
+Passes: `Each member gets a healthcare plan.`.
+
+Off by default: `--only unnamed-evidence` turns it on. The `report` and `essay` profiles turn it on. `--disable unnamed-evidence` turns it off, and `<!-- laconic-check-disable-next-line unnamed-evidence -->` silences it on the next non-blank line.
 
 ### ai-placeholder
 
@@ -289,6 +393,10 @@ Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 0 fin
 
 Examples: `The final total is TBD.`, `Add [insert metric] and read the meter`.
 
+Passes: `Each member gets a healthcare plan.`.
+
+Off by default: `--only ai-placeholder` turns it on. The `email`, `report`, `docs`, `chat` and `essay` profiles turn it on. `--disable ai-placeholder` turns it off, and `<!-- laconic-check-disable-next-line ai-placeholder -->` silences it on the next non-blank line.
+
 ### chat-filler
 
 Architectural riddle filler in chat plans ('gates and seams', 'natural seam', 'verification gate', 'load-bearing', 'moving pieces'). Enabled and tightened by the chat profile, or via --only and project files.
@@ -296,6 +404,10 @@ Architectural riddle filler in chat plans ('gates and seams', 'natural seam', 'v
 Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example: `Define clean gates and seams before coding.`.
+
+Passes: `Each member gets a healthcare plan.`.
+
+Off by default: `--only chat-filler` turns it on. The `chat` profile turns it on and the `chat` profile makes it fail. `--disable chat-filler` turns it off, and `<!-- laconic-check-disable-next-line chat-filler -->` silences it on the next non-blank line.
 
 ### broken-anchor
 
@@ -305,6 +417,10 @@ Fails `lint`: yes. Not a Style Manual rule. Human prose: 70 findings, 0.34 per 1
 
 Example: `Each member gets a [healthcare plan](#plans).`.
 
+Passes: `Each member gets a healthcare plan.`.
+
+Off by default: `--only broken-anchor` turns it on. The `docs` profile turns it on. `--disable broken-anchor` turns it off, and `<!-- laconic-check-disable-next-line broken-anchor -->` silences it on the next non-blank line.
+
 ### broken-link
 
 A relative link, image, reference definition, or HTML href or src target that names no file or folder, or names one only in another letter case, which a case-sensitive host such as GitHub will not find; and a 'file.md#fragment' whose file has no such heading. Targets resolve from the linted file's folder and are checked only inside the folder lint runs in (the workspace folder for the language server, the repository for the Stop hook); URLs with a scheme and root-relative targets are not checked, and nothing goes over the network. Enabled by --only, a project file or the docs profile.
@@ -312,6 +428,10 @@ A relative link, image, reference definition, or HTML href or src target that na
 Fails `lint`: yes. Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example: `Each member gets a [healthcare plan](plans.md).`.
+
+Passes: `Each member gets a healthcare plan.`.
+
+Off by default: `--only broken-link` turns it on. The `docs` profile turns it on. `--disable broken-link` turns it off, and `<!-- laconic-check-disable-next-line broken-link -->` silences it on the next non-blank line.
 
 ### reference-shape
 
@@ -321,6 +441,10 @@ Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 0 fin
 
 Examples: `Each member gets a healthcare plan (ISBN 978-0-306-40615-8).`, `Each member gets a healthcare plan (arXiv:2313.12345).`.
 
+Passes: `Each member gets a healthcare plan.`.
+
+Off by default: `--only reference-shape` turns it on. The `report`, `docs` and `essay` profiles turn it on. `--disable reference-shape` turns it off, and `<!-- laconic-check-disable-next-line reference-shape -->` silences it on the next non-blank line.
+
 ### unused-suppression
 
 A suppression comment, `<!-- laconic-check-disable-next-line rule -->` on its own line, that silences nothing: it names no rule or an unknown one, or the next non-blank line has no finding of the rule it names. A suppression silences the named rules (comma or space separated) on that line only.
@@ -328,3 +452,7 @@ A suppression comment, `<!-- laconic-check-disable-next-line rule -->` on its ow
 Fails `lint`: no (advisory). Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example: `<!-- laconic-check-disable-next-line em-dash -->`.
+
+Passes: `Each member gets a healthcare plan.`.
+
+`--disable unused-suppression` turns it off; a suppression comment cannot silence it.

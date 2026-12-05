@@ -9,6 +9,7 @@ use std::fs;
 use std::sync::Mutex;
 
 mod scripts;
+mod speed;
 mod survival;
 
 fn no_judge(_: &str, _: Duration) -> Result<(Value, f64), String> {

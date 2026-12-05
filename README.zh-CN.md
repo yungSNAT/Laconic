@@ -214,6 +214,12 @@ Homebrew 配方和 winget 清单是为 tap 和 winget 目录附上的，但 tap 
 
 [docs/rules.md](docs/rules.md) 按名称介绍每条规则，附有示例、对应的 Style Manual 章节以及它标记人类文字的频率；它还列出检查器覆盖了 Style Manual 的哪些章节。误报请通过[问题表单](https://github.com/yungSNAT/Laconic/issues/new?template=false-positive.yml)报告。[docs/pattern-coverage.md](docs/pattern-coverage.md) 把同类人性化技能列出的 26 种模式逐一对应到涵盖它的规则和写作技能章节：技能涵盖全部 26 种，`lint` 能以某种形式标出其中 8 种。
 
+2026 年 12 月 6 日，`laconic-evals lint-speed` 用 `laconic-check` 的发布构建，对本仓库中 git 跟踪的 61 个 Markdown 文件（2085935 字节，在添加本段之前测量）计时 `lint`，机器是一台运行 Linux 的 8 核 AMD Ryzen 7 4800H 笔记本，当时还与其他任务共用。连续 3 次运行各对全部文件检查 5 遍，中位耗时分别为 0.730 秒、0.682 秒和 0.640 秒；最慢的一次检查（2.122 秒）是第一次运行的冷启动。它只为本检查器计时，不与任何其他工具比较。将 `laconic-check` 的发布构建放在 PATH 上，从仓库根目录重新运行：
+
+```bash
+cargo run --quiet --locked --manifest-path tools/laconic-evals/Cargo.toml -- lint-speed
+```
+
 要在 CI 或 pre-commit 钩子中把 `lint` 用作门禁，以下选项决定它报告什么、何时失败：
 
 | 选项 | 作用 |

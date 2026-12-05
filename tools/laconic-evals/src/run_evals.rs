@@ -426,9 +426,18 @@ pub fn run_evaluations(args: &RunArgs, world: &World, out: &mut dyn Write) -> Re
 
 /// `validate`: the catalogue's problems on standard error, or a confirmation.
 pub fn validate(cases: &Path, out: &mut dyn Write) -> Result<u8, String> {
-    let errors = validate_cases(&load_cases(cases)?);
+    let cases = load_cases(cases)?;
+    let errors = validate_cases(&cases);
     if errors.is_empty() {
-        py::print(out, "Evaluation cases are valid.")?;
+        let checked = cases
+            .iter()
+            .filter(|case| py::get(case, "checks").is_some())
+            .count();
+        let total = cases.len();
+        py::print(
+            out,
+            &format!("{total} evaluation cases are valid, {checked} with regex checks."),
+        )?;
         return Ok(0);
     }
     for error in errors {

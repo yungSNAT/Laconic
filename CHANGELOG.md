@@ -8,6 +8,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: added
 
+- INSTALL.md gives the pre-commit hooks and the GitHub Action for `laconic-check`, and the `tests` workflow runs both hooks on clean and seeded text. The README shows `laconic-check diff` output and states the eval case count that `laconic-evals validate` now prints.
 - Worked examples for editing dictated corrections and reading notices aloud, plus regression cases for corrected instructions, uncertainty and verbatim quotations.
 - A skills-only edition for the Claude plugin directory: `laconic-tools build-plugin-dist` builds it from `main` without the hooks, tools or MCP server, refuses any file the directory would refuse from an unverified organisation, and a workflow validates it on pull requests and publishes it to the `claude-plugin` branch at each release, when the version in `package.json` rises.
 - A listing icon for the Claude plugin directory, `.claude-plugin/icon.png`, cut from the banner's helmet: the directory build ships it and refuses any other image, or an icon that is not a complete square PNG of 512 to 2048 px under 2 MB.

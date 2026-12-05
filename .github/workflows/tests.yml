@@ -1,8 +1,9 @@
 name: tests
 
 # Runs the repository contract tests in laconic-tools, laconic-check's tests and
-# its lint of Laconic's own prose, and laconic-evals' tests with their line coverage;
-# and checks the .cursor copy of the skills. The other workflows each
+# its lint of Laconic's own prose and documented pre-commit hooks, and laconic-evals' tests
+# with their line coverage and its validation of the eval cases; and checks the .cursor copy
+# of the skills. The other workflows each
 # cover one layer; this catches the rest (OpenCode plugin, manifests, skills, CI
 # guards, the evaluation harness, judge and benchmarks in laconic-evals).
 on:
@@ -53,6 +54,33 @@ jobs:
       # laconic-evals' lint test runs this build.
       - name: Build laconic-check
         run: cargo build --locked --manifest-path tools/laconic-check/Cargo.toml
+      # Runs the pre-commit hooks INSTALL.md documents on this build: clean prose passes and a
+      # seeded US spelling fails, in a file and in a commit message. pre-commit's release
+      # zipapp carries its dependencies, so nothing is installed; its SHA-256 is pinned.
+      - name: Run the documented pre-commit hooks
+        env:
+          PRE_COMMIT_URL: https://github.com/pre-commit/pre-commit/releases/download/v4.7.0/pre-commit-4.7.0.pyz
+          PRE_COMMIT_SHA256: 393488513aed286d7a5a978a1fe79b2f5a8802927242a2d241ff10c1a8e8c885
+        run: |
+          pyz="$RUNNER_TEMP/pre-commit.pyz"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o "$pyz" "$PRE_COMMIT_URL"
+          echo "$PRE_COMMIT_SHA256  $pyz" | sha256sum --check --strict
+          export PATH="$GITHUB_WORKSPACE/tools/laconic-check/target/debug:$PATH"
+          hook() { python3 "$pyz" try-repo . "$@"; }
+          seeded() {
+            if hook "$@"; then
+              echo "::error::the $1 hook passed a seeded US spelling"
+              exit 1
+            fi
+          }
+          hook laconic-check --files README.md INSTALL.md
+          printf 'A color chart.\n' > "$RUNNER_TEMP/seeded.md"
+          seeded laconic-check --files "$RUNNER_TEMP/seeded.md"
+          msg=(--hook-stage commit-msg --commit-msg-filename "$RUNNER_TEMP/msg")
+          printf 'Add the colour chart\n' > "$RUNNER_TEMP/msg"
+          hook laconic-check-commit-msg "${msg[@]}"
+          printf 'Add the color chart\n' > "$RUNNER_TEMP/msg"
+          seeded laconic-check-commit-msg "${msg[@]}"
       - name: Format and lint laconic-evals
         working-directory: tools/laconic-evals
         run: |
@@ -72,6 +100,10 @@ jobs:
           export PATH="$GITHUB_WORKSPACE/tools/laconic-check/target/debug:$PATH"
           cargo llvm-cov --locked --fail-under-lines 100 \
             --lcov --output-path "$GITHUB_WORKSPACE/coverage-codecov.lcov"
+      # Prints the case count and status the README's Evaluation section quotes.
+      - name: Validate the evaluation cases
+        working-directory: tools/laconic-evals
+        run: cargo run --quiet --locked -- validate
       - name: Keep the coverage report for the Codecov upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

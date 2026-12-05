@@ -145,7 +145,22 @@ fn validate_and_plan_report_the_catalogue() {
     assert_eq!(validate(&shipped, &mut out), Ok(0));
     assert_eq!(
         String::from_utf8(out).unwrap(),
-        "Evaluation cases are valid.\n"
+        crate::testing::valid_summary(&shipped)
+    );
+    fs::write(
+        &cases,
+        "{\"id\": \"a\", \"category\": \"c\", \"prompt\": \"p\", \"risk\": \"low\", \
+         \"criteria\": [\"x\"]}\n\
+         {\"id\": \"b\", \"category\": \"c\", \"prompt\": \"p\", \"risk\": \"low\", \
+         \"criteria\": [\"x\"], \"checks\": {\"must_include\": [\"y\"], \
+         \"must_not_include\": [], \"pass\": [\"y\"], \"fail\": [\"n\"]}}\n",
+    )
+    .unwrap();
+    let mut out = Vec::new();
+    assert_eq!(validate(&cases, &mut out), Ok(0));
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        "2 evaluation cases are valid, 1 with regex checks.\n"
     );
     let lines = plan(&shipped, 1, false).unwrap();
     let first = lines.lines().next().unwrap();

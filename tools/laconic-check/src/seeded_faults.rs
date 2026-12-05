@@ -1036,7 +1036,11 @@ fn style_manual_pages_are_complete_and_on_the_style_manual_host() {
         }
     }
     for rule in RULES.iter().filter(|r| r.section.is_none()) {
-        assert!(style_pages(rule.name).is_empty(), "{}: unexpected pages", rule.name);
+        assert!(
+            style_pages(rule.name).is_empty(),
+            "{}: unexpected pages",
+            rule.name
+        );
     }
 }
 
@@ -1056,6 +1060,12 @@ fn rule_reference_links_resolve() {
         if let Some(form) = target.strip_prefix(ISSUE_FORM) {
             let path = repo_root().join(".github/ISSUE_TEMPLATE").join(form);
             assert!(path.is_file(), "{target}: no {}", path.display());
+            continue;
+        }
+        if STYLE_PAGES
+            .iter()
+            .any(|(_, pages)| pages.iter().any(|p| p.url == target))
+        {
             continue;
         }
         assert!(!target.contains("://"), "unexpected external link {target}");

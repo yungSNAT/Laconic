@@ -1024,7 +1024,7 @@ fn style_manual_pages_are_complete_and_on_the_style_manual_host() {
                 .strip_prefix("https://www.stylemanual.gov.au/")
                 .unwrap_or_else(|| panic!("{name}: {} is not on stylemanual.gov.au", p.url));
             assert!(
-                !path.is_empty() && !path.contains(['#', '?', ' ', ':', '\']),
+                !path.is_empty() && !path.contains(['#', '?', ' ', ':', '\\']),
                 "{name}: {} is not a plain page address",
                 p.url
             );

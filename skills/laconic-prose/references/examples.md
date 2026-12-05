@@ -54,6 +54,16 @@ The terms are precise and the service performs a literal action.
 
 The uncertainty, untested case and transfer exclusion all affect meaning.
 
+## Edit dictated notes
+
+A supervisor dictates 'Put the trays in the cool room. Sorry, use the freezer. Leave the green tray here until I ring.' The dispatch message can read 'Put the trays in the freezer. Leave the green tray here until I ring.'
+
+If the note says 'It could be the cool room or the freezer', the destination is unresolved. Ask the supervisor before giving dispatch a destination. A request for a verbatim transcript keeps every spoken word.
+
+## Read a notice aloud
+
+The draft says 'Our work continues to make a difference.' Read it aloud to someone waiting for the keys. The collection note already tells them what to do. 'Collect the keys at the side door after 4 pm.'
+
 ## Preserve the voice
 
 **Before:** 'I spent four days on this and honestly I'm still not sure it's right. The parser works. The error messages are garbage. I'll fix them when someone complains.'

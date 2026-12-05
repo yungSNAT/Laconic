@@ -57,8 +57,9 @@ pub struct Rule {
     pub opt_in: bool,
     /// Match determinism reported separately from severity.
     pub confidence: Confidence,
-    /// The heading in `skills/laconic-prose/references/style-manual-rules.md` whose rules
-    /// this one checks in part; `None` for writing patterns and chat-tool residue.
+    /// The heading in `skills/laconic-prose/references/style-manual-rules.md` (the
+    /// repository's own summary) whose rules this one checks in part; `None` for writing
+    /// patterns and chat-tool residue. The Style Manual's own pages are in `STYLE_PAGES`.
     pub section: Option<&'static str>,
     /// What the rule flags.
     pub checks: &'static str,
@@ -121,6 +122,169 @@ const fn opt_in_advisory(
         section,
         checks,
     }
+}
+
+/// A section of an Australian Government Style Manual page that states what a rule checks.
+/// The repository links to the page and names the section; it does not copy the text.
+pub struct StylePage {
+    /// The page's title, used with `heading` as the link text.
+    pub page: &'static str,
+    /// The section heading on the page.
+    pub heading: &'static str,
+    /// The page's address on stylemanual.gov.au.
+    pub url: &'static str,
+}
+
+const fn page(page: &'static str, heading: &'static str, url: &'static str) -> StylePage {
+    StylePage { page, heading, url }
+}
+
+/// The Style Manual sections behind each rule, read from the live pages on 6 December 2026.
+/// A rule missing here has no Style Manual basis: the AI-tell and link rules, `weekday`
+/// (the Style Manual does not state it) and `word-choice` (the house rule writes 'whilst'
+/// and 'amongst'; the Style Manual's word list prefers 'while' and 'among').
+pub const STYLE_PAGES: &[(&str, &[StylePage])] = &[
+    (
+        "us-spelling",
+        &[
+            page(
+                "Spelling",
+                "Dictionaries describe language usages",
+                "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/spelling",
+            ),
+            page(
+                "Percentages",
+                "Use the correct form of the noun (percentage)",
+                "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/percentages",
+            ),
+        ],
+    ),
+    (
+        "double-quotes",
+        &[page(
+            "Quotation marks",
+            "Quote direct speech in single quote marks",
+            "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/quotation-marks",
+        )],
+    ),
+    (
+        "symbol-space",
+        &[
+            page(
+                "Percentages",
+                "Use numerals with the percentage sign",
+                "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/percentages",
+            ),
+            page(
+                "Currency",
+                "Quantify an amount of money with a symbol and numeral",
+                "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/currency",
+            ),
+        ],
+    ),
+    (
+        "serial-comma",
+        &[page(
+            "Commas",
+            "Restrict the use of the Oxford comma",
+            "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/commas",
+        )],
+    ),
+    (
+        "em-dash",
+        &[page(
+            "Dashes",
+            "Em dash",
+            "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/dashes",
+        )],
+    ),
+    (
+        "clause-dashes",
+        &[page(
+            "Dashes",
+            "Space en dashes in sentences to set off non-essential information",
+            "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/dashes",
+        )],
+    ),
+    (
+        "hyphen",
+        &[page(
+            "Hyphens",
+            "Hyphenate some but not all compound words",
+            "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/hyphens",
+        )],
+    ),
+    (
+        "hyphen-consistency",
+        &[page(
+            "Hyphens",
+            "Follow hyphenation rules in the dictionary your organisation uses",
+            "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/hyphens",
+        )],
+    ),
+    (
+        "number-word",
+        &[page(
+            "Choosing numerals or words",
+            "Use numerals for 2 and above in text",
+            "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/choosing-numerals-or-words",
+        )],
+    ),
+    (
+        "date",
+        &[
+            page(
+                "Dates and time",
+                "Combine numerals and words for dates in body text",
+                "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/dates-and-time",
+            ),
+            page(
+                "Dates and time",
+                "Don’t use an apostrophe for decades",
+                "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/dates-and-time",
+            ),
+        ],
+    ),
+    (
+        "time",
+        &[page(
+            "Dates and time",
+            "Use numerals for times of day",
+            "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/dates-and-time",
+        )],
+    ),
+    (
+        "latin",
+        &[page(
+            "Latin shortened forms",
+            "Avoid using Latin shortened forms in most content",
+            "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/shortened-words-and-phrases/latin-shortened-forms",
+        )],
+    ),
+    (
+        "acronym-before-definition",
+        &[page(
+            "Acronyms and initialisms",
+            "Spell out most acronyms on first use",
+            "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/shortened-words-and-phrases/acronyms-and-initialisms",
+        )],
+    ),
+    (
+        "unglossed-term",
+        &[page(
+            "Acronyms and initialisms",
+            "Explain acronyms and initialisms to all users",
+            "https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/shortened-words-and-phrases/acronyms-and-initialisms",
+        )],
+    ),
+];
+
+/// The Style Manual sections for a rule, empty when it has no Style Manual basis.
+pub fn style_pages(rule: &str) -> &'static [StylePage] {
+    STYLE_PAGES
+        .iter()
+        .find(|(name, _)| *name == rule)
+        .map_or(&[], |(_, pages)| pages)
 }
 
 const SPELLING: Option<&str> = Some("Spelling");

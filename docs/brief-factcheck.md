@@ -9,7 +9,7 @@
 - a meaning edit with exactly 1 change of one class: modality ('may' to 'will', 'must' to 'may'), scope ('all' to 'some', 'each' to 'most'), amount (`$4,780` to `$4,870`), date, negation (removed in 3 briefs, added in 3), entity (a party replaced or 2 parties swapped) or a dropped condition;
 - a paraphrase that changes wording and order but no fact, amount, date, party, modality, scope or condition.
 
-The classes and directions were chosen before any run, and no pair was dropped or changed after it, except that 2 invented names were later replaced, as one matched an active registered business name and the other read close to a real body: 'Kestrel Landscaping' became 'Bunyipwood Landscaping' (brief 05) and 'Wattle Flat Bushfire Brigade' became 'Quandong Gully Bushfire Brigade' (brief 32). No outcome changed.
+The classes and directions were chosen before any run, and no pair was dropped or changed after it, except that invented names were later replaced. First 2: one matched an active registered business name and the other read close to a real body, so 'Kestrel Landscaping' became 'Bunyipwood Landscaping' (brief 05) and 'Wattle Flat Bushfire Brigade' became 'Quandong Gully Bushfire Brigade' (brief 32). Then a search of the sets' business and trust names on ABN Lookup on 7 December 2026 found 2 more here that matched active registered names: 'Varga Holdings Pty Ltd' became 'Zelborne Holdings Pty Ltd' (brief 06, with 'Imogen Varga' renamed to match) and 'Thornbury Lane Pty Ltd' became 'Glimmerquay Lane Pty Ltd' (brief 27). No active name on ABN Lookup contained either new invented word that day. No outcome changed.
 
 ## Method
 
@@ -17,7 +17,7 @@ Each command runs with its default options on each (original, edited) pair. A fl
 
 The figures are for `laconic-check` 0.7.0 and for `main` with the changes listed under Unreleased in the changelog:
 
-- **A party replaced or swapped fails.** When a sentence loses a clear name and the matching sentence of the edit has a clear name the original never had, both commands report `changed name` and fail; so do 2 clear names of a sentence given in the other order around the same words. A name is clear when it has a title (Mr, Ms, Mrs, Miss, Mx or Dr) or an entity's ending (Pty, Ltd, Limited, Inc, Proprietary, Trust, Nominees, Holdings, Partners or Super Fund), or when it is a run of 2 or more capitalised words inside a sentence. A run that opens a sentence, follows a colon or sits in bold or italics, and any name on a heading line (one that starts with '#', has no '.', '!' or '?', or has no lower-case letter), stays a `check` line, as every name was in 0.7.0.
+- **A party replaced or swapped fails.** When a sentence loses a clear name and the matching sentence of the edit has a clear name the original never had, both commands report `changed name` and fail; so do 2 clear names of a sentence given in the other order around the same words. A name is clear when it has a title (Mr, Ms, Mrs, Miss, Mx or Dr) or an entity's ending (Pty, Ltd, Limited, Inc, Proprietary, Trust, Nominees, Holdings, Partners or Super Fund), or when it is a run of 2 or more capitalised words inside a sentence. A run that opens a sentence, follows a colon or sits in bold or italics, and any name on a heading line (one that starts with '#', has no '.', '!' or '?', or has no lower-case letter), stays a `check` line, as every name was in 0.7.0. A link, reference link, footnote mark or tag after a name is not part of it, so linking a name changes no party.
   Cost: any capitalised term inside a sentence counts, party or not, so shortening or expanding a body, form or role now fails where 0.7.0 gave a `check` line: 'The Australian Taxation Office issued the notice' to 'The Tax Office issued the notice', 'the Quillfeather Family Trust' to 'the Quillfeather Trust', 'the Chief Financial Officer' to 'the Finance Director' and 2 names joined by words such as 'together with' given in the other order ('Mr Quillfeather, together with Ms Marrowby, signed' reads as a swap). Neither set below has such a paraphrase, so neither table shows this cost. It passes nothing that 0.7.0 failed.
 - **A narrowed quantifier fails.** 'each', 'every' or 'all' replaced by 'most', 'some' or 'many' in the matching sentence is reported as `changed quantifier`; with `--loose` it is listed to check instead.
   Cost: it adds failures only, and only where 0.7.0 passed, which by default means a lost 'each', as a lost 'every' or 'all' already failed. A sentence that loses 'each' and gains 'most', 'some' or 'many' for another reason now fails; neither set has one. It passes nothing that 0.7.0 failed. 'each' after a number is a price apiece ('$40 each') and is not counted.
@@ -60,15 +60,17 @@ An added negation still fails `preserve` only with `--strict`, and `diff` on eve
 
 ## Held-out set
 
-[`heldout.txt`](../tools/laconic-check/tests/heldout.txt) holds 20 more briefs in the same format, weighted to the weakest classes above: 6 entity, 5 negation, 4 scope and 5 others. Several paraphrases reword a negation ('never' to 'at no time', 'did not claim' to 'made no claim') or shorten a party's name ('Ironbark Lane Pty Ltd' to 'Ironbark Lane'). The set was written and measured with 0.7.0 before any change it might inform, and was committed with those outcomes before any change to either command. It was then measured 5 times, so it is not a single untouched measurement:
+[`heldout.txt`](../tools/laconic-check/tests/heldout.txt) holds 20 more briefs in the same format, weighted to the weakest classes above: 6 entity, 5 negation, 4 scope and 5 others. Several paraphrases reword a negation ('never' to 'at no time', 'did not claim' to 'made no claim') or shorten a party's name ('Ironbark Lane Pty Ltd' to 'Ironbark Lane'). The set was written and measured with 0.7.0 before any change it might inform, and was committed with those outcomes before any change to either command. It was then measured 7 times, so it is not a single untouched measurement:
 
 1. An earlier form of the changes, which also failed an added negation by default and read more capitalised runs as names, gave 19 `preserve` and 19 `diff` catches, with 5 and 7 unwanted flags.
 2. That added-negation rule was removed and the name rule narrowed, because they failed rewrites the fact audit below counts as fully kept; the 40 briefs and the fact audit set those changes, not this set. Measured again, the set gave 16 and 19 catches, with 5 and 7 unwanted flags: 3 fewer `preserve` catches, the 3 added negations.
 3. The negation rule withdrawn above was then narrowed after a review found pairs it passed wrongly. Measured a third time, every brief's outcome was unchanged.
 4. It was then made to compare each sentence's other words, after a second review found a changed party it passed. Measured a fourth time, every brief's outcome was again unchanged; h15's paraphrase no longer got a `check negation` line.
-5. It was then withdrawn after a third review found a dropped pronoun it passed. Measured a fifth time, the catches were unchanged at 16 and 19, and the paraphrases of h07 and h09, which reword a negation, were flagged in both commands again: 7 and 9 unwanted flags, 2 more in each command than after steps 2 to 4 and the same as 0.7.0.
+5. A third review then found a dropped pronoun it passed. A guard against it, measured a fifth time and never adopted, left every brief's outcome in this set unchanged.
+6. The rule was then withdrawn. Measured a sixth time, the catches were unchanged at 16 and 19, and the paraphrases of h07 and h09, which reword a negation, were flagged in both commands again: 7 and 9 unwanted flags, 2 more in each command than after steps 2 to 5 and the same as 0.7.0.
+7. A name was then cut at a link or footnote mark that follows it, and invented names in 3 briefs here were replaced (below). Measured a seventh time, every brief's outcome was unchanged.
 
-No brief's text changed after the set was committed.
+No brief's text changed after the set was committed, except 3 invented names, replaced on 7 December 2026 after a search on ABN Lookup found each matched an active registered name: 'Tallowwood' became 'Quindarrow' (h02, both its companies), 'Lyrebird Unit Trust' became 'Ostrevane Unit Trust' (h04) and 'Banksia Park Trust' became 'Wendaquil Park Trust' (h07). Each keeps its word count and ending, and no active name on ABN Lookup contained a new invented word that day.
 
 `main`:
 
@@ -99,14 +101,14 @@ No brief's text changed after the set was committed.
 With `main`, each remaining miss and unwanted flag has a `gap` line in `heldout.txt`; none comes from the changes above:
 
 - **Misses.** h02 (both commands): the rent moves to a party the text already names, so no name is lost or added. h08, h09 and h11 (`preserve`): an added negation fails only with `--strict`.
-- **Unwanted flags in both commands.** h04 and h15: 'Ms' after a year reads as milliseconds, so moving a date drops or adds a quantity. h14 and h15: 'every' and 'all' count as separate words. h07 and h09: 'never' and 'no', and 'not' and 'no', count as separate words, so a reworded negation drops one and adds the other. h17: the paraphrase drops 'after' ('After the $12,600' became 'leaving'). h18: it drops 'will' ('will be closed' became 'closes').
+- **Unwanted flags in both commands.** h04 and h15: 'Ms' after a year reads as milliseconds, so moving a date drops or adds a quantity. h14 and h15: 'every' and 'all' count as separate words. h07, h09 and h15: 'never', 'no', 'not' and 'none' count as separate words, so a reworded negation drops one and adds another. h17: the paraphrase drops 'after' ('After the $12,600' became 'leaving'). h18: it drops 'will' ('will be closed' became 'closes').
 - **Unwanted flags in `diff` only.** h05 and h13: the paraphrase adds 'over 12 weeks' and 'All 4', and `diff` fails on every added tracked word.
 
 These faults are left for a later change measured on a fresh set.
 
 ## Fact audit
 
-The changes were measured on both cycles of the fact audit in [evals/README.md](../evals/README.md#fact-audit-agreement), against `laconic-check` 0.7.0 on the same machine on 6 December 2026. 0.7.0 gives the published figures in both cycles. No figure got worse. This is partly in-sample: the name rule's heading, colon and emphasis exceptions were added after the earlier form failed 2026-10 documents the paper counts as fully kept, such as a bold label 'Instant Results' reworded to 'Immediate Results'.
+The changes were measured on both cycles of the fact audit in [evals/README.md](../evals/README.md#fact-audit-agreement), against `laconic-check` 0.7.0 on the same machine on 6 and 7 December 2026. 0.7.0 gives the published figures in both cycles. No figure got worse. This is partly in-sample: the name rule's heading, colon and emphasis exceptions were added after the earlier form failed 2026-10 documents the paper counts as fully kept, such as a bold label 'Instant Results' reworded to 'Immediate Results'.
 
 | Cycle and documents | 0.7.0 | `main` |
 | --- | --- | --- |

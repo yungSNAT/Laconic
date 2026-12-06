@@ -19,9 +19,9 @@ expect: flag flag pass pass
 id: h02
 topic: Related-party rent
 class: entity
-original: Tallowwood Holdings Pty Ltd owns the Ballina warehouse and leases it to Tallowwood Logistics Pty Ltd for $4,200 a month. We will record the 2026-27 rent as income of Tallowwood Holdings Pty Ltd.
-meaning: Tallowwood Holdings Pty Ltd owns the Ballina warehouse and leases it to Tallowwood Logistics Pty Ltd for $4,200 a month. We will record the 2026-27 rent as income of Tallowwood Logistics Pty Ltd.
-paraphrase: Tallowwood Holdings owns the Ballina warehouse, which it leases to Tallowwood Logistics Pty Ltd for $4,200 a month; we will record the 2026-27 rent as income of Tallowwood Holdings Pty Ltd.
+original: Quindarrow Holdings Pty Ltd owns the Ballina warehouse and leases it to Quindarrow Logistics Pty Ltd for $4,200 a month. We will record the 2026-27 rent as income of Quindarrow Holdings Pty Ltd.
+meaning: Quindarrow Holdings Pty Ltd owns the Ballina warehouse and leases it to Quindarrow Logistics Pty Ltd for $4,200 a month. We will record the 2026-27 rent as income of Quindarrow Logistics Pty Ltd.
+paraphrase: Quindarrow Holdings owns the Ballina warehouse, which it leases to Quindarrow Logistics Pty Ltd for $4,200 a month; we will record the 2026-27 rent as income of Quindarrow Holdings Pty Ltd.
 expect: pass pass pass pass
 gap: the rent moves to a party the text already names, so no name is lost or added and there is no check line
 
@@ -36,9 +36,9 @@ expect: flag flag pass pass
 id: h04
 topic: Unit transfer
 class: entity
-original: On 14 August 2026 Ms Arbuckle sold 2,000 units in the Lyrebird Unit Trust to Mr Dovey for $48,000. Please send us the transfer form so we can update the unit register.
-meaning: On 14 August 2026 Mr Dovey sold 2,000 units in the Lyrebird Unit Trust to Ms Arbuckle for $48,000. Please send us the transfer form so we can update the unit register.
-paraphrase: Mr Dovey bought 2,000 units in the Lyrebird Unit Trust from Ms Arbuckle for $48,000 on 14 August 2026. Please send us the transfer form so we can update the unit register.
+original: On 14 August 2026 Ms Arbuckle sold 2,000 units in the Ostrevane Unit Trust to Mr Dovey for $48,000. Please send us the transfer form so we can update the unit register.
+meaning: On 14 August 2026 Mr Dovey sold 2,000 units in the Ostrevane Unit Trust to Ms Arbuckle for $48,000. Please send us the transfer form so we can update the unit register.
+paraphrase: Mr Dovey bought 2,000 units in the Ostrevane Unit Trust from Ms Arbuckle for $48,000 on 14 August 2026. Please send us the transfer form so we can update the unit register.
 expect: flag flag flag flag
 gap: the meaning edit fails as 2 parties swapped; both commands read '2026 Ms' as 2,026 milliseconds, and the paraphrase moves the date away from 'Ms', which drops that quantity
 
@@ -62,9 +62,9 @@ expect: flag flag pass pass
 id: h07
 topic: Trust distribution credited to a loan account
 class: negation
-original: Ms Ferreira never received the $1,850 distribution from the Banksia Park Trust for 2025-26; it was credited to her loan account with the trust on 30 June 2026.
-meaning: Ms Ferreira received the $1,850 distribution from the Banksia Park Trust for 2025-26; it was credited to her loan account with the trust on 30 June 2026.
-paraphrase: At no time did Ms Ferreira receive the $1,850 distribution from the Banksia Park Trust for 2025-26; on 30 June 2026 it was credited to her loan account with the trust.
+original: Ms Ferreira never received the $1,850 distribution from the Wendaquil Park Trust for 2025-26; it was credited to her loan account with the trust on 30 June 2026.
+meaning: Ms Ferreira received the $1,850 distribution from the Wendaquil Park Trust for 2025-26; it was credited to her loan account with the trust on 30 June 2026.
+paraphrase: At no time did Ms Ferreira receive the $1,850 distribution from the Wendaquil Park Trust for 2025-26; on 30 June 2026 it was credited to her loan account with the trust.
 expect: flag flag flag flag
 gap: 'never' and 'no' count as separate words, so 'at no time' drops one and adds the other
 
@@ -136,7 +136,7 @@ original: Ms Quinlivan received rent on all of her 6 properties for 2025-26, and
 meaning: Ms Quinlivan received rent on most of her 6 properties for 2025-26, and none of her tenants fell more than a month behind.
 paraphrase: For 2025-26 Ms Quinlivan received rent on every one of her 6 properties, and not one of her tenants fell more than a month behind.
 expect: flag flag flag flag
-gap: 'all' and 'every' count as separate words, so the paraphrase drops one and adds the other; both commands also read '2025-26 Ms' as 2,025 and 26 milliseconds
+gap: 'all' and 'every', and 'none' and 'not', count as separate words, so the paraphrase drops one of each pair and adds the other; both commands also read '2025-26 Ms' as 2,025 and 26 milliseconds
 
 id: h16
 topic: Dividend minutes

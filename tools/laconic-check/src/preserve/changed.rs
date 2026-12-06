@@ -16,13 +16,13 @@ use super::{MONTHS, NOT_NAME_WORDS, WEEKDAYS, is_number, meaning_tokens, split_c
 const UNIVERSAL: &[&str] = &["each", "every", "all"];
 const NARROW: &[&str] = &["most", "some", "many"];
 
-/// Words that end a company's name and do not say which company it is: 'Kowhai Pty Ltd' and
-/// 'Kowhai' are one party, but 'Kowhai Holdings Pty Ltd' is another.
+/// Words that end a company's name and do not say which company it is: 'Pindlewick Pty Ltd' and
+/// 'Pindlewick' are one party, but 'Pindlewick Holdings Pty Ltd' is another.
 const COMPANY: &[&str] = &["Pty", "Ltd", "Limited", "Inc", "Proprietary"];
 
 const TITLES: &[&str] = &["Mr", "Ms", "Mrs", "Miss", "Mx", "Dr"];
 
-/// Last words that mark a name as an entity's: 'Kowhai Pty Ltd', 'Ngata Family Trust'; 'Super
+/// Last words that mark a name as an entity's: 'Pindlewick Pty Ltd', 'Ngata Family Trust'; 'Super
 /// Fund' counts as 2.
 const ENTITY_ENDINGS: &[&str] = &[
     "Pty",
@@ -155,8 +155,15 @@ fn names(sentence: &str, heading: bool) -> Vec<Name> {
             close(&mut run, i, after_colon || emphasis);
         }
         emphasis |= token.starts_with(['*', '_']);
-        let word = token.trim_matches(|c: char| !c.is_alphanumeric());
-        // A possessive after a mark, as in '[Company Name]'s', leaves the mark out.
+        let trimmed = token.trim_matches(|c: char| !c.is_alphanumeric());
+        // A word ends at its first bracket, so a link target, footnote mark or tag is no part
+        // of a name: '[Kauri Lane](https://...)', 'Kauri Lane[^1]', 'Kauri Lane<sup>1</sup>'.
+        let word = trimmed[..trimmed
+            .find(['[', ']', '(', ')', '<', '>'])
+            .unwrap_or(trimmed.len())]
+            .trim_end_matches(|c: char| !c.is_alphanumeric());
+        let cut = word.len() < trimmed.len();
+        // A possessive, as in 'Nair's', ends the name without its 's'.
         let bare = word
             .strip_suffix('s')
             .and_then(|w| w.strip_suffix(['\'', '\u{2019}']))
@@ -172,7 +179,7 @@ fn names(sentence: &str, heading: bool) -> Vec<Name> {
         } else {
             close(&mut run, i, after_colon || emphasis);
         }
-        if bare.is_some() || token.ends_with(|c: char| !c.is_alphanumeric()) {
+        if bare.is_some() || cut || token.ends_with(|c: char| !c.is_alphanumeric()) {
             close(&mut run, i + 1, after_colon || emphasis);
         }
         let end = token.trim_end_matches(|c: char| !c.is_alphanumeric() && !"*_:".contains(c));
@@ -417,8 +424,11 @@ mod tests {
             ]
         );
         assert_eq!(
-            clear("Kowhai Super Fund paid Totara Row.", false),
-            [pair("Kowhai Super Fund", true), pair("Totara Row", true)]
+            clear("Pindlewick Super Fund paid Totara Row.", false),
+            [
+                pair("Pindlewick Super Fund", true),
+                pair("Totara Row", true)
+            ]
         );
         assert_eq!(
             clear("Paid by Mr Tane Hika.", true),

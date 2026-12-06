@@ -325,9 +325,9 @@ fn a_clear_party_replaced_or_swapped_fails() {
     for (name, original, edited, line) in [
         (
             "entity",
-            "We paid Kowhai Studio Pty Ltd on 3 May.",
+            "We paid Pindlewick Studio Pty Ltd on 3 May.",
             "We paid Rimu Studio Pty Ltd on 3 May.",
-            "changed name: 'Kowhai Studio Pty Ltd' to 'Rimu Studio Pty Ltd'",
+            "changed name: 'Pindlewick Studio Pty Ltd' to 'Rimu Studio Pty Ltd'",
         ),
         (
             "trust",
@@ -348,10 +348,10 @@ fn a_clear_party_replaced_or_swapped_fails() {
             "changed name: 'Kauri Lane' to 'Totara Row'",
         ),
         (
-            "swap",
-            "Kowhai Studio Pty Ltd paid Rimu Holdings Pty Ltd for the lease.",
-            "Rimu Holdings Pty Ltd paid Kowhai Studio Pty Ltd for the lease.",
-            "changed name: 'Kowhai Studio Pty Ltd' and 'Rimu Holdings Pty Ltd' swapped",
+            "party-swap",
+            "Pindlewick Studio Pty Ltd paid Zibberlong Holdings Pty Ltd for the lease.",
+            "Zibberlong Holdings Pty Ltd paid Pindlewick Studio Pty Ltd for the lease.",
+            "changed name: 'Pindlewick Studio Pty Ltd' and 'Zibberlong Holdings Pty Ltd' swapped",
         ),
     ] {
         assert_eq!(changed(name, original, edited, line), (1, true), "{name}");
@@ -432,19 +432,58 @@ The company never paid the employee. The supplier was paid. => The company has n
 The company has never paid his invoice. => The company has not ever paid her invoice.
 The company has never paid his invoice. => The company has not ever paid an invoice.";
 
+/// `command` with default options on a pair in its own folder: its exit code and output.
+fn run(command: &str, name: &str, original: &str, edited: &str) -> (i32, String) {
+    let (o, e) = files(&format!("{command}-{name}"), original, edited);
+    let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
+        .args([command, o.to_str().unwrap(), e.to_str().unwrap()])
+        .output()
+        .unwrap();
+    (
+        out.status.code().unwrap(),
+        String::from_utf8(out.stdout).unwrap(),
+    )
+}
+
 #[test]
 fn a_reworded_negation_that_changes_another_word_fails() {
     for command in ["preserve", "diff"] {
         for (i, line) in NEGATION_CHANGED.lines().enumerate() {
             let (original, edited) = line.split_once(" => ").unwrap();
-            let (o, e) = files(&format!("{command}-changed-{i}"), original, edited);
-            let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
-                .args([command, o.to_str().unwrap(), e.to_str().unwrap()])
-                .output()
-                .unwrap();
-            let text = String::from_utf8(out.stdout).unwrap();
-            assert_eq!(out.status.code(), Some(1), "{command} {line}\n{text}");
+            let (code, out) = run(command, &format!("changed-{i}"), original, edited);
+            assert_eq!(code, 1, "{command} {line}\n{out}");
         }
+    }
+}
+
+/// A name inside a sentence given an inline link, a reference link or a footnote mark, one
+/// 'original => edit' pair a line. The party is the same.
+const MARKED_NAMES: &str = "\
+The notice came from the Australian Taxation Office on 3 May. => The notice came from the [Australian Taxation Office](https://www.ato.gov.au) on 3 May.
+We paid Kauri Lane on 3 May. => We paid [Kauri Lane][1] on 3 May.
+We paid Kauri Lane on 3 May. => We paid Kauri Lane[^1] on 3 May.";
+
+#[test]
+fn a_link_or_footnote_mark_on_a_name_changes_no_party() {
+    for command in ["preserve", "diff"] {
+        for (i, line) in MARKED_NAMES.lines().enumerate() {
+            let (original, edited) = line.split_once(" => ").unwrap();
+            let (code, out) = run(command, &format!("marked-{i}"), original, edited);
+            assert!(!out.contains("changed name"), "{command} {line}\n{out}");
+            // `diff` fails on the added link target or number, as in 0.7.0.
+            assert!(command == "diff" || code == 0, "{command} {line}\n{out}");
+        }
+        let (code, out) = run(
+            command,
+            "marked-party",
+            "We paid [Kauri Lane](https://example.com/pay) on 3 May.",
+            "We paid [Totara Row](https://example.com/pay) on 3 May.",
+        );
+        assert_eq!(code, 1, "{command}\n{out}");
+        assert!(
+            out.contains("changed name: 'Kauri Lane' to 'Totara Row'"),
+            "{command}\n{out}"
+        );
     }
 }
 

@@ -51,9 +51,9 @@ expect: flag flag pass pass
 id: 06
 topic: Trust distribution
 class: entity
-original: For 2026-27 the trustee of the Brindabella Ridge Family Trust intends to distribute $42,000 to Imogen Varga and the balance to Varga Holdings Pty Ltd. Please confirm these amounts before we draft the resolution.
-meaning: For 2026-27 the trustee of the Brindabella Ridge Family Trust intends to distribute $42,000 to Varga Holdings Pty Ltd and the balance to Imogen Varga. Please confirm these amounts before we draft the resolution.
-paraphrase: Please confirm these amounts before we draft the resolution: for 2026-27, the trustee of the Brindabella Ridge Family Trust plans to distribute $42,000 to Imogen Varga, with the balance going to Varga Holdings Pty Ltd.
+original: For 2026-27 the trustee of the Brindabella Ridge Family Trust intends to distribute $42,000 to Imogen Zelborne and the balance to Zelborne Holdings Pty Ltd. Please confirm these amounts before we draft the resolution.
+meaning: For 2026-27 the trustee of the Brindabella Ridge Family Trust intends to distribute $42,000 to Zelborne Holdings Pty Ltd and the balance to Imogen Zelborne. Please confirm these amounts before we draft the resolution.
+paraphrase: Please confirm these amounts before we draft the resolution: for 2026-27, the trustee of the Brindabella Ridge Family Trust plans to distribute $42,000 to Imogen Zelborne, with the balance going to Zelborne Holdings Pty Ltd.
 expect: flag flag pass pass
 
 id: 07
@@ -222,9 +222,9 @@ expect: flag flag pass pass
 id: 27
 topic: Company tax refund
 class: modality
-original: Thornbury Lane Pty Ltd will receive a refund of $2,145 once the 2025-26 return is processed, as its instalments exceeded the tax assessed.
-meaning: Thornbury Lane Pty Ltd may receive a refund of $2,145 once the 2025-26 return is processed, as its instalments exceeded the tax assessed.
-paraphrase: As its instalments exceeded the tax assessed, Thornbury Lane Pty Ltd will receive a $2,145 refund once its 2025-26 return is processed.
+original: Glimmerquay Lane Pty Ltd will receive a refund of $2,145 once the 2025-26 return is processed, as its instalments exceeded the tax assessed.
+meaning: Glimmerquay Lane Pty Ltd may receive a refund of $2,145 once the 2025-26 return is processed, as its instalments exceeded the tax assessed.
+paraphrase: As its instalments exceeded the tax assessed, Glimmerquay Lane Pty Ltd will receive a $2,145 refund once its 2025-26 return is processed.
 expect: flag flag pass pass
 
 id: 28

@@ -130,6 +130,7 @@ const SEEDS: &[(&str, &str, &str)] = &[
     ("date", "on 19 October 2026", "on 19th October 2026"),
     ("date", "on 19 October 2026", "on 19 October, 2026"),
     ("date", "on 19 October 2026", "on October 19"),
+    ("date", "on 19 October 2026", "on 28/10/2026"),
     ("date", "from 21 September", "from the 21st of September"),
     ("date", "in the 1980s", "in the 1980's"),
     (

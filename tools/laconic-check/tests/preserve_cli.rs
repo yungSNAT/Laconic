@@ -456,12 +456,13 @@ fn a_reworded_negation_that_changes_another_word_fails() {
     }
 }
 
-/// A name inside a sentence given an inline link, a reference link or a footnote mark, one
-/// 'original => edit' pair a line. The party is the same.
+/// A name inside a sentence given an inline link, a reference link, a footnote mark or a link
+/// on part of it, one 'original => edit' pair a line. The party is the same.
 const MARKED_NAMES: &str = "\
 The notice came from the Australian Taxation Office on 3 May. => The notice came from the [Australian Taxation Office](https://www.ato.gov.au) on 3 May.
 We paid Kauri Lane on 3 May. => We paid [Kauri Lane][1] on 3 May.
-We paid Kauri Lane on 3 May. => We paid Kauri Lane[^1] on 3 May.";
+We paid Kauri Lane on 3 May. => We paid Kauri Lane[^1] on 3 May.
+We paid Kauri Lane on 3 May. => We paid [Kauri](https://example.com) Lane on 3 May.";
 
 #[test]
 fn a_link_or_footnote_mark_on_a_name_changes_no_party() {
@@ -473,17 +474,36 @@ fn a_link_or_footnote_mark_on_a_name_changes_no_party() {
             // `diff` fails on the added link target or number, as in 0.7.0.
             assert!(command == "diff" || code == 0, "{command} {line}\n{out}");
         }
-        let (code, out) = run(
-            command,
-            "marked-party",
-            "We paid [Kauri Lane](https://example.com/pay) on 3 May.",
-            "We paid [Totara Row](https://example.com/pay) on 3 May.",
-        );
-        assert_eq!(code, 1, "{command}\n{out}");
-        assert!(
-            out.contains("changed name: 'Kauri Lane' to 'Totara Row'"),
-            "{command}\n{out}"
-        );
+        for (tag, original, edited, expected) in [
+            (
+                "marked-party",
+                "We paid [Kauri Lane](https://example.com/pay) on 3 May.",
+                "We paid [Totara Row](https://example.com/pay) on 3 May.",
+                "changed name: 'Kauri Lane' to 'Totara Row'",
+            ),
+            (
+                "short-sentence",
+                "We paid Kauri Lane on 3 May.",
+                "We paid Totara Row on 3 May.",
+                "changed name: 'Kauri Lane' to 'Totara Row'",
+            ),
+            (
+                "opening-title",
+                "Pay Mr Smith $30 each month.",
+                "Pay Mr Jones $30 each month.",
+                "changed name: 'Mr Smith' to 'Mr Jones'",
+            ),
+            (
+                "split-link-party",
+                "We paid [Kauri](https://a.example) Lane on 3 May.",
+                "We paid [Totara](https://b.example) Row on 3 May.",
+                "changed name: 'Kauri Lane' to 'Totara Row'",
+            ),
+        ] {
+            let (code, out) = run(command, tag, original, edited);
+            assert_eq!(code, 1, "{command} {tag}\n{out}");
+            assert!(out.contains(expected), "{command} {tag}\n{out}");
+        }
     }
 }
 

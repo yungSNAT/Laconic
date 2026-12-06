@@ -9,7 +9,7 @@
 use std::collections::HashSet;
 
 /// Words that never name what a negation negates and never count as a sentence's content.
-const SKIP: &[&str] = &[
+pub(super) const SKIP: &[&str] = &[
     "a", "an", "the", "be", "been", "being", "is", "are", "was", "were", "am", "do", "does", "did",
     "have", "has", "had", "to", "so", "very", "always", "really", "quite", "too", "yet", "even",
     "all", "any", "just", "only", "merely", "simply", "also", "it", "this", "that", "these",

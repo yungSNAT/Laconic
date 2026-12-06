@@ -26,7 +26,7 @@ Inputs:
 - [`briefs.txt`](../../tools/laconic-check/tests/briefs.txt) (briefs 01 to 40) and [`heldout.txt`](../../tools/laconic-check/tests/heldout.txt) (h01 to h20) at the tag: for each brief, an original, a meaning edit and a paraphrase.
 - [`style-cases.tsv`](no-slop-writing-au-2026-12-07/style-cases.tsv): 27 seeded style faults and 5 near-miss controls, each planted in a brief original.
 - no-slop-writing-au's `examples/before-after.md` at the commit above.
-- The driver, [`run.py`](no-slop-writing-au-2026-12-07/run.py), which fixes the phrases scored in the 'Before' example.
+- The phrases scored in the 'Before' example, fixed before the run: pattern 1 'delve into' and 'unpack'; 2 'This underscores'; 3 'navigate the complexities' and 'ever-changing market landscape'; 4 'leveraging our learnings', 'synergies' and 'holistic approach'; 6 'Moreover' and 'Additionally'; 8 'powerful opportunity to lean into our strengths'; 9 'Ultimately, the goal is to build a more resilient'; 13 'fundamentally reshape'. Pattern 7 is the 3 bold-label bullet lines and pattern 10 the first 2 paragraphs.
 
 Classes and scoring:
 
@@ -126,15 +126,16 @@ Fact checks: `preserve` and `diff` have no counterpart. `SKILL.md` has no rule o
 
 ## Rerun
 
-On Linux with Python 3, from a clone of this repository at tag `laconic-check-v0.8.0` plus this folder, with the release binary unpacked as `./laconic-check`:
+With the `laconic-check` 0.8.0 release binary, a clone of this repository at tag `laconic-check-v0.8.0` and no-slop-writing-au at the commit above:
 
 ```bash
 git clone https://github.com/Speedrunlab/no-slop-writing-au.git rival
 git -C rival checkout 9b596b0e4d905426da79539a51830fec518d3611
-python3 -I docs/comparisons/no-slop-writing-au-2026-12-07/run.py ./laconic-check \
-  tools/laconic-check/tests/briefs.txt tools/laconic-check/tests/heldout.txt \
-  docs/comparisons/no-slop-writing-au-2026-12-07/style-cases.tsv \
-  rival/examples/before-after.md out
 ```
 
-The driver writes `out/results.tsv`, `out/summary.json` and `out/raw.log`. SHA-256 of the committed driver and case list: `run.py` `5a17de0ec7dca115b4994505684bf9d9b7421cfab383e2a688cce16933fc1a64`, `style-cases.tsv` `43022c220fa50e1cfe54a6a3de9a28ae81099de3a60ca1096489b101c19475a5`.
+1. For each brief in `briefs.txt` and `heldout.txt`, write its original, meaning edit and paraphrase to 3 files, then run `laconic-check preserve original edited` and `laconic-check diff original edited` for the meaning edit (class 1) and the paraphrase (class 2), recording each exit status.
+2. Run `laconic-check lint` on each original and each paraphrase alone (class 3b).
+3. For each row of `style-cases.tsv`, lint the host brief's original, then the original with the seed added: `append` adds it as the last sentence of the host paragraph, `para` as new paragraphs after a blank line, with each literal `\n` read as a line break (classes 3a and 3c). Compare the findings per rule; each `lint` finding reads `file:line:column: rule: message`.
+4. Split `rival/examples/before-after.md` into its 'Before' and 'After' sections, drop each heading, and lint each as its own file (class 3d), scoring 'Before' against the phrases listed under Method.
+
+The script that ran these steps is not included. Its outcomes for every case are in `results.tsv`, and the case list is the one used (SHA-256 `43022c220fa50e1cfe54a6a3de9a28ae81099de3a60ca1096489b101c19475a5`).

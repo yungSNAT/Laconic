@@ -168,6 +168,17 @@ Laconic は単純な指示より加重で 0.56 上回ります。変更は審査
 cargo run --quiet --locked --manifest-path tools/laconic-evals/Cargo.toml -- validate
 ```
 
+### laconic-check は no-slop-writing-au と比べてどうか？
+
+2026 年 12 月 7 日、`laconic-check` 0.8.0 と [no-slop-writing-au](https://github.com/Speedrunlab/no-slop-writing-au) v1.0.2 を、架空のオーストラリアの会計文書で比較しました。`laconic-check` は決定的なチェッカーで、モデルを呼び出さず、CI で動き、終了ステータスで結果を返します。no-slop-writing-au はモデル向けの指示でチェッカーがないため、2 つを直接比べて実行することはできませんでした。それぞれ事実を 1 つ変える 60 件の編集のうち、`preserve` は 53 件、`diff` は 59 件を検出しました。no-slop-writing-au には事実を保つためのルールがありません。`laconic-check` はその 13 パターンのうち 10 を検査し、そのうち 8 は助言としての指摘です。[完全な記録](docs/comparisons/no-slop-writing-au-2026-12-07.md)には、見逃しと誤検知を含むすべての結果があります。
+
+| 2026 年 12 月 7 日 | `laconic-check` 0.8.0 | no-slop-writing-au v1.0.2 |
+| --- | --- | --- |
+| モデルなしで動く | はい | いいえ |
+| 検出した事実の変更（60 件中） | `preserve` 53、`diff` 59 | 検査なし |
+| 忠実な書き換え 60 件での誤検知 | `preserve` 8、`diff` 10 | 検査なし |
+| その 13 パターンの検査 | 10（2 は `lint` を失敗させ、8 は助言） | 13、モデルへの指示として |
+
 <a id="checker"></a>
 ## チェッカー
 

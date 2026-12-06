@@ -216,6 +216,41 @@ fn a_number_followed_by_hangul_or_kana_counts() {
     );
 }
 
+/// Badges (`[![alt](image)](link)`) whose alt text or image says the project is a fork. Upstream
+/// credit belongs in the Credits and Licence sections, not the badge row.
+fn fork_badges(text: &str) -> Vec<String> {
+    static BADGE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\[!\[[^\]]*\]\([^)\s]+\)").unwrap());
+    BADGE
+        .find_iter(text)
+        .map(|m| m.as_str().to_string())
+        .filter(|b| {
+            let b = b.to_lowercase();
+            ["fork of", "fork-of", "fork%20of"]
+                .iter()
+                .any(|f| b.contains(f))
+        })
+        .collect()
+}
+
+#[test]
+fn no_readme_shows_a_fork_badge() {
+    for entry in fs::read_dir(root()).unwrap() {
+        let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+        if name == "README.md" || is_translation(&name) {
+            let found = fork_badges(&read(&root().join(&name)));
+            assert!(found.is_empty(), "{name} shows a fork badge: {found:?}");
+        }
+    }
+}
+
+#[test]
+fn a_fork_badge_is_found_by_its_alt_text_or_image() {
+    let readme = "[![tests](t.svg)](ci) [![fork of: x](a.svg)](u) [![parent](https://img.shields.io/badge/fork%20of-x-66023C)](u) [![p](.github/assets/badges/fork-of.svg)](u)\nForked from x.\n";
+    assert_eq!(fork_badges(readme).len(), 3);
+    assert!(fork_badges("[![tests](t.svg)](ci)\nLaconic is a fork of x.\n").is_empty());
+}
+
 #[test]
 fn language_links_are_not_compared() {
     let english = "English · [Español](README.es.md)\n";

@@ -4,7 +4,7 @@
 
 ## The set
 
-[`briefs.txt`](../tools/laconic-check/tests/briefs.txt) holds 40 short client-advice paragraphs on BAS, GST, FBT, Division 7A, super, trust distributions, depreciation, PAYG instalments and withholding, capital gains and similar work. Every client, person, firm, amount and date is invented, and each ABN fails the ABN checksum. Each brief has 2 edits:
+[`briefs.txt`](../tools/laconic-check/tests/briefs.txt) holds 40 short client-advice paragraphs on BAS, GST, FBT, Division 7A, super, trust distributions, depreciation, PAYG instalments and withholding, capital gains and similar work. Every client, person and firm is invented, as is every amount and date except the rates, thresholds and due dates of law listed under [Law in the set](#law-in-the-set), and each ABN fails the ABN checksum. Each brief has 2 edits:
 
 - a meaning edit with exactly 1 change of one class: modality ('may' to 'will', 'must' to 'may'), scope ('all' to 'some', 'each' to 'most'), amount (`$4,780` to `$4,870`), date, negation (removed in 3 briefs, added in 3), entity (a party replaced or 2 parties swapped) or a dropped condition;
 - a paraphrase that changes wording and order but no fact, amount, date, party, modality, scope or condition.

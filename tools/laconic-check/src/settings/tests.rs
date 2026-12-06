@@ -518,3 +518,22 @@ moving pieces # style = personal
         "'utilise': the project file prefers 'use (advisory)'"
     );
 }
+
+#[test]
+fn disable_wins_and_a_profile_keeps_the_default_rules_it_does_not_relax() {
+    let disabled = Settings::parse("f", "disable = em-dash\nprofile = chat\n").unwrap();
+    assert!(!disabled.enables(RuleId::EmDash));
+    let chat = Settings::parse("f", "profile = chat\n").unwrap();
+    assert!(chat.enables(RuleId::EmDash));
+    assert!(!chat.enables(RuleId::HyphenConsistency));
+}
+
+#[test]
+fn a_protected_phrase_must_start_a_word() {
+    let text: Vec<char> = "xab ab".chars().collect();
+    assert_eq!(
+        protect::match_phrase(&text, 1, "ab".chars(), true, true, false),
+        None
+    );
+    assert!(protect::match_phrase(&text, 4, "ab".chars(), true, true, false).is_some());
+}

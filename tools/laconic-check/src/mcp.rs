@@ -743,11 +743,17 @@ mod tests {
         assert!(LINT.contains(lint::RULES_URL));
     }
 
+    /// The items of a JSON array; none for anything else, which the callers' checks then fail.
+    fn items(json: Option<&Json>) -> &[Json] {
+        match json {
+            Some(Json::Array(items)) => items,
+            _ => &[],
+        }
+    }
+
     fn description(tool: &str) -> String {
-        let Json::Array(tools) = tools() else {
-            panic!("tools is a list")
-        };
-        let found = tools
+        let tools = tools();
+        let found = items(Some(&tools))
             .iter()
             .find(|t| t.get("name").and_then(Json::as_str) == Some(tool))
             .unwrap();
@@ -781,10 +787,7 @@ mod tests {
         let line =
             format!(r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{arguments}}}"#);
         let r = result(&line);
-        let Some(Json::Array(content)) = r.get("content") else {
-            panic!("{r:?}")
-        };
-        let report = content[0]
+        let report = items(r.get("content"))[0]
             .get("text")
             .and_then(Json::as_str)
             .unwrap()
@@ -835,6 +838,8 @@ mod tests {
             "{\"a\"}",
             "{a:1}",
             r#"{"a":1,}"#,
+            r#"{"a":1 "b":2}"#,
+            r#""\ud83d\uzzzz""#,
             "1 2",
             "[",
             "NaN",
@@ -847,6 +852,15 @@ mod tests {
             parse(r#""\ud83d!""#),
             Some(Json::String("\u{FFFD}!".into()))
         );
+        assert_eq!(
+            parse(r#""\ud83d\ude00""#),
+            Some(Json::String("\u{1F600}".into()))
+        );
+        assert_eq!(
+            parse(r#""\ud83d\u0041""#),
+            Some(Json::String("\u{FFFD}A".into()))
+        );
+        assert!(items(parse("{}").as_ref()).is_empty());
         assert_eq!(
             parse(r#""\ude00A""#),
             Some(Json::String("\u{FFFD}A".into()))
@@ -893,10 +907,8 @@ mod tests {
             let r = result(&format!(
                 r#"{{"jsonrpc":"2.0","id":1,"method":"prompts/get","params":{params}}}"#
             ));
-            let Some(Json::Array(messages)) = r.get("messages") else {
-                panic!("{r:?}");
-            };
-            assert_eq!(messages.len(), 1);
+            let messages = items(r.get("messages"));
+            assert_eq!(messages.len(), 1, "{r:?}");
             assert_eq!(messages[0].get("role"), Some(&text("user")));
             let content = messages[0].get("content").unwrap();
             content
@@ -977,6 +989,13 @@ mod tests {
         assert_eq!(list.get("ttlMs"), Some(&Json::Number(TTL_MS.into())));
         assert_eq!(list.get("cacheScope"), Some(&text("public")));
         assert_eq!(list.get("tools"), Some(&tools()));
+        let listed = result(&format!(
+            r#"{{"jsonrpc":"2.0","id":1,"method":"prompts/list","params":{{{META}}}}}"#
+        ));
+        assert_eq!(listed.get("resultType"), Some(&text("complete")));
+        assert_eq!(listed.get("ttlMs"), Some(&Json::Number(TTL_MS.into())));
+        assert_eq!(listed.get("cacheScope"), Some(&text("public")));
+        assert_eq!(listed.get("prompts"), Some(&prompts()));
         let called = result(&format!(
             r#"{{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{{{META},"name":"lint","arguments":{{"text":"It worked."}}}}}}"#
         ));
@@ -1170,9 +1189,8 @@ mod tests {
     #[test]
     fn tools_list_names_both_tools_and_their_required_arguments() {
         let r = result(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#);
-        let Some(Json::Array(tools)) = r.get("tools") else {
-            panic!("{r:?}")
-        };
+        let tools = items(r.get("tools"));
+        assert_eq!(tools.len(), 2, "{r:?}");
         let required: Vec<Json> = tools
             .iter()
             .map(|t| {

@@ -1171,3 +1171,45 @@ fn link_targets_resolve_within_the_documents_workspace_folder() {
     );
     assert_eq!(published(&replies[2]), []);
 }
+
+#[test]
+fn notifications_without_a_usable_text_and_positions_that_are_not_numbers_do_nothing() {
+    let uri = "untitled:n.md";
+    let (replies, _) = session(&[
+        &init_edits(false),
+        // An open without its text, a change whose changes are not a list, a ranged change to
+        // a text that is not open and a notification the server does not handle.
+        r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"untitled:n.md","languageId":"markdown","version":1}}}"#,
+        r#"{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"untitled:n.md","version":2},"contentChanges":{}}}"#,
+        r#"{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"untitled:o.md","version":2},"contentChanges":[{"range":{},"text":"color"}]}}"#,
+        r#"{"jsonrpc":"2.0","method":"textDocument/didSave","params":{"textDocument":{"uri":"untitled:n.md"}}}"#,
+        &open(uri, "markdown", "The color is red."),
+        r#"{"jsonrpc":"2.0","id":7,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"untitled:n.md"},"range":{"start":{"line":"0","character":0},"end":{"line":0,"character":17}},"context":{"diagnostics":[]}}}"#,
+        &ask(8, uri, (0, 0), (0, 17), &[]),
+    ]);
+    // The initialize reply, the one open's diagnostics and the 2 answers: nothing else.
+    assert_eq!(replies.len(), 4, "{replies:?}");
+    assert_eq!(published(&replies[1]).len(), 1);
+    assert!(actions(&replies, 7).is_empty());
+    assert_eq!(actions(&replies, 8).len(), 1);
+}
+
+#[test]
+fn a_document_whose_project_file_is_broken_gets_no_fix() {
+    let root = std::env::temp_dir().join(format!("laconic-check-lsp-bad-{}", std::process::id()));
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join(PROJECT_FILE), "only = nothing-rule\n").unwrap();
+    let init = format!(
+        r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{"capabilities":{{"workspace":{{"workspaceEdit":{{"documentChanges":true}}}}}},"workspaceFolders":[{{"uri":"{}","name":"w"}}]}}}}"#,
+        file_uri(&root)
+    );
+    let uri = file_uri(&root.join("a.md"));
+    let (replies, _) = session(&[
+        &init,
+        &open(&uri, "markdown", "The color is red."),
+        &ask(7, &uri, (0, 0), (0, 17), &[]),
+    ]);
+    fs::remove_dir_all(&root).unwrap();
+    assert_eq!(published(&replies[1]), [row("", 0, 0, 0, 1)]);
+    assert!(actions(&replies, 7).is_empty());
+}

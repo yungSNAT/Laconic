@@ -145,7 +145,8 @@ mod tests {
             let line = text
                 .lines()
                 .find(|l| l.split_whitespace().next() == Some(rule.name))
-                .unwrap_or_else(|| panic!("{} missing", rule.name));
+                .unwrap_or_default();
+            assert!(!line.is_empty(), "{} missing", rule.name);
             assert_eq!(line.contains(" advisory "), rule.advisory, "{line}");
             assert_eq!(line.contains(" opt-in "), rule.opt_in, "{line}");
         }

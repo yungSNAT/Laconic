@@ -161,6 +161,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_negation_with_nothing_after_it_negates_nothing() {
+        assert!(negated(&["not".to_owned()]).is_empty());
+        assert_eq!(negated(&["not".to_owned(), "cast".to_owned()]), ["cast"]);
+    }
+
+    #[test]
+    fn a_reversal_repeated_across_sentences_is_reported_once() {
+        assert_eq!(
+            reversals(
+                "We do not sell the house. We do not sell the house.",
+                "We sell the house."
+            ),
+            ["'sell' is no longer negated in \"We sell the house.\""]
+        );
+    }
+
+    #[test]
     fn reports_a_claim_the_edit_states_without_its_negation() {
         assert_eq!(
             reversals(

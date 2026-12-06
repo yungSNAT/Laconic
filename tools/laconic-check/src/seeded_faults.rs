@@ -300,24 +300,23 @@ fn clean_corpus_has_no_findings() {
 #[test]
 fn every_seeded_fault_is_caught_exactly_once() {
     let clean = corpus();
-    let mut failures = Vec::new();
-    for &(rule, from, to) in SEEDS {
-        assert_eq!(
-            clean.matches(from).count(),
-            1,
-            "seed fragment {from:?} must occur once"
-        );
-        let found = rules_for(rule, &clean.replacen(from, to, 1));
-        if found != [rule] {
-            failures.push(format!("{rule}: {to:?} gave {found:?}"));
-        }
-    }
+    let failures: Vec<_> = SEEDS
+        .iter()
+        .filter_map(|&(rule, from, to)| {
+            assert_eq!(
+                clean.matches(from).count(),
+                1,
+                "seed fragment {from:?} must occur once"
+            );
+            let found = rules_for(rule, &clean.replacen(from, to, 1));
+            (found != [rule]).then_some((rule, to, found))
+        })
+        .collect();
     assert!(
         failures.is_empty(),
-        "{} of {} seeds missed or over-flagged:\n{}",
+        "{} of {} seeds missed or over-flagged (rule, seed, rules found): {failures:#?}",
         failures.len(),
-        SEEDS.len(),
-        failures.join("\n")
+        SEEDS.len()
     );
 }
 
@@ -380,19 +379,15 @@ fn every_seeded_fault_is_exempt_when_its_fragment_is_protected() {
             to
         };
         let protected = format!("{only}[protect]\nphrases = [{}]\n", toml_string(phrase));
-        match (kept(&only), kept(&protected)) {
-            (Ok((1, 1)), Ok((0, 0))) => {}
-            (bare, guarded) => failures.push(format!(
-                "{rule}: {to:?}: unprotected {bare:?}, protected {guarded:?}"
-            )),
-        }
+        let (bare, guarded) = (kept(&only), kept(&protected));
+        let exempt = bare == Ok((1, 1)) && guarded == Ok((0, 0));
+        failures.extend((!exempt).then_some((rule, to, bare, guarded)));
     }
     assert!(
         failures.is_empty(),
-        "{} of {} seeds not exempted by [protect]:\n{}",
+        "{} of {} seeds not exempted by [protect] (rule, seed, unprotected, protected): {failures:#?}",
         failures.len(),
-        SEEDS.len(),
-        failures.join("\n")
+        SEEDS.len()
     );
 }
 
@@ -400,15 +395,13 @@ fn every_seeded_fault_is_exempt_when_its_fragment_is_protected() {
 /// An example with invisible characters is printed with escapes and labelled as such.
 #[test]
 fn every_example_flags_its_rule_on_its_own() {
-    let missed: Vec<String> = SEEDS
+    let missed: Vec<_> = SEEDS
         .iter()
         .filter(|(rule, _, to)| !rules_for(rule, to).contains(rule))
-        .map(|(rule, _, to)| format!("{rule}: {to:?}"))
         .collect();
     assert!(
         missed.is_empty(),
-        "examples that do not flag their rule alone:\n{}",
-        missed.join("\n")
+        "examples that do not flag their rule alone: {missed:#?}"
     );
 }
 
@@ -532,16 +525,11 @@ fn outside() -> BTreeMap<String, [usize; 4]> {
         .map(|line| {
             let mut cells = line.split('\t');
             let name = cells.next().unwrap_or_default().to_owned();
-            let counts: Vec<usize> = cells
-                .map(|c| {
-                    c.parse()
-                        .unwrap_or_else(|_| panic!("{OUTSIDE}: bad count in {line:?}"))
-                })
-                .collect();
-            let counts = counts
-                .try_into()
-                .unwrap_or_else(|_| panic!("{OUTSIDE}: expected 4 counts in {line:?}"));
-            (name, counts)
+            let counts: Result<Vec<usize>, _> = cells.map(str::parse).collect();
+            assert!(counts.is_ok(), "{OUTSIDE}: bad count in {line:?}");
+            let counts = counts.unwrap_or_default();
+            assert_eq!(counts.len(), 4, "{OUTSIDE}: expected 4 counts in {line:?}");
+            (name, [counts[0], counts[1], counts[2], counts[3]])
         })
         .collect()
 }
@@ -553,9 +541,9 @@ fn repo_root() -> &'static Path {
 /// A repository file, with Windows line endings folded.
 fn read(relative: &str) -> String {
     let path = repo_root().join(relative);
-    std::fs::read_to_string(&path)
-        .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-        .replace("\r\n", "\n")
+    let text = std::fs::read_to_string(&path);
+    assert!(text.is_ok(), "{}: {text:?}", path.display());
+    text.unwrap_or_default().replace("\r\n", "\n")
 }
 
 /// GitHub's anchor for a Markdown heading: lower case, with spaces as hyphens and other
@@ -624,6 +612,39 @@ fn passing(rule: &str) -> &'static str {
         },
         |(_, clean)| clean,
     )
+}
+
+/// A rule's passing example: inline, or as a block when it spans lines.
+fn passes(pass: &str) -> String {
+    if pass.contains('\n') {
+        format!("Passes:\n\n```markdown\n{pass}\n```")
+    } else {
+        format!("Passes: `{pass}`.")
+    }
+}
+
+#[test]
+fn a_passing_example_over_several_lines_is_a_block() {
+    assert_eq!(passes("a b"), "Passes: `a b`.");
+    assert_eq!(passes("a\nb"), "Passes:\n\n```markdown\na\nb\n```");
+}
+
+#[test]
+fn lists_join_with_commas_and_a_final_and() {
+    let items =
+        |n: usize| -> Vec<String> { ["a", "b", "c"][..n].iter().map(|s| s.to_string()).collect() };
+    assert_eq!(
+        (0..4).map(|n| and_list(&items(n))).collect::<Vec<_>>(),
+        ["", "a", "a and b", "a, b and c"]
+    );
+}
+
+#[test]
+fn toml_strings_escape_quotes_backslashes_and_characters_outside_ascii() {
+    assert_eq!(
+        toml_string("a \"b\" \\ \u{e9}\u{1F600}"),
+        "\"a \\\"b\\\" \\\\ \\u00E9\\U0001F600\""
+    );
 }
 
 /// 'a', 'a and b', 'a, b and c'.
@@ -718,16 +739,14 @@ fn configure(rule: &Rule) -> String {
 /// docs/rules.md shows each rule's passing example, so it must not flag that rule.
 #[test]
 fn every_rule_has_a_passing_example_that_passes() {
-    let failing: Vec<String> = RULES
+    let failing: Vec<_> = RULES
         .iter()
         .map(|r| (r.name, passing(r.name)))
         .filter(|(rule, from)| from.is_empty() || rules_for(rule, from).contains(rule))
-        .map(|(rule, from)| format!("{rule}: {from:?}"))
         .collect();
     assert!(
         failing.is_empty(),
-        "rules without a passing example that passes:\n{}",
-        failing.join("\n")
+        "rules without a passing example that passes: {failing:#?}"
     );
 }
 
@@ -735,7 +754,7 @@ fn every_rule_has_a_passing_example_that_passes() {
 /// every example proves it, the comment going before the line its finding is reported on.
 #[test]
 fn every_example_is_silenced_by_its_suppression_comment() {
-    let loud: Vec<String> = SEEDS
+    let loud: Vec<_> = SEEDS
         .iter()
         .filter(|(rule, _, to)| {
             let at = lint_all(to)
@@ -748,12 +767,10 @@ fn every_example_is_silenced_by_its_suppression_comment() {
             let text = lines.join("\n");
             rules_for(rule, &text).contains(rule) != (*rule == "unused-suppression")
         })
-        .map(|(rule, _, to)| format!("{rule}: {to:?}"))
         .collect();
     assert!(
         loud.is_empty(),
-        "examples a suppression comment treats otherwise than docs/rules.md says:\n{}",
-        loud.join("\n")
+        "examples a suppression comment treats otherwise than docs/rules.md says: {loud:#?}"
     );
 }
 
@@ -910,12 +927,7 @@ fn reference() -> String {
         {
             examples.push("Invisible characters appear here as `\\u{...}` escapes, so copying an example does not reproduce them; the tests plant the characters themselves.".to_owned());
         }
-        let pass = shown(passing(rule.name));
-        examples.push(if pass.contains('\n') {
-            format!("Passes:\n\n```markdown\n{pass}\n```")
-        } else {
-            format!("Passes: `{pass}`.")
-        });
+        examples.push(passes(&shown(passing(rule.name))));
         examples.push(configure(rule));
         let _ = writeln!(
             out,
@@ -967,13 +979,33 @@ fn advisory_and_opt_in_rules_flag_under_5_percent_of_held_out_articles() {
     }
 }
 
+/// Writes `text` to `path` when `asked`.
+fn refresh(path: &Path, text: &str, asked: bool) {
+    if asked {
+        std::fs::write(path, text).unwrap();
+    }
+}
+
+#[test]
+fn refresh_writes_only_when_asked() {
+    let path = std::env::temp_dir().join(format!("laconic-refresh-{}.md", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    refresh(&path, "x", false);
+    assert!(!path.exists());
+    refresh(&path, "x", true);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "x");
+    std::fs::remove_file(&path).unwrap();
+}
+
 /// docs/rules.md must match the rule table; `LACONIC_WRITE_DOCS=1` rewrites it.
 #[test]
 fn rule_reference_is_current() {
     let expected = reference();
-    if std::env::var_os("LACONIC_WRITE_DOCS").is_some() {
-        std::fs::write(repo_root().join(REFERENCE), &expected).unwrap();
-    }
+    refresh(
+        &repo_root().join(REFERENCE),
+        &expected,
+        std::env::var_os("LACONIC_WRITE_DOCS").is_some(),
+    );
     assert!(
         read(REFERENCE) == expected,
         "{REFERENCE} is out of date: run `LACONIC_WRITE_DOCS=1 cargo test rule_reference_is_current` in tools/laconic-check"
@@ -1018,8 +1050,9 @@ fn rule_reference_links_resolve() {
             text.clone()
         } else {
             let path = docs.join(file);
-            std::fs::read_to_string(&path)
-                .unwrap_or_else(|e| panic!("{target}: {}: {e}", path.display()))
+            let body = std::fs::read_to_string(&path);
+            assert!(body.is_ok(), "{target}: {}: {body:?}", path.display());
+            body.unwrap_or_default()
         };
         if !fragment.is_empty() {
             assert!(

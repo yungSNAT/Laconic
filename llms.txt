@@ -11,7 +11,7 @@ ships prebuilt `laconic-check` binaries. For Claude Code, install with
 ## Start
 
 - [README](https://github.com/yungSNAT/Laconic#readme): what changes, the evaluation, the checker and always-on setup.
-- [INSTALL.md](https://github.com/yungSNAT/Laconic/blob/main/INSTALL.md): installation, verification and removal for each supported agent.
+- [INSTALL.md](https://github.com/yungSNAT/Laconic/blob/main/INSTALL.md): installation, verification and removal for each supported agent, and the compact rules for a chat application's custom instructions or a system prompt.
 - [Session skill](https://github.com/yungSNAT/Laconic/blob/main/skills/laconic/SKILL.md): the canonical response rules.
 
 ## Docs

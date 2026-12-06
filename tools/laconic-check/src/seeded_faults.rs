@@ -430,10 +430,10 @@ const HUMAN_CORPUS_CEILING: usize = 2246;
 /// added 8 human uses on 4 November ('could potentially' 5 times, 'can potentially' twice,
 /// 'may potentially' once). The document rules added 18 on 8 November: 14 acronyms used
 /// before their definition and 4 compounds written both ways ('re-use', 'co-operation',
-/// 'well-being' and 'socio-economic'). The vocabulary and signposting rules added 26 on
-/// 6 December: 'underscores the need' once, and 25 paragraphs that open with a transition such
+/// 'well-being' and 'socio-economic'). The vocabulary and signposting rules added 20 on
+/// 6 December: 'underscores the need' once, and 19 paragraphs that open with a transition such
 /// as 'Moreover,' after an earlier paragraph of the same report did.
-const HUMAN_CORPUS_ADVISORY_CEILING: usize = 93;
+const HUMAN_CORPUS_ADVISORY_CEILING: usize = 87;
 /// AI-tell findings at calibration, all human uses: 'it is important to note' 3 times,
 /// 'innovative', 'deep dive', 'not just X, but Y' and 'time-frame'.
 const HUMAN_CORPUS_TELL_CEILING: usize = 7;

@@ -8,7 +8,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: added
 
-- The session skill's final check asks whether each paragraph's point can be stated in one sentence, rebuilding or cutting a paragraph that has none whilst keeping its facts, with a regression case; the pattern catalogue's word list adds 'signals', 'synergies', 'holistic' and 'powerfully'.
+- The session skill's final check asks whether each paragraph moves the reader on with a fact, step or decision, rebuilding or cutting one that only restates or decorates whilst keeping any fact it holds, with a regression case; the pattern catalogue's word list adds 'signals', 'synergies', 'holistic' and 'powerfully'.
 - `docs/rules.md` links each mapped rule to the Style Manual page and section that state it, read from the live pages, instead of to a heading of the repository's own summary. 14 rules are mapped, and the other 18 say they have no Style Manual basis: the AI-tell and link rules, `weekday`, and `word-choice`, whose 'whilst' and 'amongst' the Style Manual's word list does not follow. Each mapped rule is marked direct when the cited section states it (11 rules) or derived when it is house style and the section is background (3: `em-dash`, `clause-dashes` and `hyphen-consistency`); `lint --sarif` gives the same as each rule's `sourceRelation` property and in its help text. A test checks that every cited address is on stylemanual.gov.au and names a page and a section.
 - INSTALL.md gives a route for chat applications and plain system prompts: paste `rules/laconic.md` into custom instructions or a system prompt, then lint replies with `laconic-check`. The compact rules load the `laconic-prose` skill only if it is installed, so they stand alone when pasted.
 - `docs/rules.md` gives each rule a passing example beside its flagged ones and says which profiles change the rule and how to turn it off or silence one line; tests check every passing example and every one-line suppression. `laconic-evals lint-speed` times `laconic-check lint` on the Markdown files git tracks, and the README quotes a dated measurement.
@@ -68,13 +68,13 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### laconic-check: added
 
-- Advisory rule `ai-vocabulary` for vocabulary current models favour where a plain word would do: 'delve', a figurative 'unpack', 'synergies', a 'holistic approach', 'navigate the complexities', an 'ever-changing landscape', 'this signals', 'underscores the need', 'leverage our', 'lean into our', 'foster a culture' and 'powerfully' before a verb such as 'demonstrates'. Literal uses pass, such as 'unpack the boxes', 'cost synergies', borrowing that leverages a balance sheet, a real landscape and a process that signals a handler.
-- Advisory rule `signposting` for transitions ('Moreover,', 'Furthermore,', 'Additionally,', 'Notably,', 'Importantly,', 'That said,' and 'Let's take a look at') that open 2 or more paragraphs of one document; each paragraph after the first is reported, and one alone passes.
+- Advisory rule `ai-vocabulary` for stock vocabulary of machine prose where a plain word would do: 'delve', a figurative 'unpack', 'synergies', a 'holistic approach', 'navigate the complexities', an 'ever-changing landscape', 'this signals', 'underscores the need', 'leverage our', 'lean into our', 'foster a culture' and 'powerfully' before a verb such as 'illustrates'. The literal uses it recognises pass, such as 'unpack the boxes', 'cost synergies', synergies in a sentence about goodwill, a merger or an acquisition, borrowing that leverages a balance sheet, a real landscape, a process that signals a handler and 'Delve' capitalised after a sentence's first word, as a name; a literal use without one of the listed context words is still reported.
+- Advisory rule `signposting` for transitions ('Moreover,', 'Furthermore,', 'Additionally,', 'Notably,', 'Importantly,' and 'Let's take a look at') that open 2 or more paragraphs of one document, headings and list items included; each paragraph after the first is reported, and one alone passes.
 - The `tests` workflow measures `laconic-check` line coverage and uploads it to Codecov, and fails when any line in the coverage file is unhit; tests now hit every line of the crate (#263).
 
 ### laconic-check: changed
 
-- `staged-contrast` also flags a sentence that opens with 'Not' and lists a second negation or alternatives before a turn, as in 'Not a hobby, not a job, but a calling'; 'Not only ... but' still passes.
+- `staged-contrast` also flags a sentence that opens with 'Not', lists a second negation ('Not a hobby, not a job, but a calling') or an alternative to a noun phrase opened by 'a', 'an', 'the', 'this', 'that', 'these' or 'those' ('Not a fee, or a levy, but a tax'), and turns with 'but'. 'Not only ... but' and a sentence with no 'but' still pass. This can fail a run that passed before: `--disable staged-contrast` or `<!-- laconic-check-disable-next-line staged-contrast -->` silences it.
 
 ## [laconic-check 0.7.0] - 2026-12-06
 

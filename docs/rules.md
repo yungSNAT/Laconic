@@ -35,7 +35,7 @@ In the Style Manual page column, direct means the cited section states the rule,
 | [`stacked-hedge`](#stacked-hedge) | no (advisory) | No Style Manual basis | 0.04 | 0 of 75 |
 | [`bold-label`](#bold-label) | no (advisory) | No Style Manual basis | 0.00 | 0 of 75 |
 | [`ai-vocabulary`](#ai-vocabulary) | no (advisory) | No Style Manual basis | under 0.01 | 1 of 75 |
-| [`signposting`](#signposting) | no (advisory) | No Style Manual basis | 0.12 | 0 of 75 |
+| [`signposting`](#signposting) | no (advisory) | No Style Manual basis | 0.09 | 0 of 75 |
 | [`staged-contrast`](#staged-contrast) | yes | No Style Manual basis | under 0.01 | 2 of 75 |
 | [`reveal-question`](#reveal-question) | yes | No Style Manual basis | 0.00 | 1 of 75 |
 | [`residue`](#residue) | yes | No Style Manual basis | under 0.01 | 0 of 75 |
@@ -317,7 +317,7 @@ The `docs` profile drops it and the `email`, `chat` and `essay` profiles make it
 
 ### ai-vocabulary
 
-Vocabulary current models favour where a plain word would do: 'delve', a figurative 'unpack' ('unpack what this means'), 'synergies', a 'holistic approach', 'navigate the complexities', an 'ever-changing landscape', 'this signals', 'underscores the need', 'leverage our', 'lean into our', 'foster a culture' and 'powerfully' before a verb such as 'demonstrates'. Literal uses pass: 'unpack the boxes', 'cost synergies', 'leverage our balance sheet with a loan', dunes that form an ever-changing landscape and a process that signals a handler.
+Stock vocabulary of machine prose where a plain word would do: 'delve', a figurative 'unpack' ('unpack why fees rose'), 'synergies', a 'holistic approach', 'navigate the complexities', an 'ever-changing landscape', 'this signals', 'underscores the need', 'leverage our', 'lean into our', 'foster a culture' and 'powerfully' before a verb such as 'illustrates'. The literal uses it recognises pass: 'unpack the boxes', 'cost synergies', synergies in a merger, 'leverage our balance sheet with a loan', dunes that form an ever-changing landscape, a process that signals a handler and 'Delve' capitalised after a sentence's first word, as a name.
 
 Fails `lint`: no (advisory). Style Manual: no basis. Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 1 of 75 held out (1 finding) and 0 of 75 for calibration.
 
@@ -329,9 +329,9 @@ Passes: `analysed`.
 
 ### signposting
 
-2 or more paragraphs in one document that open with a transition: 'Moreover,', 'Furthermore,', 'Additionally,', 'Notably,', 'Importantly,', 'That said,' or 'Let's take a look at'. Each paragraph after the first is reported; one alone passes.
+2 or more paragraphs in one document that open with a transition: 'Moreover,', 'Furthermore,', 'Additionally,', 'Notably,', 'Importantly,' or 'Let's take a look at'. Headings and list items count as paragraphs. Each paragraph after the first is reported; one alone passes.
 
-Fails `lint`: no (advisory). Style Manual: no basis. Human prose: 25 findings, 0.12 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: no (advisory). Style Manual: no basis. Human prose: 19 findings, 0.09 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example:
 
@@ -347,7 +347,7 @@ Passes: `Each member gets a healthcare plan.`.
 
 ### staged-contrast
 
-Staged contrasts: 'it's not X, it's Y', 'not just X but Y' and a sentence that lists negations, as in 'Not a hobby, not a job, but a calling'.
+Staged contrasts: 'it's not X, it's Y', 'not just X but Y' and a sentence that opens 'Not', lists a second negation or an alternative to a noun phrase, and turns with 'but', as in 'Not a hobby, not a job, but a calling'.
 
 Fails `lint`: yes. Style Manual: no basis. Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 2 of 75 held out (2 findings) and 6 of 75 for calibration.
 

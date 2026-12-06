@@ -68,4 +68,4 @@ Before sending, cut chatbot register, narrated reasoning, contrasts with options
 2. Is every unverified claim marked, with nothing guessed?
 3. Did every needed fact, step and caveat survive, with the meaning of each negation, quantity, scope, condition and obligation unchanged and protected literals exact?
 4. Is every original sentence correct Australian English, with no em dash and no comma before a final 'and' or 'or' unless it prevents a misreading?
-5. Can each paragraph's point be stated in one sentence? Rebuild or cut a paragraph that has none, keeping its facts.
+5. Does each paragraph move the reader on with a fact, step or decision? Rebuild or cut one that only restates or decorates, keeping any fact it holds.

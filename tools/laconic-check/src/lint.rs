@@ -265,19 +265,19 @@ rules! {
         "ai-vocabulary",
         Confidence::Medium,
         None,
-        "Vocabulary current models favour where a plain word would do: 'delve', a figurative 'unpack' ('unpack what this means'), 'synergies', a 'holistic approach', 'navigate the complexities', an 'ever-changing landscape', 'this signals', 'underscores the need', 'leverage our', 'lean into our', 'foster a culture' and 'powerfully' before a verb such as 'demonstrates'. Literal uses pass: 'unpack the boxes', 'cost synergies', 'leverage our balance sheet with a loan', dunes that form an ever-changing landscape and a process that signals a handler.",
+        "Stock vocabulary of machine prose where a plain word would do: 'delve', a figurative 'unpack' ('unpack why fees rose'), 'synergies', a 'holistic approach', 'navigate the complexities', an 'ever-changing landscape', 'this signals', 'underscores the need', 'leverage our', 'lean into our', 'foster a culture' and 'powerfully' before a verb such as 'illustrates'. The literal uses it recognises pass: 'unpack the boxes', 'cost synergies', synergies in a merger, 'leverage our balance sheet with a loan', dunes that form an ever-changing landscape, a process that signals a handler and 'Delve' capitalised after a sentence's first word, as a name.",
     ),
     Signposting = advisory(
         "signposting",
         Confidence::Medium,
         None,
-        "2 or more paragraphs in one document that open with a transition: 'Moreover,', 'Furthermore,', 'Additionally,', 'Notably,', 'Importantly,', 'That said,' or 'Let's take a look at'. Each paragraph after the first is reported; one alone passes.",
+        "2 or more paragraphs in one document that open with a transition: 'Moreover,', 'Furthermore,', 'Additionally,', 'Notably,', 'Importantly,' or 'Let's take a look at'. Headings and list items count as paragraphs. Each paragraph after the first is reported; one alone passes.",
     ),
     StagedContrast = rule(
         "staged-contrast",
         Confidence::Medium,
         None,
-        "Staged contrasts: 'it's not X, it's Y', 'not just X but Y' and a sentence that lists negations, as in 'Not a hobby, not a job, but a calling'.",
+        "Staged contrasts: 'it's not X, it's Y', 'not just X but Y' and a sentence that opens 'Not', lists a second negation or an alternative to a noun phrase, and turns with 'but', as in 'Not a hobby, not a job, but a calling'.",
     ),
     RevealQuestion = rule(
         "reveal-question",
@@ -553,7 +553,7 @@ pub const STACKED_HEDGES: &[&str] = &[
     "can potentially",
 ];
 
-/// Vocabulary current models favour where a plain word would do, each with the words that must
+/// Stock vocabulary of machine prose where a plain word would do, each with the words that must
 /// follow it (none: any) and the words whose presence in its sentence marks a literal use.
 /// Matched as whole words, so 'unpack the boxes', 'cost synergies', 'leverage our balance sheet'
 /// and the dunes' 'ever-changing landscape' pass. Advisory, as people use some of them too.
@@ -611,7 +611,16 @@ const UNPACKED: &[&str] = &[
     "the concept",
     "the nuances",
 ];
-const LITERAL_SYNERGY: &[&str] = &["cost", "revenue", "drug", "drugs", "dose"];
+const LITERAL_SYNERGY: &[&str] = &[
+    "cost",
+    "revenue",
+    "drug",
+    "drugs",
+    "dose",
+    "goodwill",
+    "merger",
+    "acquisition",
+];
 const HOLISTIC: &[&str] = &[
     "approach",
     "view",
@@ -673,6 +682,9 @@ const EMPHASISED: &[&str] = &[
     "signals",
 ];
 
+/// Words that open a noun phrase, so that 'Not a fee, or a levy' lists alternatives.
+const NOUN_OPENERS: &[&str] = &["a", "an", "the", "this", "that", "these", "those"];
+
 /// Transitions that open a paragraph and that the order of paragraphs usually already shows.
 pub const SIGNPOSTS: &[&str] = &[
     "moreover,",
@@ -680,7 +692,6 @@ pub const SIGNPOSTS: &[&str] = &[
     "additionally,",
     "notably,",
     "importantly,",
-    "that said,",
     "let's take a look at",
 ];
 
@@ -2490,13 +2501,9 @@ fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
         }
     }
     // A pair of dashes around one aside is one device; dashes count once per sentence.
-    let mut sentences = clause_dashes(masked).into_iter().map(|at| {
-        let mut start = 0;
-        while sentence_end(masked, start) <= at {
-            start = sentence_end(masked, start);
-        }
-        (start, at)
-    });
+    let mut sentences = clause_dashes(masked)
+        .into_iter()
+        .map(|at| (sentence_start(masked, at), at));
     let first = sentences.next();
     if let Some((_, at)) = sentences.find(|&(start, _)| Some(start) != first.map(|f| f.0)) {
         findings.push(Finding {
@@ -2582,10 +2589,13 @@ fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
             let end = at + phrase.len();
             from = end;
             let rest = plain[end..].trim_start();
-            let sentence_start = plain[..at].rfind(['.', '!', '?']).map_or(0, |p| p + 1);
-            let sentence_end = plain[end..]
-                .find(['.', '!', '?'])
-                .map_or(plain.len(), |p| end + p);
+            let column = plain[..at].chars().count();
+            let start = sentence_start(masked, column);
+            let sentence: String = plain
+                .chars()
+                .skip(start)
+                .take(sentence_end(masked, start) - start)
+                .collect();
             // The word that must follow, if any, joins the phrase the message quotes.
             let follows = if next.is_empty() {
                 Some(phrase.to_owned())
@@ -2596,13 +2606,15 @@ fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
             };
             let whole = !plain[..at].ends_with(|c: char| c.is_alphanumeric())
                 && !plain[end..].starts_with(|c: char| c.is_alphanumeric());
-            let literal = literal
-                .iter()
-                .any(|word| has_word(&plain[sentence_start..sentence_end], word));
-            if let Some(quoted) = follows.filter(|_| whole && !literal) {
+            let literal = literal.iter().any(|word| has_word(&sentence, word));
+            // 'Delve' capitalised after a sentence's first word is a name, such as a debugger's.
+            let name = phrase.starts_with("delv")
+                && masked[column].is_uppercase()
+                && masked[start..column].iter().any(|c| c.is_alphanumeric());
+            if let Some(quoted) = follows.filter(|_| whole && !literal && !name) {
                 findings.push(Finding {
                     line,
-                    column: plain[..at].chars().count() + 1,
+                    column: column + 1,
                     rule: RuleId::AiVocabulary.into(),
                     message: format!("'{quoted}' (advisory); say what happens in plain words"),
                     fix: None,
@@ -2888,6 +2900,15 @@ fn sentence_end(chars: &[char], start: usize) -> usize {
     (stop + 1).min(chars.len())
 }
 
+/// Start of the sentence holding position `at`, by the ends `sentence_end` finds.
+fn sentence_start(chars: &[char], at: usize) -> usize {
+    let mut start = 0;
+    while sentence_end(chars, start) <= at {
+        start = sentence_end(chars, start);
+    }
+    start
+}
+
 /// Structural tells, one finding per sentence at most: a staged contrast ('it's not
 /// X, it's Y'; 'not just X but Y') and a reveal question answered by the next
 /// sentence ('The result? A 40% cut.'). `plain` is `masked` lowercased char for char.
@@ -2952,12 +2973,15 @@ fn check_structure(masked: &[char], plain: &str, line: usize, findings: &mut Vec
 /// only with an 'it's' turn, so 'If it is not listed, it is excluded' and 'This is not
 /// a firm rule, but one example' are not findings.
 fn staged_contrast(sentence: &str, lead: usize) -> Option<usize> {
-    // Negative listing: a sentence that opens 'Not X' and lists a second negation ('Not a
-    // hobby, not a job, but a calling') or alternatives before a turn ('Not this, or this, but
-    // that'). 'Not only ... but' is ordinary formal English.
+    // Negative listing: a sentence that opens 'Not X', lists a second negation ('Not a hobby,
+    // not a job, but a calling') or an alternative to a noun phrase ('Not a fee, or a levy, but
+    // a tax'), then turns with 'but'. An alternative after any other opener is an aside ('Not
+    // everyone agrees, or even cares, but'), and 'Not only ... but' is ordinary formal English.
     if let Some(rest) = sentence[lead..].strip_prefix("not ")
         && !rest.starts_with("only ")
-        && (rest.contains(", not ") || (rest.contains(", or ") && rest.contains(" but ")))
+        && rest.contains(" but ")
+        && (rest.contains(", not ")
+            || (rest.contains(", or ") && NOUN_OPENERS.iter().any(|w| opens_with_word(rest, w))))
     {
         return Some(lead);
     }
@@ -4598,12 +4622,12 @@ mod tests {
             "Take a holistic approach.",
             "Plan holistically.",
             "In an ever-changing landscape, plan.",
-            "This signals a shift.",
+            "This signals a change in how clients pay.",
             "It underscores the need for care.",
-            "Leveraging our learnings helps.",
-            "We lean into our strengths.",
+            "Leveraging our network wins clients.",
+            "The firm leans into its history.",
             "Foster a culture of care.",
-            "The chart powerfully demonstrates it.",
+            "The audit powerfully illustrates the gap.",
         ] {
             assert_eq!(found(flagged).len(), 1, "{flagged}");
         }
@@ -4619,6 +4643,10 @@ mod tests {
             "A powerfully built horse.",
             "Undelved and delveless stay.",
             "Avoid 'delve' and `synergies` in reports.",
+            "At 3.5 times EBITDA we leverage our position with $2.5 million of new debt.",
+            "Goodwill reflects expected synergies from combining the two practices.",
+            "The merger's synergies and the acquisition's synergies differ.",
+            "Attach Delve to the running process.",
         ] {
             assert!(found(literal).is_empty(), "{literal}: {:?}", found(literal));
         }
@@ -4631,13 +4659,18 @@ mod tests {
             ["staged-contrast"]
         );
         assert_eq!(
-            rules("We tried. Not this, or that, but the other."),
+            rules("We tried. Not a fee, or a levy, but a tax."),
             ["staged-contrast"]
         );
         for clean in [
             "Not only the fee, not the levy, rose.",
             "Not all members voted, but most paid.",
-            "Not this, or that, either.",
+            "Not a fee, or a levy, either.",
+            "Not surprisingly, the lessor, not the lessee, bears the repair cost.",
+            "Not all members voted, not even the chair.",
+            "- Not deductible, not depreciable: private use.",
+            "Not many firms lodge early, or at all, but those that do avoid the penalty.",
+            "Not everyone agrees, or even cares, but the rule stands.",
             "We did not stop, not once.",
         ] {
             assert!(rules(clean).is_empty(), "{clean}: {:?}", rules(clean));
@@ -4666,7 +4699,7 @@ mod tests {
             ]
         );
         for clean in [
-            "That said, it rained.\n\nIt cleared.",
+            "That said, it rained.\n\nThat said, it cleared.",
             "Moreover, it rained.\n\n> Furthermore, it snowed.\n\n```\nNotably, code.\n```",
             "Moreover, it rained, and moreover, it snowed.\n\nIt cleared. Furthermore, it hailed.",
             "Moreover, it rained.\n\n`Importantly`, it is code.",

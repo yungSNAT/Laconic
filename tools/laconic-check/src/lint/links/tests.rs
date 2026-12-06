@@ -971,3 +971,65 @@ fn a_block_inside_a_type_6_block_ends_with_the_outer_one() {
     let wrong = wrong_rows(&[("<div>\n- <pre>\n[a]: x.md\n\n[x][a]\n", &["broken-anchor"])]);
     assert!(wrong.is_empty(), "{wrong:?}");
 }
+
+#[test]
+fn targets_from_a_subfolder_resolve_up_and_down_and_odd_ones_go_unchecked() {
+    let root = tree(
+        "subfolder",
+        &[
+            ("README.md", "# Top\n"),
+            ("docs/a.md", ""),
+            ("docs/logo.png", "x"),
+        ],
+    );
+    let workspace = Workspace::new(&root).unwrap();
+    let folder = workspace.folder_of(&root.join("docs/a.md")).unwrap();
+    let text = "[a](../README.md#top) [b](../README.md#nope) [c](logo.png#frag) [d](../gone.md)\n";
+    let messages: Vec<String> = found(text, Some((&workspace, &folder)))
+        .into_iter()
+        .map(|f| f.3)
+        .collect();
+    assert_eq!(
+        messages,
+        [
+            "'../README.md#nope': '#nope' matches no heading or id in that file",
+            "'../gone.md': no file or folder named 'gone.md'",
+        ]
+    );
+    // A folder outside the workspace is not resolved at all.
+    let outside = std::env::temp_dir();
+    assert_eq!(workspace.resolve(&outside, "a.md"), Resolved::Unchecked);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn an_href_in_prose_is_a_target_and_one_inside_a_longer_name_is_not() {
+    let root = tree("prose-href", &[("a.md", "")]);
+    let workspace = Workspace::new(&root).unwrap();
+    let folder = workspace.folder_of(&root.join("a.md")).unwrap();
+    let messages = |text: &str| -> Vec<String> {
+        found(text, Some((&workspace, &folder)))
+            .into_iter()
+            .map(|f| f.3)
+            .collect()
+    };
+    assert_eq!(
+        messages("Set href=\"gone.md\" in the tag.\n"),
+        ["'gone.md': no such file or folder"]
+    );
+    assert!(messages("<a data-href=\"gone.md\">x</a>\n").is_empty());
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_footnote_reference_needs_no_definition_and_an_unquoted_id_is_no_anchor() {
+    assert!(found("A note[x][^1] here.\n", None).is_empty());
+    let text = "<a id=pinned></a>\n\nSee [pin](#pinned).\n";
+    assert_eq!(names(text, None), ["broken-anchor"]);
+}
+
+#[test]
+fn headings_with_markup_entities_are_decoded_and_checked() {
+    let text = "## a &lt;b&gt; &quot;c&quot; &apos;d&apos;\n\nSee [a](#nope).\n";
+    assert_eq!(names(text, None), ["broken-anchor"]);
+}

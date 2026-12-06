@@ -474,7 +474,7 @@ const NEGATION_KEPT: &[(&str, &str)] = &[
     ),
     (
         "No interest was charged on the director's loan.",
-        "The lender did not charge interest on the director's loan.",
+        "Interest was not charged on the director's loan.",
     ),
     (
         "The fund holds no crypto assets.",
@@ -543,6 +543,35 @@ const NEGATION_CHANGED: &[(&str, &str)] = &[
     (
         "A director has not signed the minutes.",
         "No director has signed the minutes.",
+    ),
+    // A reworded negation beside another change: a party, an amount, a date, a new agent.
+    (
+        "The company has never paid the employee.",
+        "The company has not ever paid the supplier.",
+    ),
+    (
+        "The company has never paid a million dollars in tax.",
+        "The company has not ever paid a billion dollars in tax.",
+    ),
+    (
+        "The company has never lodged a return in the first quarter.",
+        "The company has not ever lodged a return in the second quarter.",
+    ),
+    (
+        "No interest was charged on the director's loan.",
+        "The lender did not charge interest on the director's loan.",
+    ),
+    (
+        "The company has never paid the employee on time.",
+        "The company has not ever paid the employee.",
+    ),
+    (
+        "The company never paid the employee. The supplier was paid.",
+        "The company has not ever paid the employee or the supplier. The supplier was paid.",
+    ),
+    (
+        "The company has never paid his invoice.",
+        "The company has not ever paid her invoice.",
     ),
 ];
 

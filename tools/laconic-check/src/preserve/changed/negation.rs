@@ -55,6 +55,20 @@ const DEFINITE: &[&str] = &[
 /// 'a director has not signed' against 'no director has signed'.
 const INDEFINITE: &[&str] = &["a", "an", "some", "one"];
 
+/// Words a reworded negation may add or drop and still say the same: 'not ever', 'made no
+/// claim', 'isn't anything', 'and' to a semicolon; also 'time', 'stage' and 'point' after 'no'
+/// or 'any'.
+const REWORDING: &[&str] = &[
+    "ever", "anything", "anyone", "anybody", "made", "make", "makes", "and",
+];
+
+/// Pronouns, which name a party: an edit may drop one for a name ('his home office' to 'a home
+/// office') but not add one the original lacks ('his invoice' to 'her invoice').
+const PRONOUNS: &[&str] = &[
+    "i", "me", "my", "mine", "we", "us", "our", "ours", "you", "your", "yours", "he", "him", "his",
+    "she", "her", "hers", "it", "its", "they", "them", "their", "theirs",
+];
+
 /// A negation word, the qualifiers beside it, the next word and its clause's content words.
 pub(super) struct Negation {
     word: String,
@@ -153,12 +167,54 @@ fn same_negations(o: &Sentence, group: &[&Sentence]) -> bool {
     })
 }
 
+/// A sentence's content words other than negation words and `REWORDING`, each cut to a crude
+/// stem, so 'charged' and 'charge' or "director's" and 'directors' match, and its pronouns.
+fn stems(s: &Sentence) -> HashSet<String> {
+    let at_no_time = |i: usize| {
+        matches!(s.meaning[i].as_str(), "time" | "stage" | "point")
+            && i.checked_sub(1)
+                .is_some_and(|p| matches!(s.meaning[p].as_str(), "no" | "any"))
+    };
+    let words: Vec<String> = (0..s.meaning.len())
+        .filter(|&i| !at_no_time(i))
+        .map(|i| s.meaning[i].clone())
+        .collect();
+    let pronouns = words
+        .iter()
+        .filter(|w| PRONOUNS.contains(&w.as_str()))
+        .cloned();
+    content(&words)
+        .into_iter()
+        .filter(|w| {
+            ![NEGATORS, REWORDING, PRONOUNS]
+                .iter()
+                .any(|set| set.contains(w))
+        })
+        .map(|w| {
+            let w = w.strip_suffix("'s").unwrap_or(w);
+            ["ing", "ed", "es", "s", "e"]
+                .iter()
+                .find_map(|end| w.strip_suffix(end))
+                .unwrap_or(w)
+                .to_string()
+        })
+        .chain(pronouns)
+        .collect()
+}
+
 /// When each sentence of the original denies what the edit sentences that pair with it deny
 /// (`same_negations`) and no new sentence has a negation, 'not' to 'no' is no change: then one
-/// item to check for each sentence whose negation words changed. `None` otherwise, when each
-/// negation word counts on its own.
+/// item to check for each sentence whose negation words changed. A sentence whose negation words
+/// changed must also keep each of its other content words and pronouns (a pronoun may give way to
+/// a name) and add none but those of an original sentence merged into it, so the rewording hides
+/// no other change, such as another party, amount or date.
+/// `None` otherwise, when each negation word counts on its own.
 pub(in crate::preserve) fn negation_forms(original: &str, edited: &str) -> Option<Vec<String>> {
     let p = Pairing::new(original, edited);
+    let merged: HashSet<String> = (0..p.original.len())
+        .filter(|&i| p.group(i).is_empty())
+        .flat_map(|i| stems(&p.original[i]))
+        .collect();
     let new_ones = p
         .edited
         .iter()
@@ -182,11 +238,23 @@ pub(in crate::preserve) fn negation_forms(original: &str, edited: &str) -> Optio
             forms(o.negations.iter().collect()),
             forms(group.iter().flat_map(|e| &e.negations).collect()),
         );
-        if was != now
-            && let Some(e) = group.iter().find(|e| !e.negations.is_empty())
-        {
-            out.push(format!("'{was}' to '{now}' in {}", quote(&e.text)));
+        if was == now {
+            continue;
         }
+        let (own, kept): (HashSet<String>, HashSet<String>) =
+            (stems(o), group.iter().flat_map(|e| stems(e)).collect());
+        let lost = own
+            .iter()
+            .any(|w| !kept.contains(w) && !PRONOUNS.contains(&w.as_str()));
+        if lost || kept.iter().any(|w| !own.contains(w) && !merged.contains(w)) {
+            return None;
+        }
+        out.extend(
+            group
+                .iter()
+                .find(|e| !e.negations.is_empty())
+                .map(|e| format!("'{was}' to '{now}' in {}", quote(&e.text))),
+        );
     }
     Some(out)
 }

@@ -35,6 +35,7 @@ const CLEAN: &[&str] = &[
     "Each member gets a healthcare plan.",
     "The Bureau of Meteorology (BOM) issued 2 warnings.",
     "- **Keep:** a single bold label.",
+    "Movers unpack the boxes whilst the dunes form an ever-changing landscape.",
 ];
 
 /// One planted fault: the rule it must trigger, a clean fragment and its faulty form.
@@ -92,6 +93,11 @@ const SEEDS: &[(&str, &str, &str)] = &[
         "to the review, not just a quick look but a full audit.",
     ),
     (
+        "staged-contrast",
+        "Andy wrote to the state senate every week for 6 years.",
+        "Not a letter, not a call, but a petition went to the senate.",
+    ),
+    (
         "reveal-question",
         "Two reviewers checked",
         "The result? Two reviewers checked",
@@ -110,6 +116,26 @@ const SEEDS: &[(&str, &str, &str)] = &[
         "bold-label",
         "Bring the logs, metrics and traces to the review.",
         "- **Logs:** bring them.\n- **Metrics:** bring them.\n- **Traces:** bring them.",
+    ),
+    (
+        "ai-vocabulary",
+        "analysed the results",
+        "delved into the results",
+    ),
+    (
+        "ai-vocabulary",
+        "Each member gets a healthcare plan.",
+        "Each member gets a holistic approach to healthcare.",
+    ),
+    (
+        "ai-vocabulary",
+        "to the review.",
+        "to the review, which underscores the need for traces.",
+    ),
+    (
+        "signposting",
+        "Each member gets a healthcare plan.",
+        "Moreover, the meeting ran long.\n\nFurthermore, it could have been an email.",
     ),
     ("hyphen", "the program", "the open-source program"),
     ("hyphen", "left for the centre", "e-mailed the centre"),
@@ -423,8 +449,10 @@ const HUMAN_CORPUS_CEILING: usize = 2246;
 /// added 8 human uses on 4 November ('could potentially' 5 times, 'can potentially' twice,
 /// 'may potentially' once). The document rules added 18 on 8 November: 14 acronyms used
 /// before their definition and 4 compounds written both ways ('re-use', 'co-operation',
-/// 'well-being' and 'socio-economic').
-const HUMAN_CORPUS_ADVISORY_CEILING: usize = 67;
+/// 'well-being' and 'socio-economic'). The vocabulary and signposting rules added 26 on
+/// 6 December: 'underscores the need' once, and 25 paragraphs that open with a transition such
+/// as 'Moreover,' after an earlier paragraph of the same report did.
+const HUMAN_CORPUS_ADVISORY_CEILING: usize = 93;
 /// AI-tell findings at calibration, all human uses: 'it is important to note' 3 times,
 /// 'innovative', 'deep dive', 'not just X, but Y' and 'time-frame'.
 const HUMAN_CORPUS_TELL_CEILING: usize = 7;
@@ -594,6 +622,10 @@ const CORRECTED: &[(&str, &str)] = &[
     ),
     ("ai-placeholder", "The final total is $412."),
     ("chat-filler", "Define the checks before coding."),
+    (
+        "signposting",
+        "Moreover, the meeting ran long.\n\nIt could have been an email.",
+    ),
     ("broken-link", "Each member gets a [plan](Cargo.toml)."),
     (
         "reference-shape",
@@ -713,9 +745,6 @@ fn configure(rule: &Rule) -> String {
         changes[..1].make_ascii_uppercase();
         let _ = write!(text, "{changes}. ");
     }
-    let multi_line = SEEDS
-        .iter()
-        .any(|(r, _, to)| *r == rule.name && to.contains('\n'));
     let _ = if id == RuleId::UnusedSuppression {
         write!(
             text,
@@ -727,10 +756,12 @@ fn configure(rule: &Rule) -> String {
             text,
             "`--disable {0}` turns it off, and `<!-- laconic-check-disable-next-line {0} -->` silences it on the next non-blank line{1}",
             rule.name,
-            if multi_line {
-                ". A run is reported on its third bullet, so put the comment directly before that bullet: above the list it silences nothing and is itself reported as `unused-suppression`."
-            } else {
-                "."
+            match id {
+                RuleId::BoldLabel =>
+                    ". A run is reported on its third bullet, so put the comment directly before that bullet: above the list it silences nothing and is itself reported as `unused-suppression`.",
+                RuleId::Signposting =>
+                    ". A document is reported at its second such paragraph and each one after, so put the comment directly before that paragraph: above the first it silences nothing and is itself reported as `unused-suppression`.",
+                _ => ".",
             }
         )
     };

@@ -54,6 +54,8 @@ Not generated, and why:
 | `acronym-before-definition` | It compares uses and definitions across the document |
 | `unglossed-term` | It checks whether each unfamiliar acronym is glossed earlier in the document |
 | `bold-label` | It counts consecutive list items |
+| `ai-vocabulary` | It checks the words after each phrase and the rest of its sentence for literal uses |
+| `signposting` | It compares the openings of the document's paragraphs |
 | `unanchored-magnitude` | It checks the surrounding sentence for citations, denominators, links or timeframes |
 | `unattributed-superlative` | It checks the surrounding sentence for a baseline or named source |
 | `unnamed-evidence` | It checks the surrounding sentence for a named source or citation |

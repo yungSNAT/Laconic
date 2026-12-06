@@ -261,11 +261,23 @@ rules! {
         None,
         "3 or more bullets in a row that open with a bold label, such as '**Cause:**'.",
     ),
+    AiVocabulary = advisory(
+        "ai-vocabulary",
+        Confidence::Medium,
+        None,
+        "Vocabulary current models favour where a plain word would do: 'delve', a figurative 'unpack' ('unpack what this means'), 'synergies', a 'holistic approach', 'navigate the complexities', an 'ever-changing landscape', 'this signals', 'underscores the need', 'leverage our', 'lean into our', 'foster a culture' and 'powerfully' before a verb such as 'demonstrates'. Literal uses pass: 'unpack the boxes', 'cost synergies', 'leverage our balance sheet with a loan', dunes that form an ever-changing landscape and a process that signals a handler.",
+    ),
+    Signposting = advisory(
+        "signposting",
+        Confidence::Medium,
+        None,
+        "2 or more paragraphs in one document that open with a transition: 'Moreover,', 'Furthermore,', 'Additionally,', 'Notably,', 'Importantly,', 'That said,' or 'Let's take a look at'. Each paragraph after the first is reported; one alone passes.",
+    ),
     StagedContrast = rule(
         "staged-contrast",
         Confidence::Medium,
         None,
-        "Staged contrasts: 'it's not X, it's Y' and 'not just X but Y'.",
+        "Staged contrasts: 'it's not X, it's Y', 'not just X but Y' and a sentence that lists negations, as in 'Not a hobby, not a job, but a calling'.",
     ),
     RevealQuestion = rule(
         "reveal-question",
@@ -539,6 +551,137 @@ pub const STACKED_HEDGES: &[&str] = &[
     "might conceivably",
     "might arguably",
     "can potentially",
+];
+
+/// Vocabulary current models favour where a plain word would do, each with the words that must
+/// follow it (none: any) and the words whose presence in its sentence marks a literal use.
+/// Matched as whole words, so 'unpack the boxes', 'cost synergies', 'leverage our balance sheet'
+/// and the dunes' 'ever-changing landscape' pass. Advisory, as people use some of them too.
+pub const AI_VOCABULARY: &[(&str, &[&str], &[&str])] = &[
+    ("delve", &[], &[]),
+    ("delves", &[], &[]),
+    ("delved", &[], &[]),
+    ("delving", &[], &[]),
+    ("unpack", UNPACKED, &[]),
+    ("unpacks", UNPACKED, &[]),
+    ("unpacked", UNPACKED, &[]),
+    ("unpacking", UNPACKED, &[]),
+    ("synergy", &[], LITERAL_SYNERGY),
+    ("synergies", &[], LITERAL_SYNERGY),
+    ("holistic", HOLISTIC, &[]),
+    ("holistically", &[], &[]),
+    ("navigate the", COMPLEXITIES, &[]),
+    ("navigates the", COMPLEXITIES, &[]),
+    ("navigated the", COMPLEXITIES, &[]),
+    ("navigating the", COMPLEXITIES, &[]),
+    ("ever-changing landscape", &[], TERRAIN),
+    ("ever-evolving landscape", &[], TERRAIN),
+    ("ever-shifting landscape", &[], TERRAIN),
+    ("ever changing landscape", &[], TERRAIN),
+    ("ever evolving landscape", &[], TERRAIN),
+    ("this signals", &[], LITERAL_SIGNALS),
+    ("underscore the", NEEDS, &[]),
+    ("underscores the", NEEDS, &[]),
+    ("underscored the", NEEDS, &[]),
+    ("underscoring the", NEEDS, &[]),
+    ("leverage our", &[], LITERAL_LEVERAGE),
+    ("leverages our", &[], LITERAL_LEVERAGE),
+    ("leveraged our", &[], LITERAL_LEVERAGE),
+    ("leveraging our", &[], LITERAL_LEVERAGE),
+    ("lean into", POSSESSIVES, &[]),
+    ("leans into", POSSESSIVES, &[]),
+    ("leaning into", POSSESSIVES, &[]),
+    ("foster a culture", &[], &[]),
+    ("fostering a culture", &[], &[]),
+    ("powerfully", EMPHASISED, &[]),
+];
+
+/// What a figurative 'unpack' takes; a literal one unpacks boxes, bags and archives.
+const UNPACKED: &[&str] = &[
+    "what",
+    "why",
+    "how",
+    "this.",
+    "this,",
+    "that.",
+    "the implications",
+    "the meaning",
+    "the idea",
+    "the ideas",
+    "the concept",
+    "the nuances",
+];
+const LITERAL_SYNERGY: &[&str] = &["cost", "revenue", "drug", "drugs", "dose"];
+const HOLISTIC: &[&str] = &[
+    "approach",
+    "view",
+    "perspective",
+    "solution",
+    "solutions",
+    "strategy",
+    "framework",
+    "understanding",
+    "way",
+];
+const COMPLEXITIES: &[&str] = &["complexities", "complexity", "intricacies"];
+/// Words that make a landscape real.
+const TERRAIN: &[&str] = &[
+    "dune", "dunes", "sand", "coast", "river", "rivers", "desert", "outback", "glacier", "valley",
+    "hills", "erosion", "tide", "tides", "wetland", "wetlands",
+];
+/// Words that make 'signals' a signal: a trade or a process sends one.
+const LITERAL_SIGNALS: &[&str] = &[
+    "buy",
+    "sell",
+    "trade",
+    "handler",
+    "process",
+    "thread",
+    "interrupt",
+    "kernel",
+    "receiver",
+    "voltage",
+    "sensor",
+    "circuit",
+];
+const NEEDS: &[&str] = &["need", "importance", "urgency"];
+/// Words that make 'leverage' borrowing.
+const LITERAL_LEVERAGE: &[&str] = &[
+    "balance sheet",
+    "debt",
+    "loan",
+    "loans",
+    "borrowing",
+    "margin",
+];
+const POSSESSIVES: &[&str] = &["our", "your", "their", "its"];
+const EMPHASISED: &[&str] = &[
+    "demonstrates",
+    "demonstrate",
+    "shows",
+    "show",
+    "illustrates",
+    "underscores",
+    "highlights",
+    "captures",
+    "conveys",
+    "reflects",
+    "reshapes",
+    "transforms",
+    "reinforces",
+    "reminds",
+    "signals",
+];
+
+/// Transitions that open a paragraph and that the order of paragraphs usually already shows.
+pub const SIGNPOSTS: &[&str] = &[
+    "moreover,",
+    "furthermore,",
+    "additionally,",
+    "notably,",
+    "importantly,",
+    "that said,",
+    "let's take a look at",
 ];
 
 /// Unnecessary hyphens: set phrases the house writes open and established compounds
@@ -1800,11 +1943,33 @@ struct Document {
     term_used: HashMap<String, (usize, usize)>,
     /// Link targets and reference links, for `broken-anchor` and `broken-link`.
     links: links::Links,
+    /// Where each paragraph that opens with a transition in SIGNPOSTS opens, and its opener.
+    signposts: Vec<((usize, usize), String)>,
 }
 
 impl Document {
     /// Records one masked paragraph; `at` maps a 1-based column to its line and column.
     fn collect(&mut self, masked: &[char], at: impl Fn(usize) -> (usize, usize)) {
+        // A list marker, heading mark or item number before the first word is not the opener.
+        let lead = masked
+            .iter()
+            .take_while(|c| c.is_whitespace() || c.is_ascii_digit() || "-*+#.)".contains(**c))
+            .count();
+        let head: String = masked[lead..]
+            .iter()
+            .take(24)
+            .map(|&c| {
+                if c == '\u{2019}' {
+                    '\''
+                } else {
+                    c.to_ascii_lowercase()
+                }
+            })
+            .collect();
+        if let Some(opener) = SIGNPOSTS.iter().find(|o| head.starts_with(**o)) {
+            let written = masked[lead..lead + opener.len()].iter().collect();
+            self.signposts.push((at(lead + 1), written));
+        }
         let mut k = 0;
         // The end of the whitespace-delimited token holding the current word, and whether that
         // token is an address. Each token is tested once, however many words it holds.
@@ -1874,6 +2039,18 @@ impl Document {
     /// The findings that need the whole document, in line and column order.
     fn findings(&self, include_opt_in: bool) -> Vec<Finding> {
         let mut found = Vec::new();
+        if let [(first, _), later @ ..] = self.signposts.as_slice() {
+            found.extend(later.iter().map(|((line, column), opener)| Finding {
+                line: *line,
+                column: *column,
+                rule: RuleId::Signposting.into(),
+                message: format!(
+                    "'{opener}' opens this paragraph, and a transition opens the one on line {} (advisory); cut each connector the order already shows",
+                    first.0
+                ),
+                fix: None,
+            }));
+        }
         for (word, &hyphenated) in &self.words {
             let Some((a, b)) = word.split_once('-') else {
                 continue;
@@ -2398,6 +2575,41 @@ fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
             from = end;
         }
     }
+    for &(phrase, next, literal) in AI_VOCABULARY {
+        let mut from = 0;
+        while let Some(pos) = plain[from..].find(phrase) {
+            let at = from + pos;
+            let end = at + phrase.len();
+            from = end;
+            let rest = plain[end..].trim_start();
+            let sentence_start = plain[..at].rfind(['.', '!', '?']).map_or(0, |p| p + 1);
+            let sentence_end = plain[end..]
+                .find(['.', '!', '?'])
+                .map_or(plain.len(), |p| end + p);
+            // The word that must follow, if any, joins the phrase the message quotes.
+            let follows = if next.is_empty() {
+                Some(phrase.to_owned())
+            } else {
+                next.iter()
+                    .find(|word| opens_with_word(rest, word))
+                    .map(|word| format!("{phrase} {}", word.trim_end_matches(['.', ','])))
+            };
+            let whole = !plain[..at].ends_with(|c: char| c.is_alphanumeric())
+                && !plain[end..].starts_with(|c: char| c.is_alphanumeric());
+            let literal = literal
+                .iter()
+                .any(|word| has_word(&plain[sentence_start..sentence_end], word));
+            if let Some(quoted) = follows.filter(|_| whole && !literal) {
+                findings.push(Finding {
+                    line,
+                    column: plain[..at].chars().count() + 1,
+                    rule: RuleId::AiVocabulary.into(),
+                    message: format!("'{quoted}' (advisory); say what happens in plain words"),
+                    fix: None,
+                });
+            }
+        }
+    }
     for (hyphenated, house, suffixes) in HYPHENATED_FORMS {
         let mut from = 0;
         while let Some(pos) = plain[from..].find(hyphenated) {
@@ -2740,6 +2952,15 @@ fn check_structure(masked: &[char], plain: &str, line: usize, findings: &mut Vec
 /// only with an 'it's' turn, so 'If it is not listed, it is excluded' and 'This is not
 /// a firm rule, but one example' are not findings.
 fn staged_contrast(sentence: &str, lead: usize) -> Option<usize> {
+    // Negative listing: a sentence that opens 'Not X' and lists a second negation ('Not a
+    // hobby, not a job, but a calling') or alternatives before a turn ('Not this, or this, but
+    // that'). 'Not only ... but' is ordinary formal English.
+    if let Some(rest) = sentence[lead..].strip_prefix("not ")
+        && !rest.starts_with("only ")
+        && (rest.contains(", not ") || (rest.contains(", or ") && rest.contains(" but ")))
+    {
+        return Some(lead);
+    }
     for (index, opener) in CONTRAST_OPENERS.iter().enumerate() {
         let sentence_start_only =
             index >= CONTRAST_OPENERS.iter().position(|o| *o == "it's not ")?;
@@ -2765,6 +2986,19 @@ fn staged_contrast(sentence: &str, lead: usize) -> Option<usize> {
         }
     }
     None
+}
+
+/// True when `text` opens with `word` as a whole word.
+fn opens_with_word(text: &str, word: &str) -> bool {
+    text.strip_prefix(word)
+        .is_some_and(|rest| !rest.starts_with(|c: char| c.is_alphanumeric()))
+}
+
+/// True when `word` occurs in `text` as a whole word.
+fn has_word(text: &str, word: &str) -> bool {
+    text.match_indices(word).any(|(at, _)| {
+        !text[..at].ends_with(|c: char| c.is_alphanumeric()) && opens_with_word(&text[at..], word)
+    })
 }
 
 /// True when position `at` opens a sentence or the line, not a clause after ':' or ';'.
@@ -4339,6 +4573,106 @@ mod tests {
         assert_eq!(of(RuleId::StackedHedge, "It could possibly rain.").len(), 1);
         assert!(of(RuleId::StackedHedge, "Itcould possibly rain.").is_empty());
         assert!(of(RuleId::StackedHedge, "It could possiblyx rain.").is_empty());
+    }
+
+    #[test]
+    fn flags_favoured_vocabulary_and_passes_literal_uses() {
+        let found = |text: &str| -> Vec<String> {
+            of(RuleId::AiVocabulary, text)
+                .into_iter()
+                .map(|(_, column, message)| format!("{column} {message}"))
+                .collect()
+        };
+        assert!(RuleId::AiVocabulary.rule().advisory);
+        assert_eq!(
+            found("We delved into it. Let's unpack this. They navigate the complexities."),
+            [
+                "4 'delved' (advisory); say what happens in plain words",
+                "26 'unpack this' (advisory); say what happens in plain words",
+                "44 'navigate the complexities' (advisory); say what happens in plain words",
+            ]
+        );
+        for flagged in [
+            "Unpacking what it means takes time.",
+            "Synergies follow.",
+            "Take a holistic approach.",
+            "Plan holistically.",
+            "In an ever-changing landscape, plan.",
+            "This signals a shift.",
+            "It underscores the need for care.",
+            "Leveraging our learnings helps.",
+            "We lean into our strengths.",
+            "Foster a culture of care.",
+            "The chart powerfully demonstrates it.",
+        ] {
+            assert_eq!(found(flagged).len(), 1, "{flagged}");
+        }
+        for literal in [
+            "Unpack the boxes and the archive.",
+            "Cost synergies of $4 million.",
+            "A holistic legal sphere.",
+            "The dunes form an ever-changing landscape.",
+            "When a child exits, this signals the handler.",
+            "Python underscores the name.",
+            "We leverage our balance sheet with a loan.",
+            "Lean into the wind.",
+            "A powerfully built horse.",
+            "Undelved and delveless stay.",
+            "Avoid 'delve' and `synergies` in reports.",
+        ] {
+            assert!(found(literal).is_empty(), "{literal}: {:?}", found(literal));
+        }
+    }
+
+    #[test]
+    fn flags_a_sentence_that_lists_negations() {
+        assert_eq!(
+            rules("Not a hobby, not a job, but a calling."),
+            ["staged-contrast"]
+        );
+        assert_eq!(
+            rules("We tried. Not this, or that, but the other."),
+            ["staged-contrast"]
+        );
+        for clean in [
+            "Not only the fee, not the levy, rose.",
+            "Not all members voted, but most paid.",
+            "Not this, or that, either.",
+            "We did not stop, not once.",
+        ] {
+            assert!(rules(clean).is_empty(), "{clean}: {:?}", rules(clean));
+        }
+    }
+
+    #[test]
+    fn flags_transitions_opening_2_or_more_paragraphs() {
+        assert!(RuleId::Signposting.rule().advisory);
+        assert_eq!(
+            of(
+                RuleId::Signposting,
+                "Moreover, it rained.\n\nIt cleared.\n\n- Furthermore, it snowed.\n\n1. Let\u{2019}s take a look at hail."
+            ),
+            [
+                (
+                    5,
+                    3,
+                    "'Furthermore,' opens this paragraph, and a transition opens the one on line 1 (advisory); cut each connector the order already shows".to_owned()
+                ),
+                (
+                    7,
+                    4,
+                    "'Let\u{2019}s take a look at' opens this paragraph, and a transition opens the one on line 1 (advisory); cut each connector the order already shows".to_owned()
+                ),
+            ]
+        );
+        for clean in [
+            "That said, it rained.\n\nIt cleared.",
+            "Moreover, it rained.\n\n> Furthermore, it snowed.\n\n```\nNotably, code.\n```",
+            "Moreover, it rained, and moreover, it snowed.\n\nIt cleared. Furthermore, it hailed.",
+            "Moreover, it rained.\n\n`Importantly`, it is code.",
+        ] {
+            assert!(of(RuleId::Signposting, clean).is_empty(), "{clean}");
+        }
     }
 
     #[test]

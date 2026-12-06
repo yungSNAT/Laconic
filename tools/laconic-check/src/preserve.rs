@@ -314,7 +314,9 @@ pub struct Report {
 /// `loose` is `--loose`: a lost word of `CHECK_WORDS` is listed to check, as a lost name is, and
 /// does not fail. A swap such as 'all' to 'some' also adds a word, which `--strict` fails on.
 pub fn report(original: &str, edited: &str, loose: bool) -> Report {
-    let mut missing = missing(original, edited);
+    let negations = negation_checks(original, edited);
+    let balanced = negations.is_some();
+    let mut missing = only_in(original, edited, |had, has| (had, has), balanced);
     let mut loosened = Vec::new();
     if loose && let Some(words) = missing.remove("meaning word") {
         let (check, fail): (Vec<String>, Vec<String>) =
@@ -324,7 +326,7 @@ pub fn report(original: &str, edited: &str, loose: bool) -> Report {
             missing.insert("meaning word", fail);
         }
     }
-    let added = added(original, edited);
+    let added = only_in(edited, original, |had, has| (has, had), balanced);
     let mut changed = changed(original, edited);
     // Under `--loose` a narrowed quantifier is listed to check, as a lost one is.
     let narrowed = if loose {
@@ -355,6 +357,7 @@ pub fn report(original: &str, edited: &str, loose: bool) -> Report {
             .iter()
             .map(|item| format!("check quantifier: {item}")),
     );
+    lines.extend(negations.unwrap_or_default());
     // Like a lost name, a possible reversal is advice and never fails.
     lines.extend(
         reversal::reversals(&split_code(original).1, &split_code(edited).1)
@@ -408,10 +411,23 @@ fn share(before: usize, after: usize) -> u128 {
     (after * 100 + before / 2) / before
 }
 
-/// Items the original had and the edit lost. Negation words count as one class when each
-/// sentence keeps its number of them, so 'did not have' to 'no' loses nothing.
+/// `check negation` lines when negation words count as one class: each sentence denies what
+/// its matching sentences of the edit deny, with the same qualifiers ('not all', 'never') in the
+/// same clause, so 'did not have' to 'no' loses nothing but is listed to check. `None` when
+/// each negation word counts on its own.
+pub fn negation_checks(original: &str, edited: &str) -> Option<Vec<String>> {
+    changed::negation_forms(original, edited).map(|items| {
+        items
+            .into_iter()
+            .map(|item| format!("check negation: {item}"))
+            .collect()
+    })
+}
+
+/// Items the original had and the edit lost. Negation words count as one class as
+/// `negation_checks` says.
 pub fn missing(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<String>> {
-    let balanced = changed::negation_balanced(original, edited);
+    let balanced = changed::negation_forms(original, edited).is_some();
     only_in(original, edited, |had, has| (had, has), balanced)
 }
 
@@ -419,7 +435,7 @@ pub fn missing(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<Strin
 /// Numbers, quantities, months, code, URLs and quotations count as added only when the value is
 /// new, not when an existing one repeats; a meaning word counts when it appears more often.
 pub fn added(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<String>> {
-    let balanced = changed::negation_balanced(original, edited);
+    let balanced = changed::negation_forms(original, edited).is_some();
     only_in(edited, original, |had, has| (has, had), balanced)
 }
 

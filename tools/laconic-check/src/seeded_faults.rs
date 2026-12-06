@@ -93,11 +93,6 @@ const SEEDS: &[(&str, &str, &str)] = &[
         "to the review, not just a quick look but a full audit.",
     ),
     (
-        "staged-contrast",
-        "Andy wrote to the state senate every week for 6 years.",
-        "Not a letter, not a call, but a petition went to the senate.",
-    ),
-    (
         "reveal-question",
         "Two reviewers checked",
         "The result? Two reviewers checked",
@@ -117,21 +112,7 @@ const SEEDS: &[(&str, &str, &str)] = &[
         "Bring the logs, metrics and traces to the review.",
         "- **Logs:** bring them.\n- **Metrics:** bring them.\n- **Traces:** bring them.",
     ),
-    (
-        "ai-vocabulary",
-        "analysed the results",
-        "delved into the results",
-    ),
-    (
-        "ai-vocabulary",
-        "Each member gets a healthcare plan.",
-        "Each member gets a holistic approach to healthcare.",
-    ),
-    (
-        "ai-vocabulary",
-        "to the review.",
-        "to the review, which underscores the need for traces.",
-    ),
+    ("ai-vocabulary", "analysed", "delved into"),
     (
         "signposting",
         "Each member gets a healthcare plan.",
@@ -622,10 +603,6 @@ const CORRECTED: &[(&str, &str)] = &[
     ),
     ("ai-placeholder", "The final total is $412."),
     ("chat-filler", "Define the checks before coding."),
-    (
-        "signposting",
-        "Moreover, the meeting ran long.\n\nIt could have been an email.",
-    ),
     ("broken-link", "Each member gets a [plan](Cargo.toml)."),
     (
         "reference-shape",

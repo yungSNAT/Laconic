@@ -321,9 +321,9 @@ Vocabulary current models favour where a plain word would do: 'delve', a figurat
 
 Fails `lint`: no (advisory). Style Manual: no basis. Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 1 of 75 held out (1 finding) and 0 of 75 for calibration.
 
-Examples: `delved into the results`, `Each member gets a holistic approach to healthcare.`, `to the review, which underscores the need for traces.`.
+Example: `delved into`.
 
-Passes: `analysed the results`.
+Passes: `analysed`.
 
 `--disable ai-vocabulary` turns it off, and `<!-- laconic-check-disable-next-line ai-vocabulary -->` silences it on the next non-blank line.
 
@@ -341,13 +341,7 @@ Moreover, the meeting ran long.
 Furthermore, it could have been an email.
 ```
 
-Passes:
-
-```markdown
-Moreover, the meeting ran long.
-
-It could have been an email.
-```
+Passes: `Each member gets a healthcare plan.`.
 
 `--disable signposting` turns it off, and `<!-- laconic-check-disable-next-line signposting -->` silences it on the next non-blank line. A document is reported at its second such paragraph and each one after, so put the comment directly before that paragraph: above the first it silences nothing and is itself reported as `unused-suppression`.
 
@@ -357,7 +351,7 @@ Staged contrasts: 'it's not X, it's Y', 'not just X but Y' and a sentence that l
 
 Fails `lint`: yes. Style Manual: no basis. Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 2 of 75 held out (2 findings) and 6 of 75 for calibration.
 
-Examples: `It's not a log review, it's a trace review.`, `to the review, not just a quick look but a full audit.`, `Not a letter, not a call, but a petition went to the senate.`.
+Examples: `It's not a log review, it's a trace review.`, `to the review, not just a quick look but a full audit.`.
 
 Passes: `Bring the logs, metrics and traces to the review.`.
 

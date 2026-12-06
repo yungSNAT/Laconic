@@ -33,6 +33,14 @@ const NOT_GENERATED: &[(&str, &str)] = &[
     ),
     ("bold-label", "counts consecutive list items"),
     (
+        "ai-vocabulary",
+        "checks the words after each phrase and the rest of its sentence for literal uses",
+    ),
+    (
+        "signposting",
+        "compares the openings of the document's paragraphs",
+    ),
+    (
         "unanchored-magnitude",
         "checks the surrounding sentence for citations, denominators, links or timeframes",
     ),

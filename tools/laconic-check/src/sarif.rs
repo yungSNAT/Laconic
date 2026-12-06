@@ -10,6 +10,7 @@ use std::rc::Rc;
 
 use crate::lint::{Finding, ProjectRule, RULES, RULES_URL, RuleRef, SCOPE_NOTE};
 use crate::mcp::{Json, object, text};
+use crate::style_pages::{citation, relation};
 
 /// A rule's level: advisory findings are notes and the rest warnings, since a finding is a
 /// reason to look, not proof of a defect; `lint`'s exit status is the gate.
@@ -88,6 +89,23 @@ pub fn result(
     ])
 }
 
+/// A rule's help text: what it checks, the Style Manual sections behind it and its reference.
+fn help(rule: &str, checks: &str, url: &str) -> String {
+    let cited = citation(rule).map_or(String::new(), |c| format!(" {c}"));
+    format!("{checks}{cited} See {url}")
+}
+
+/// A house rule's properties: its confidence and, for a rule with a Style Manual basis,
+/// `sourceRelation`, `direct` when the cited section states the rule and `derived` when the
+/// rule is house style with the section as background.
+fn properties(rule: &str, confidence: &str) -> Vec<(&'static str, Json)> {
+    let mut properties = vec![("confidence", text(confidence))];
+    if let Some(relation) = relation(rule) {
+        properties.push(("sourceRelation", text(relation.as_str())));
+    }
+    properties
+}
+
 /// The log of one `lint` run: every house rule and project rule, then `results`. `complete`
 /// is false when a file could not be read.
 pub fn log(results: Vec<Json>, complete: bool, project: &[Rc<ProjectRule>]) -> Json {
@@ -97,7 +115,7 @@ pub fn log(results: Vec<Json>, complete: bool, project: &[Rc<ProjectRule>]) -> J
             ("id", text(rule.name)),
             ("shortDescription", message(rule.checks)),
             ("fullDescription", message(rule.checks)),
-            ("help", message(&format!("{} See {url}", rule.checks))),
+            ("help", message(&help(rule.name, rule.checks, &url))),
             ("helpUri", text(&url)),
             (
                 "defaultConfiguration",
@@ -105,7 +123,7 @@ pub fn log(results: Vec<Json>, complete: bool, project: &[Rc<ProjectRule>]) -> J
             ),
             (
                 "properties",
-                object(vec![("confidence", text(rule.confidence.as_str()))]),
+                object(properties(rule.name, rule.confidence.as_str())),
             ),
         ])
     });
@@ -228,6 +246,59 @@ fn encode(path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn help_cites_the_style_manual_only_for_a_mapped_rule() {
+        let mapped = help("em-dash", "Em dashes.", "https://x/#em-dash");
+        assert!(mapped.starts_with(
+            "Em dashes. Style Manual (derived house style: the section is background): Dashes: Em dash (https://www.stylemanual.gov.au/"
+        ));
+        assert!(mapped.ends_with(". See https://x/#em-dash"));
+        assert!(
+            help("time", "Times.", "u").starts_with(
+                "Times. Style Manual (direct: the section states the rule): Dates and time: Use numerals for times of day ("
+            )
+        );
+        assert_eq!(help("closer", "A closer.", "u"), "A closer. See u");
+    }
+
+    /// The SARIF text of a house rule's `properties`, with its confidence from the rule table.
+    fn rendered_properties(name: &str) -> String {
+        let confidence = RULES
+            .iter()
+            .find(|r| r.name == name)
+            .map(|r| r.confidence.as_str())
+            .unwrap_or("missing");
+        crate::mcp::to_string(&object(properties(name, confidence)))
+    }
+
+    #[test]
+    fn a_mapped_rule_says_whether_its_style_manual_section_states_it() {
+        assert_eq!(
+            rendered_properties("em-dash"),
+            format!(
+                r#"{{"confidence":"{}","sourceRelation":"derived"}}"#,
+                RULES
+                    .iter()
+                    .find(|r| r.name == "em-dash")
+                    .unwrap()
+                    .confidence
+                    .as_str()
+            )
+        );
+        assert!(rendered_properties("date").ends_with(r#","sourceRelation":"direct"}"#));
+        assert!(!rendered_properties("word-choice").contains("sourceRelation"));
+        assert!(!rendered_properties("closer").contains("sourceRelation"));
+    }
+
+    #[test]
+    fn the_log_carries_each_mapped_rules_relation() {
+        let text = crate::mcp::to_string(&log(Vec::new(), true, &[]));
+        let derived = rendered_properties("em-dash");
+        assert!(text.contains(&format!(r#""properties":{derived}"#)));
+        let plain = rendered_properties("word-choice");
+        assert!(text.contains(&format!(r#""properties":{plain}"#)));
+    }
 
     #[test]
     fn a_path_becomes_a_uri_reference() {

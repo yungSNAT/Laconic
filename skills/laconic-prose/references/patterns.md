@@ -4,7 +4,7 @@ Apply these patterns in context using the meaning, voice and protected text rule
 
 ## Words to inspect
 
-Current models favour these; inspect them first: load-bearing, carries (meaning holds or conveys), anchor (figurative), fires (meaning triggers, outside platform terms), earns its keep, quietly, landscape, surface (as a verb for show), genuinely, real, actual, crisp, sharp, robust (outside statistics), nuanced, innovative.
+Current models favour these; inspect them first: load-bearing, carries (meaning holds or conveys), anchor (figurative), fires (meaning triggers, outside platform terms), earns its keep, quietly, landscape, surface (as a verb for show), genuinely, real, actual, crisp, sharp, robust (outside statistics), nuanced, innovative, signals (as a verb for suggests), synergies, holistic, powerfully.
 
 The older list still applies but is now rarer in agent output: delve, foster, leverage, utilize, facilitate, empower, streamline, robust, cutting-edge, paradigm shift, game changer, this is huge, this changes everything, tapestry, realm, beacon, multifaceted, meticulous, intricate, paramount, transformative, elevate, embark, supercharge, harness, ever-evolving.
 

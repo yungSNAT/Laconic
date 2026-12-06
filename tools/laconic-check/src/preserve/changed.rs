@@ -204,6 +204,27 @@ fn ref_end(chars: &[char], open: usize) -> Option<usize> {
     None
 }
 
+fn is_footnote_marker(inner: &str) -> bool {
+    let mut text = String::new();
+    let mut in_tag = false;
+    for c in inner.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => text.push(c),
+            _ => {}
+        }
+    }
+    let bare = text
+        .trim()
+        .trim_matches(|c| matches!(c, '[' | ']' | '(' | ')'));
+    !bare.is_empty()
+        && (bare.chars().all(|c| c.is_ascii_digit())
+            || bare
+                .chars()
+                .all(|c| matches!(c, '*' | '\u{2020}' | '\u{2021}' | '\u{00a7}' | '\u{00b6}')))
+}
+
 fn html_markup_end(chars: &[char], i: usize) -> Option<usize> {
     let closing = chars.get(i + 1) == Some(&'/');
     let mut j = i + 1 + usize::from(closing);
@@ -240,7 +261,9 @@ fn html_markup_end(chars: &[char], i: usize) -> Option<usize> {
                 if !closing && matches!(name.as_str(), "sup" | "sub") {
                     let close_tag = format!("</{name}>");
                     let rest: String = chars[tag_end..].iter().collect();
-                    if let Some(pos) = rest.to_ascii_lowercase().find(&close_tag) {
+                    if let Some(pos) = rest.to_ascii_lowercase().find(&close_tag)
+                        && is_footnote_marker(&rest[..pos])
+                    {
                         return Some(tag_end + rest[..pos].chars().count() + close_tag.len());
                     }
                 }
@@ -775,6 +798,40 @@ mod tests {
         assert_eq!(
             unwrap_markup("[a][unclosed <span title"),
             "[a][unclosed <span title"
+        );
+        // S1: only footnote markers inside <sup>/<sub> are stripped; party names stay visible.
+        assert_eq!(
+            changed(
+                "We paid Mr <sup>Smith</sup> $30 on 3 May.",
+                "We paid Mr <sup>Jones</sup> $30 on 3 May."
+            )["name"],
+            ["'Mr Smith' to 'Mr Jones'"]
+        );
+        assert_eq!(
+            changed(
+                "We paid Mr <sub>Smith</sub> $30 on 3 May.",
+                "We paid Mr <sub>Jones</sub> $30 on 3 May."
+            )["name"],
+            ["'Mr Smith' to 'Mr Jones'"]
+        );
+        assert!(
+            changed(
+                "We paid Kauri<sup>[1]</sup> Lane on 3 May.",
+                "We paid Kauri<sup><a href=\"#fn1\">2</a></sup> Lane on 3 May."
+            )
+            .is_empty()
+        );
+        assert_eq!(
+            shown("We paid Kauri<sup>*</sup> Lane on 3 May."),
+            ["Kauri Lane"]
+        );
+        // I1: Unicode names nested inside Markdown/HTML markup stay whole across boundaries.
+        assert_eq!(
+            changed(
+                "We paid [T\u{0101}ne](https://a.example) [<a href=\"https://b.example\">H\u{012b}ka</a>][1] on 3 May.",
+                "We paid [Aroha](https://c.example) [<span>Pat\u{0113}l</span>](https://d.example) on 3 May."
+            )["name"],
+            ["'T\u{0101}ne H\u{012b}ka' to 'Aroha Pat\u{0113}l'"]
         );
     }
 }

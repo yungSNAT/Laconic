@@ -9,6 +9,6 @@ raw:
   - '(?<=\b\d{1,2}(?i:st|nd|rd|th)\s+(?:of\s+)?)(?:(?i:january|february|march|april|june|july|august|september|october|november|december)|May|MAY)\b'
   - '|(?<=\b\d{1,2}(?i:st|nd|rd|th)?\s+)(?:(?i:january|february|march|april|june|july|august|september|october|november|december)|(?i:may))(?=,\s+\d{4}\b)'
   - '|\b(?i:january|february|march|april|june|july|august|september|october|november|december)(?=\s+\d{1,2}(?i:st|nd|rd|th)?\b(?![,.]?\d))'
-  - '|(?<![/\w.])(?:(?:0?[1-9]|[12]\d|3[01])/(?:0?[1-9]|1[0-2])|(?:0?[1-9]|1[0-2])/(?:1[3-9]|2\d|3[01]))/[12]\d{3}(?![/\w])'
+  - '|(?<![/\w.-])(?:(?:0?[1-9]|[12]\d|3[01])/(?:0?[1-9]|1[0-2])|(?:0?[1-9]|1[0-2])/(?:1[3-9]|2\d|3[01]))/[12]\d{3}(?![/\w-]|\.\w)'
   - '|(?<=\b(?i:(?:the|early|mid|late|those|these))\s+|[-\x{2013}])\d{3}0[''\x{2019}]s\b'
   - '|\b\d{3}0[''\x{2019}]s(?=[*_)\]''"]*(?:[.,;:!?]|$))'

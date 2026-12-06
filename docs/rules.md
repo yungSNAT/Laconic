@@ -195,7 +195,7 @@ Dates not written as day month year: an ordinal ('19th October'), the month firs
 
 Fails `lint`: yes. Style Manual (direct: the section states the rule): [Dates and time: Combine numerals and words for dates in body text](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/dates-and-time); [Dates and time: Don’t use an apostrophe for decades](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/dates-and-time). Human prose: 3 findings, 0.01 per 1,000 words. Outside articles: flags 6 of 75 held out (10 findings) and 7 of 75 for calibration.
 
-Examples: `on 19th October 2026`, `on 19 October, 2026`, `on October 19`, `on 28/10/2026`, `from the 21st of September`, `in the 1980's`.
+Examples: `on 19th October 2026`, `on 19 October, 2026`, `on October 19`, `on 19/10/2026`, `from the 21st of September`, `in the 1980's`.
 
 Passes: `on 19 October 2026`.
 

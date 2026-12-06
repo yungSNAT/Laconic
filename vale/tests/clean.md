@@ -37,3 +37,5 @@ The England flag 🏴󠁧󠁢󠁥󠁮󠁧󠁿 is fine.
 The marker is `oaicite`, and the `utm_source=chatgpt` tag is named in code.
 
 The office opens at ٩am, in Arabic-Indic digits.
+
+See docs/archive-28/10/2026 and version 28/10/2026.1 in the note on 19 October 2026.

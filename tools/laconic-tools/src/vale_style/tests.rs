@@ -203,3 +203,10 @@ fn writing_reports_stale_rules_and_refuses_strays() {
     assert!(run(&dir, false).unwrap_err().contains("Old.yml"));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn date_rule_skips_hyphenated_paths_and_decimal_versions() {
+    let yaml = fs::read_to_string(root().join(STYLE_DIR).join("date.yml")).unwrap();
+    assert!(yaml.contains(r"(?<![/\w.-])"));
+    assert!(yaml.contains(r"(?![/\w-]|\.\w)"));
+}

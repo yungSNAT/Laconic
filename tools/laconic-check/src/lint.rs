@@ -2882,10 +2882,12 @@ fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
         let earlier: String = lower_chars[clause_start..k].iter().collect();
         let compound_earlier = earlier.contains(" and ") || earlier.contains(" or ");
         // 'If it fails, rerun it, and report' joins 2 clauses after an introductory clause.
-        let first_word = earlier
+        let mut earlier_words = earlier
             .split(|c: char| !c.is_alphabetic())
-            .find(|w| !w.is_empty())
-            .unwrap_or("");
+            .filter(|w| !w.is_empty());
+        let first_word = earlier_words.next().unwrap_or("");
+        let second_word = earlier_words.next().unwrap_or("");
+        let noun_given = first_word == "given" && matches!(second_word, "name" | "names");
         // So does 'In the original flow, the server sends a code, and the client...'.
         let words_before_first_comma = list_commas.first().map_or(0, |&c| {
             lower_chars[clause_start..c]
@@ -2902,7 +2904,7 @@ fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
         });
         let introductory = list_commas.len() == 1
             && (SUBORDINATORS.contains(&first_word)
-                || ((INTRO_PREPOSITIONS.contains(&first_word) || intro_phrase)
+                || (((INTRO_PREPOSITIONS.contains(&first_word) && !noun_given) || intro_phrase)
                     && words_before_first_comma >= 3
                     && starts_sentence_at(&lower_chars, clause_start)));
         // 'We fixed it, as you suggested, and we reran it' joins a clause to a clause. A list
@@ -3040,7 +3042,21 @@ fn titled_appositive(chars: &[char], masked: &[char], from: usize, j: usize, to:
     };
     let span: String = masked[j + 1..close].iter().collect();
     let words: Vec<&str> = span.split_whitespace().collect();
-    (2..=4).contains(&words.len())
+    let mut after_words = masked[close + 1..to]
+        .iter()
+        .collect::<String>()
+        .split_whitespace()
+        .map(str::to_owned)
+        .collect::<Vec<_>>()
+        .into_iter();
+    let next_titled = after_words
+        .next()
+        .is_some_and(|w| PERSON_TITLES.contains(&w.trim_end_matches('.').to_lowercase().as_str()))
+        && after_words
+            .next()
+            .is_some_and(|w| w.chars().next().is_some_and(char::is_uppercase));
+    !next_titled
+        && (2..=4).contains(&words.len())
         && PERSON_TITLES.contains(&words[0].trim_end_matches('.').to_lowercase().as_str())
         && words
             .iter()
@@ -4180,6 +4196,7 @@ mod tests {
             "In 2026, Mr Lindqvist paid $2,400, and our review found his ABN.",
             "The deposit is from your brother, a sole trader, and not business income.",
             "This is from your brother, Mr Tobias Renshaw",
+            "Given the evidence, the test passes, and the check stays green.",
         ];
         for sentence in not_lists {
             assert!(rules(sentence).is_empty(), "should not flag: {sentence}");
@@ -4187,6 +4204,8 @@ mod tests {
         for titled_list in [
             "Invite Mr Smith, Ms Jones, and Dr Patel.",
             "Invite John, Ms Jones, and Dr Patel.",
+            "Invite the children, Mr Smith, Ms Jones, and Dr Patel.",
+            "Given names of directors, job titles, and dates of birth.",
             "I told your brother, Mr Tobias Renshaw, to bring logs, metrics, and traces.",
             "The team reviewed the budget, Mr Smith wrote the notes, and Ms Jones checked the total.",
             "Reveal the secret, check the hash when it is redeemed, and log it.",
@@ -4621,6 +4640,7 @@ mod tests {
             "See https://example.com/28/10/2026/report.",
             "See bgr.com/2015/09/09/post/ for details.",
             "Read docs/28/10/2026/note.md or /28/10/2026.",
+            "See docs/archive-28/10/2026 and version 28/10/2026.1.",
             "About 3/4 of the total, v1/2/3 and version 1.2.3.",
             "The path 2026/10/28 and date 31/02/2026.",
             "The field says '28/10/2026' on the form.",

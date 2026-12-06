@@ -313,3 +313,187 @@ fn standard_input_serves_one_side_only() {
         .unwrap();
     assert_eq!(both.code(), Some(2));
 }
+
+/// `preserve` with default flags: its exit code and whether its output has `line`.
+fn changed(name: &str, original: &str, edited: &str, line: &str) -> (i32, bool) {
+    let (code, out) = preserve(&[], &files(name, original, edited));
+    (code, out.lines().any(|l| l == line))
+}
+
+#[test]
+fn a_clear_party_replaced_or_swapped_fails() {
+    for (name, original, edited, line) in [
+        (
+            "entity",
+            "We paid Pindlewick Studio Pty Ltd on 3 May.",
+            "We paid Rimu Studio Pty Ltd on 3 May.",
+            "changed name: 'Pindlewick Studio Pty Ltd' to 'Rimu Studio Pty Ltd'",
+        ),
+        (
+            "trust",
+            "Ngata Family Trust owns the units.",
+            "Hika Family Trust owns the units.",
+            "changed name: 'Ngata Family Trust' to 'Hika Family Trust'",
+        ),
+        (
+            "person",
+            "The invoice went to Mr Tane Hika last week.",
+            "The invoice went to Ms Aroha Hika last week.",
+            "changed name: 'Mr Tane Hika' to 'Ms Aroha Hika'",
+        ),
+        (
+            "inside",
+            "The refund went to Kauri Lane last week.",
+            "The refund went to Totara Row last week.",
+            "changed name: 'Kauri Lane' to 'Totara Row'",
+        ),
+        (
+            "party-swap",
+            "Pindlewick Studio Pty Ltd paid Zibberlong Holdings Pty Ltd for the lease.",
+            "Zibberlong Holdings Pty Ltd paid Pindlewick Studio Pty Ltd for the lease.",
+            "changed name: 'Pindlewick Studio Pty Ltd' and 'Zibberlong Holdings Pty Ltd' swapped",
+        ),
+    ] {
+        assert_eq!(changed(name, original, edited, line), (1, true), "{name}");
+    }
+}
+
+#[test]
+fn a_name_in_a_heading_label_or_sentence_opening_is_only_listed() {
+    for (name, original, edited) in [
+        (
+            "heading",
+            "## Instant Results\n\nIt works.",
+            "## Immediate Results\n\nIt works.",
+        ),
+        (
+            "no-stop",
+            "Paid to Kauri Lane on time\n",
+            "Paid to Totara Row on time\n",
+        ),
+        ("capitals", "KAURI LANE PAID.", "TOTARA ROW PAID."),
+        (
+            "opening",
+            "Dear Hiring Manager, thank you.",
+            "Dear Hiring Committee, thank you.",
+        ),
+        (
+            "colon",
+            "Benefits: Instant Results today.",
+            "Benefits: Immediate Results today.",
+        ),
+        (
+            "bold-label",
+            "* **Easy Setup, Instant Results:** It works.",
+            "* **Quick Setup, Immediate Results:** It works.",
+        ),
+        (
+            "list-order",
+            "We paid Kauri Lane Pty Ltd and Totara Row Pty Ltd.",
+            "We paid Totara Row Pty Ltd and Kauri Lane Pty Ltd.",
+        ),
+    ] {
+        let (code, out) = preserve(&[], &files(name, original, edited));
+        assert_eq!(code, 0, "{name}: {out}");
+        assert!(!out.contains("changed name"), "{name}: {out}");
+    }
+}
+
+#[test]
+fn a_narrowed_quantifier_fails_but_each_meaning_apiece_does_not_count() {
+    assert_eq!(
+        changed(
+            "each-most",
+            "Each of the 5 trucks passed the inspection.",
+            "Most of the 5 trucks passed the inspection.",
+            "changed quantifier: narrowed in \"Most of the 5 trucks passed the inspection.\"",
+        ),
+        (1, true)
+    );
+    // '$40 each' is a price apiece; the edit keeps the meaning.
+    let apiece = files(
+        "each-apiece",
+        "The 5 trucks cost $40 each to inspect.",
+        "Each of the 5 trucks costs $40 to inspect.",
+    );
+    assert_eq!(preserve(&[], &apiece).0, 0);
+}
+
+/// Negation rewordings that also change another word, one 'original => edit' pair a line: a
+/// party, an amount, a date, a new agent, a dropped 'on time', a word from another sentence and
+/// a pronoun changed or dropped. Each negation word counts on its own, so both commands fail.
+const NEGATION_CHANGED: &str = "\
+The company has never paid the employee. => The company has not ever paid the supplier.
+The company has never paid a million dollars in tax. => The company has not ever paid a billion dollars in tax.
+The company has never lodged a return in the first quarter. => The company has not ever lodged a return in the second quarter.
+No interest was charged on the director's loan. => The lender did not charge interest on the director's loan.
+The company has never paid the employee on time. => The company has not ever paid the employee.
+The company never paid the employee. The supplier was paid. => The company has not ever paid the employee or the supplier. The supplier was paid.
+The company has never paid his invoice. => The company has not ever paid her invoice.
+The company has never paid his invoice. => The company has not ever paid an invoice.";
+
+/// `command` with default options on a pair in its own folder: its exit code and output.
+fn run(command: &str, name: &str, original: &str, edited: &str) -> (i32, String) {
+    let (o, e) = files(&format!("{command}-{name}"), original, edited);
+    let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
+        .args([command, o.to_str().unwrap(), e.to_str().unwrap()])
+        .output()
+        .unwrap();
+    (
+        out.status.code().unwrap(),
+        String::from_utf8(out.stdout).unwrap(),
+    )
+}
+
+#[test]
+fn a_reworded_negation_that_changes_another_word_fails() {
+    for command in ["preserve", "diff"] {
+        for (i, line) in NEGATION_CHANGED.lines().enumerate() {
+            let (original, edited) = line.split_once(" => ").unwrap();
+            let (code, out) = run(command, &format!("changed-{i}"), original, edited);
+            assert_eq!(code, 1, "{command} {line}\n{out}");
+        }
+    }
+}
+
+/// A name inside a sentence given an inline link, a reference link or a footnote mark, one
+/// 'original => edit' pair a line. The party is the same.
+const MARKED_NAMES: &str = "\
+The notice came from the Australian Taxation Office on 3 May. => The notice came from the [Australian Taxation Office](https://www.ato.gov.au) on 3 May.
+We paid Kauri Lane on 3 May. => We paid [Kauri Lane][1] on 3 May.
+We paid Kauri Lane on 3 May. => We paid Kauri Lane[^1] on 3 May.";
+
+#[test]
+fn a_link_or_footnote_mark_on_a_name_changes_no_party() {
+    for command in ["preserve", "diff"] {
+        for (i, line) in MARKED_NAMES.lines().enumerate() {
+            let (original, edited) = line.split_once(" => ").unwrap();
+            let (code, out) = run(command, &format!("marked-{i}"), original, edited);
+            assert!(!out.contains("changed name"), "{command} {line}\n{out}");
+            // `diff` fails on the added link target or number, as in 0.7.0.
+            assert!(command == "diff" || code == 0, "{command} {line}\n{out}");
+        }
+        let (code, out) = run(
+            command,
+            "marked-party",
+            "We paid [Kauri Lane](https://example.com/pay) on 3 May.",
+            "We paid [Totara Row](https://example.com/pay) on 3 May.",
+        );
+        assert_eq!(code, 1, "{command}\n{out}");
+        assert!(
+            out.contains("changed name: 'Kauri Lane' to 'Totara Row'"),
+            "{command}\n{out}"
+        );
+    }
+}
+
+#[test]
+fn an_added_negation_fails_only_with_strict() {
+    let pair = files(
+        "negation-added",
+        "The objection was accepted.",
+        "The objection was not accepted.",
+    );
+    assert_eq!(preserve(&[], &pair).0, 0);
+    assert_eq!(preserve(&["--strict"], &pair).0, 1);
+}

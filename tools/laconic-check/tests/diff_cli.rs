@@ -339,3 +339,19 @@ fn help_describes_diff() {
         String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
     assert!(text.contains("diff prints the edit hunks"), "{text}");
 }
+
+#[test]
+fn a_changed_party_marks_its_hunk() {
+    let (code, out) = diff(
+        "changed-name",
+        "We pay Pindlewick Studio Pty Ltd today.\nKeep the receipt.\n",
+        "We pay Rimu Studio Pty Ltd today.\nKeep the receipt.\n",
+    );
+    assert_eq!(code, 1);
+    assert!(
+        out.starts_with(
+            "! @@ -1,1 +1,1 @@ changed name: 'Pindlewick Studio Pty Ltd' to 'Rimu Studio Pty Ltd'\n"
+        ),
+        "{out}"
+    );
+}

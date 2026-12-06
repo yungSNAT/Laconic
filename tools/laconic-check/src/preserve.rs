@@ -9,7 +9,10 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+mod changed;
 mod reversal;
+
+pub use changed::changed;
 
 const MEANING_WORDS: &[&str] = &[
     "not",
@@ -298,10 +301,11 @@ fn name_runs(text: &str) -> Vec<String> {
 
 /// What `preserve` reports, as the CLI prints it.
 pub struct Report {
-    /// A line for each item the edit dropped, then each it added and each name to check,
-    /// after a clean line when nothing was dropped, and last the change in length.
+    /// A line for each item the edit dropped, then each it changed in place, each it added and
+    /// each name to check, after a clean line when nothing was dropped or changed, and last the
+    /// change in length.
     pub lines: Vec<String>,
-    /// The edit dropped a protected item.
+    /// The edit dropped a protected item or changed one in place, which fails by default.
     pub dropped: bool,
     /// The edit added a protected item, which fails only under `--strict`.
     pub added: bool,
@@ -321,12 +325,22 @@ pub fn report(original: &str, edited: &str, loose: bool) -> Report {
         }
     }
     let added = added(original, edited);
+    let mut changed = changed(original, edited);
+    // Under `--loose` a narrowed quantifier is listed to check, as a lost one is.
+    let narrowed = if loose {
+        changed.remove("quantifier").unwrap_or_default()
+    } else {
+        Vec::new()
+    };
     let mut lines = Vec::new();
-    if missing.is_empty() {
+    if missing.is_empty() && changed.is_empty() {
         lines.push("No tracked items dropped; meaning not checked.".to_string());
     }
     for (kind, items) in &missing {
         lines.extend(items.iter().map(|item| format!("dropped {kind}: {item}")));
+    }
+    for (kind, items) in &changed {
+        lines.extend(items.iter().map(|item| format!("changed {kind}: {item}")));
     }
     for (kind, items) in &added {
         lines.extend(items.iter().map(|item| format!("added {kind}: {item}")));
@@ -335,6 +349,11 @@ pub fn report(original: &str, edited: &str, loose: bool) -> Report {
         loosened
             .iter()
             .map(|item| format!("check meaning word: {item}")),
+    );
+    lines.extend(
+        narrowed
+            .iter()
+            .map(|item| format!("check quantifier: {item}")),
     );
     // Like a lost name, a possible reversal is advice and never fails.
     lines.extend(
@@ -356,7 +375,7 @@ pub fn report(original: &str, edited: &str, loose: bool) -> Report {
     lines.push(length(original, edited));
     Report {
         lines,
-        dropped: !missing.is_empty(),
+        dropped: !missing.is_empty() || !changed.is_empty(),
         added: !added.is_empty(),
     }
 }
@@ -2178,6 +2197,12 @@ Priya said.",
             let swapped = report(original, edited, true);
             assert!(!swapped.dropped && swapped.added, "{:?}", swapped.lines);
         }
+        // A narrowed quantifier fails by default and is listed to check under `--loose`.
+        let line = "quantifier: narrowed in \"Some users qualify.\"".to_string();
+        let narrowed = report("All users qualify.", "Some users qualify.", false);
+        assert!(narrowed.lines.contains(&format!("changed {line}")));
+        let loosened = report("All users qualify.", "Some users qualify.", true);
+        assert!(loosened.lines.contains(&format!("check {line}")));
         // Negation, 'every', 'only', order, obligation, possibility and bounds still fail.
         for (original, edited) in [
             ("Do not deploy.", "Deploy."),

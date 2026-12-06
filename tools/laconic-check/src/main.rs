@@ -48,7 +48,8 @@ fn usage_text() -> String {
          or a rule of the project file's [rules] section, named project/<id>.\n\
          preserve exits 1 when the edit dropped a protected item. It also lists items the\n\
          edit added, which fail only with --strict (for a rewrite that must add nothing),\n\
-         and names to check, which never fail. With --loose, it lists a lost word of\n\
+         and names to check, which fail only when an edit replaces a clear party or swaps\n\
+         2 (changed name). With --loose, it lists a lost word of\n\
          frequency, quantity, ability, prediction, cause or hedging, such as 'often' or\n\
          'can', to check instead; a swap such as 'all' to 'some' adds a word, which --strict\n\
          fails on.\n\

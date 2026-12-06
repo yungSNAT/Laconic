@@ -1054,7 +1054,7 @@ gemini mcp add --scope user laconic-check laconic-check mcp       # Gemini CLI
 opencode mcp add laconic-check -- laconic-check mcp               # OpenCode 2
 ```
 
-Other hosts that start local MCP servers take the command `laconic-check` with the argument `mcp`. [README.md](README.md#checker) describes both checks.
+Other hosts that start local MCP servers take the command `laconic-check` with the argument `mcp`. [README.md](README.md#checker) describes both checks, and [docs/brief-factcheck.md](docs/brief-factcheck.md) measures how often `preserve` and `diff` catch a changed fact in 40 fabricated accounting briefs and how often they flag a paraphrase.
 
 To lint Markdown files and commit messages before each commit, put `laconic-check` on the PATH, add its hooks to `.pre-commit-config.yaml` with a commit of this repository as `rev`, then run `pre-commit install --hook-type pre-commit --hook-type commit-msg`:
 

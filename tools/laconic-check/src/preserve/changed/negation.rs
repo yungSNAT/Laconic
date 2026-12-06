@@ -205,8 +205,8 @@ fn stems(s: &Sentence) -> HashSet<String> {
 /// When each sentence of the original denies what the edit sentences that pair with it deny
 /// (`same_negations`) and no new sentence has a negation, 'not' to 'no' is no change: then one
 /// item to check for each sentence whose negation words changed. A sentence whose negation words
-/// changed must also keep each of its other content words and pronouns (a pronoun may give way to
-/// a name) and add none but those of an original sentence merged into it, so the rewording hides
+/// changed must also keep each of its other content words and pronouns (it may drop a pronoun)
+/// and add none but those of an original sentence merged into it, so the rewording hides
 /// no other change, such as another party, amount or date.
 /// `None` otherwise, when each negation word counts on its own.
 pub(in crate::preserve) fn negation_forms(original: &str, edited: &str) -> Option<Vec<String>> {

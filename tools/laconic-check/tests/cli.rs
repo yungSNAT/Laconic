@@ -187,3 +187,126 @@ fn completions_rejects_unknown_missing_and_extra_arguments() {
         assert!(err.starts_with("usage:\n"), "{args:?}: {err}");
     }
 }
+
+/// Runs the binary with `input` on standard input in `dir`, with `path` as `PATH` when given.
+fn run_in(
+    args: &[&str],
+    input: &str,
+    dir: &std::path::Path,
+    path: Option<&str>,
+) -> (i32, String, String) {
+    use std::io::Write;
+    use std::process::Stdio;
+    let mut command = Command::new(env!("CARGO_BIN_EXE_laconic-check"));
+    command
+        .args(args)
+        .current_dir(dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if let Some(path) = path {
+        command.env("PATH", path);
+    }
+    let mut child = command.spawn().unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    (
+        out.status.code().unwrap(),
+        String::from_utf8(out.stdout).unwrap(),
+        String::from_utf8(out.stderr).unwrap(),
+    )
+}
+
+#[test]
+fn instructions_prints_the_overview_and_rejects_an_unknown_topic() {
+    let overview = laconic_check::instructions::render(None).unwrap();
+    assert_eq!(run(&["instructions"]), (0, overview.clone(), String::new()));
+    assert_eq!(
+        run(&["instructions", "--help"]),
+        (0, overview, String::new())
+    );
+    let wanted = format!(
+        "laconic-check: unknown topic 'nope'\n{}",
+        laconic_check::instructions::topics()
+    );
+    assert_eq!(run(&["instructions", "nope"]), (2, String::new(), wanted));
+}
+
+#[test]
+fn lint_with_options_but_no_file_and_preserve_of_a_missing_file_fail() {
+    let (code, out, err) = run(&["lint", "--warn"]);
+    assert_eq!((code, out.as_str()), (2, ""));
+    assert!(err.starts_with("usage:\n"), "{err}");
+    let missing =
+        std::env::temp_dir().join(format!("laconic-cli-missing-{}.md", std::process::id()));
+    let missing = missing.to_str().unwrap();
+    let (code, out, err) = run(&["preserve", missing, missing]);
+    assert_eq!((code, out.as_str()), (2, ""));
+    assert!(err.starts_with(&format!("{missing}: ")), "{err}");
+}
+
+/// Without a `cwd`, `hook` checks the repository it runs in, and prints its block decision.
+#[test]
+fn hook_without_a_cwd_checks_its_own_directory_and_prints_the_decision() {
+    let dir = std::env::temp_dir().join(format!("laconic-cli-hook-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let ok = Command::new("git")
+        .arg("-C")
+        .arg(&dir)
+        .args(["init", "-q"])
+        .status()
+        .unwrap()
+        .success();
+    assert!(ok);
+    std::fs::write(dir.join("a.md"), "The color is red.\n").unwrap();
+    let (code, out, err) = run_in(&["hook"], r#"{"hook_event_name":"Stop"}"#, &dir, None);
+    assert_eq!((code, err.as_str()), (0, ""));
+    assert!(out.contains(r#""decision":"block""#), "{out}");
+    assert!(out.contains("us-spelling"), "{out}");
+    // With no Git to run, the hook fails and says why.
+    let (code, out, err) = run_in(&["hook"], r#"{"hook_event_name":"Stop"}"#, &dir, Some(""));
+    assert_eq!((code, out.as_str()), (1, ""));
+    assert!(err.starts_with("laconic-check hook: git: "), "{err}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A standard input that cannot be read, here a directory, fails `hook` and `mcp` with the
+/// system's message.
+#[cfg(unix)]
+#[test]
+fn hook_and_mcp_fail_when_standard_input_cannot_be_read() {
+    for (command, prefix) in [("hook", "laconic-check hook: "), ("mcp", "mcp: ")] {
+        let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
+            .arg(command)
+            .stdin(std::fs::File::open(std::env::temp_dir()).unwrap())
+            .output()
+            .unwrap();
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(
+            out.status.code(),
+            Some(if command == "hook" { 1 } else { 2 })
+        );
+        assert!(err.starts_with(prefix), "{err}");
+        assert!(err.contains("directory"), "{err}");
+    }
+}
+
+#[test]
+fn action_lint_without_a_binary_to_run_is_an_error() {
+    let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
+        .arg("action-lint")
+        .env("LACONIC_CHECK", "")
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "::error::LACONIC_CHECK names no binary to lint with\n"
+    );
+}

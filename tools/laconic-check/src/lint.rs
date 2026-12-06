@@ -4288,12 +4288,66 @@ mod tests {
     }
 
     #[test]
+    fn each_rule_constructor_sets_its_kind() {
+        let made = [
+            rule("a", Confidence::High, SPELLING, "a"),
+            advisory("b", Confidence::Medium, SPELLING, "b"),
+            opt_in("c", Confidence::Low, "c"),
+            opt_in_advisory("d", Confidence::High, SPELLING, "d"),
+        ];
+        let kinds: Vec<_> = made
+            .iter()
+            .map(|r| (r.name, r.advisory, r.opt_in, r.section, r.checks))
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                ("a", false, false, SPELLING, "a"),
+                ("b", true, false, SPELLING, "b"),
+                ("c", false, true, None, "c"),
+                ("d", true, true, SPELLING, "d"),
+            ]
+        );
+        assert!(matches!(made[2].confidence, Confidence::Low));
+    }
+
+    #[test]
+    fn a_rule_id_displays_as_its_name() {
+        assert_eq!(RuleId::StackedHedge.to_string(), "stacked-hedge");
+        assert_eq!(format!("{}", RuleId::UsSpelling), "us-spelling");
+    }
+
+    #[test]
+    fn tag_attributes_take_spaced_unquoted_and_unfinished_values() {
+        let end = |text: &str, open_at_end| {
+            let chars: Vec<char> = text.chars().collect();
+            tag_end(&chars, 0, open_at_end)
+        };
+        assert_eq!(end("<a href = \"x\">", false), Some(14));
+        assert_eq!(end("<a b=c d>", false), Some(9));
+        // An '=' with no value is not a tag.
+        assert_eq!(end("<a b=>", false), None);
+        // A tag still open where the text ends runs to the end only when asked to.
+        assert_eq!(end("<a b= ", true), Some(6));
+        assert_eq!(end("<a b= ", false), None);
+        assert_eq!(end("<a b=\"x", true), Some(7));
+        assert_eq!(end("<a b=\"x", false), None);
+    }
+
+    #[test]
+    fn a_stacked_hedge_inside_a_longer_word_is_not_flagged() {
+        assert_eq!(of(RuleId::StackedHedge, "It could possibly rain.").len(), 1);
+        assert!(of(RuleId::StackedHedge, "Itcould possibly rain.").is_empty());
+        assert!(of(RuleId::StackedHedge, "It could possiblyx rain.").is_empty());
+    }
+
+    #[test]
     fn masks_a_paragraph_of_unclosed_links_in_linear_time() {
         // Each `[` and `](` once scanned to the paragraph's end for its `]` or `)`, so 16 times
         // a paragraph of unclosed links took about 256 times as long. Linear time gives about
         // 16, under the 64 allowed, which leaves a slow runner 4 times headroom; each shape is
         // timed alone, so a fast shape cannot hide a slow one.
-        let slow: Vec<String> = ["[a", "](a", "[a](b c ", "](a(", "[a](b "]
+        let slow: Vec<_> = ["[a", "](a", "[a](b c ", "](a(", "[a](b "]
             .iter()
             .filter_map(|unit| {
                 let fastest = |chars: usize| {
@@ -4308,15 +4362,13 @@ mod tests {
                         .unwrap()
                 };
                 let (small, large) = (fastest(16_000), fastest(256_000));
-                (large >= small * 64).then(|| {
-                    format!(
-                        "{unit:?}: 16 times the input took {:.1} times as long ({small:?} to {large:?})",
-                        large.as_secs_f64() / small.as_secs_f64()
-                    )
-                })
+                (large >= small * 64).then_some((unit, small, large))
             })
             .collect();
-        assert!(slow.is_empty(), "{slow:#?}");
+        assert!(
+            slow.is_empty(),
+            "16 times the input took 64 times as long or more (shape, small, large): {slow:#?}"
+        );
     }
 
     #[test]

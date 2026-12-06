@@ -1,0 +1,155 @@
+{
+ "1-changed-fact|diff": {
+  "cases": 60,
+  "flagged": 59
+ },
+ "1-changed-fact|diff|amount": {
+  "cases": 7,
+  "flagged": 7
+ },
+ "1-changed-fact|diff|condition": {
+  "cases": 7,
+  "flagged": 7
+ },
+ "1-changed-fact|diff|date": {
+  "cases": 7,
+  "flagged": 7
+ },
+ "1-changed-fact|diff|entity": {
+  "cases": 11,
+  "flagged": 10
+ },
+ "1-changed-fact|diff|modality": {
+  "cases": 7,
+  "flagged": 7
+ },
+ "1-changed-fact|diff|negation": {
+  "cases": 11,
+  "flagged": 11
+ },
+ "1-changed-fact|diff|scope": {
+  "cases": 10,
+  "flagged": 10
+ },
+ "1-changed-fact|preserve": {
+  "cases": 60,
+  "flagged": 53
+ },
+ "1-changed-fact|preserve|amount": {
+  "cases": 7,
+  "flagged": 7
+ },
+ "1-changed-fact|preserve|condition": {
+  "cases": 7,
+  "flagged": 7
+ },
+ "1-changed-fact|preserve|date": {
+  "cases": 7,
+  "flagged": 7
+ },
+ "1-changed-fact|preserve|entity": {
+  "cases": 11,
+  "flagged": 10
+ },
+ "1-changed-fact|preserve|modality": {
+  "cases": 7,
+  "flagged": 7
+ },
+ "1-changed-fact|preserve|negation": {
+  "cases": 11,
+  "flagged": 5
+ },
+ "1-changed-fact|preserve|scope": {
+  "cases": 10,
+  "flagged": 10
+ },
+ "2-faithful|diff": {
+  "cases": 60,
+  "flagged": 10
+ },
+ "2-faithful|diff|amount": {
+  "cases": 7,
+  "flagged": 1
+ },
+ "2-faithful|diff|condition": {
+  "cases": 7,
+  "flagged": 0
+ },
+ "2-faithful|diff|date": {
+  "cases": 7,
+  "flagged": 1
+ },
+ "2-faithful|diff|entity": {
+  "cases": 11,
+  "flagged": 2
+ },
+ "2-faithful|diff|modality": {
+  "cases": 7,
+  "flagged": 0
+ },
+ "2-faithful|diff|negation": {
+  "cases": 11,
+  "flagged": 3
+ },
+ "2-faithful|diff|scope": {
+  "cases": 10,
+  "flagged": 3
+ },
+ "2-faithful|preserve": {
+  "cases": 60,
+  "flagged": 8
+ },
+ "2-faithful|preserve|amount": {
+  "cases": 7,
+  "flagged": 1
+ },
+ "2-faithful|preserve|condition": {
+  "cases": 7,
+  "flagged": 0
+ },
+ "2-faithful|preserve|date": {
+  "cases": 7,
+  "flagged": 1
+ },
+ "2-faithful|preserve|entity": {
+  "cases": 11,
+  "flagged": 1
+ },
+ "2-faithful|preserve|modality": {
+  "cases": 7,
+  "flagged": 0
+ },
+ "2-faithful|preserve|negation": {
+  "cases": 11,
+  "flagged": 3
+ },
+ "2-faithful|preserve|scope": {
+  "cases": 10,
+  "flagged": 2
+ },
+ "3a": {
+  "cases": 27,
+  "lenient_catch": 22,
+  "strict_catch": 14
+ },
+ "3b": {
+  "cases": 120,
+  "lenient_fa": 3,
+  "strict_fa": 3
+ },
+ "3c": {
+  "cases": 5,
+  "lenient_fa": 0,
+  "strict_fa": 0
+ },
+ "3d-after": {
+  "cases": 1,
+  "lenient_fa": 1,
+  "strict_fa": 1
+ },
+ "3d-before": {
+  "cases": 10,
+  "lenient_catch": 6,
+  "strict_catch": 0
+ }
+}

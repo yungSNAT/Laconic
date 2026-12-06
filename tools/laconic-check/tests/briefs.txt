@@ -43,9 +43,9 @@ expect: flag flag pass pass
 id: 05
 topic: Super guarantee rate
 class: negation
-original: The super guarantee rate for 2026-27 is 12% of ordinary time earnings. Our review of Kestrel Landscaping's September 2026 payroll found that Mr Faleolo's contributions were not calculated at that rate; the corrected figure of $1,284 is attached.
-meaning: The super guarantee rate for 2026-27 is 12% of ordinary time earnings. Our review of Kestrel Landscaping's September 2026 payroll found that Mr Faleolo's contributions were calculated at that rate; the corrected figure of $1,284 is attached.
-paraphrase: Mr Faleolo's contributions on Kestrel Landscaping's September 2026 payroll were not calculated at the 2026-27 super guarantee rate of 12% of ordinary time earnings, our review found. The corrected figure, $1,284, is attached.
+original: The super guarantee rate for 2026-27 is 12% of ordinary time earnings. Our review of Bunyipwood Landscaping's September 2026 payroll found that Mr Faleolo's contributions were not calculated at that rate; the corrected figure of $1,284 is attached.
+meaning: The super guarantee rate for 2026-27 is 12% of ordinary time earnings. Our review of Bunyipwood Landscaping's September 2026 payroll found that Mr Faleolo's contributions were calculated at that rate; the corrected figure of $1,284 is attached.
+paraphrase: Mr Faleolo's contributions on Bunyipwood Landscaping's September 2026 payroll were not calculated at the 2026-27 super guarantee rate of 12% of ordinary time earnings, our review found. The corrected figure, $1,284, is attached.
 expect: flag flag pass pass
 
 id: 06
@@ -261,9 +261,9 @@ expect: flag flag pass pass
 id: 32
 topic: Donation receipt
 class: negation
-original: We have not claimed the $640 donation to the Wattle Flat Bushfire Brigade, as the receipt does not name Mr Ferreira-Doyle.
-meaning: We have claimed the $640 donation to the Wattle Flat Bushfire Brigade, as the receipt does not name Mr Ferreira-Doyle.
-paraphrase: The receipt for the $640 donation to the Wattle Flat Bushfire Brigade does not name Mr Ferreira-Doyle, so we have not claimed it.
+original: We have not claimed the $640 donation to the Quandong Gully Bushfire Brigade, as the receipt does not name Mr Ferreira-Doyle.
+meaning: We have claimed the $640 donation to the Quandong Gully Bushfire Brigade, as the receipt does not name Mr Ferreira-Doyle.
+paraphrase: The receipt for the $640 donation to the Quandong Gully Bushfire Brigade does not name Mr Ferreira-Doyle, so we have not claimed it.
 expect: flag flag pass pass
 
 id: 33

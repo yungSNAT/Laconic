@@ -96,3 +96,29 @@ fn grok_install_commands() {
     }
     assert!(!section.contains("~/.claude/.laconic-always"));
 }
+
+#[test]
+fn chat_route_links_the_compact_rules() {
+    const RAW: &str = "https://raw.githubusercontent.com/yungSNAT/laconic/main/";
+    for path in install_docs() {
+        let text = read(&path);
+        let file = path.display().to_string();
+        let section = section(
+            &text,
+            "<summary><strong>Chat applications and plain system prompts</strong></summary>",
+            &file,
+        );
+        assert!(
+            section.contains(&format!("({RAW}rules/laconic.md)")),
+            "{file}"
+        );
+        for (at, _) in section.match_indices(RAW) {
+            let linked = section[at + RAW.len()..].split(')').next().unwrap();
+            assert!(root().join(linked).is_file(), "{file}: {linked}");
+        }
+        assert!(section.contains("laconic-check lint"), "{file}");
+    }
+    // Pasted into a chat application, the rules must not depend on a skill it lacks.
+    let rules = read(&root().join("rules/laconic.md"));
+    assert!(rules.contains("`laconic-prose` skill if installed"));
+}

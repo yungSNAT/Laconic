@@ -446,134 +446,49 @@ fn a_negation_reworded_in_its_sentence_passes_but_one_moved_fails() {
     );
 }
 
-/// Negation rewordings that keep the meaning: both commands pass and list each to check.
-const NEGATION_KEPT: &[(&str, &str)] = &[
-    (
-        "The contractor did not have PAYG withheld from the invoice.",
-        "No PAYG was withheld from the contractor's invoice.",
-    ),
-    (
-        "Mr Jolliffe did not claim a deduction for his home office.",
-        "Mr Jolliffe made no claim for a home office deduction.",
-    ),
-    (
-        "Ms Ferreira never received the distribution from the trust.",
-        "At no time did Ms Ferreira receive the distribution from the trust.",
-    ),
-    (
-        "No GST is payable on the sale of the business.",
-        "GST is not payable on the sale of the business.",
-    ),
-    (
-        "There is nothing to report for the September quarter.",
-        "There isn't anything to report for the September quarter.",
-    ),
-    (
-        "The company has never lodged a late return.",
-        "The company has not ever lodged a late return.",
-    ),
-    (
-        "No interest was charged on the director's loan.",
-        "Interest was not charged on the director's loan.",
-    ),
-    (
-        "The fund holds no crypto assets.",
-        "The fund does not hold crypto assets.",
-    ),
-    (
-        "No director has signed the minutes.",
-        "None of the directors has signed the minutes.",
-    ),
-    (
-        "The client did not receive a refund for 2025-26.",
-        "The client received no refund for 2025-26.",
-    ),
-    (
-        "No more than 5 employees were paid late.",
-        "Not more than 5 employees were paid late.",
-    ),
-];
+/// Negation rewordings that keep the meaning, one 'original => edit' pair a line: both commands
+/// pass and list each to check.
+const NEGATION_KEPT: &str = "\
+The contractor did not have PAYG withheld from the invoice. => No PAYG was withheld from the contractor's invoice.
+Mr Jolliffe did not claim a deduction for his home office. => Mr Jolliffe made no claim for a home office deduction.
+Ms Ferreira never received the distribution from the trust. => At no time did Ms Ferreira receive the distribution from the trust.
+No GST is payable on the sale of the business. => GST is not payable on the sale of the business.
+There is nothing to report for the September quarter. => There isn't anything to report for the September quarter.
+The company has never lodged a late return. => The company has not ever lodged a late return.
+No interest was charged on the director's loan. => Interest was not charged on the director's loan.
+The fund holds no crypto assets. => The fund does not hold crypto assets.
+No director has signed the minutes. => None of the directors has signed the minutes.
+The client did not receive a refund for 2025-26. => The client received no refund for 2025-26.
+No more than 5 employees were paid late. => Not more than 5 employees were paid late.";
 
-/// Negation rewordings that change the meaning: both commands fail, as 0.7.0 did.
-const NEGATION_CHANGED: &[(&str, &str)] = &[
-    (
-        "No employees were paid late.",
-        "Not many employees were paid late.",
-    ),
-    (
-        "No GST is payable on the sale.",
-        "GST is not yet payable on the sale.",
-    ),
-    (
-        "The company has never paid a franked dividend.",
-        "The company has not paid a franked dividend this year.",
-    ),
-    (
-        "The loan was not repaid by 30 June, and interest was charged.",
-        "The loan was repaid by 30 June, and no interest was charged.",
-    ),
-    (
-        "Nothing in the deed permits the trustee to lend.",
-        "Not everything in the deed permits the trustee to lend.",
-    ),
-    (
-        "None of the directors signed the minutes.",
-        "Not all of the directors signed the minutes.",
-    ),
-    (
-        "The company is not required to lodge a return.",
-        "No company is required to lodge a return.",
-    ),
-    (
-        "No tax was withheld from the payment.",
-        "Almost none of the tax was withheld from the payment.",
-    ),
-    (
-        "The invoice no longer includes GST.",
-        "The invoice does not include GST.",
-    ),
-    (
-        "The trustee did not make a resolution, so the beneficiaries were assessed.",
-        "The trustee made a resolution, so none of the beneficiaries were assessed.",
-    ),
-    (
-        "Payment is not necessarily due by 28 July.",
-        "No payment is due by 28 July.",
-    ),
-    (
-        "A director has not signed the minutes.",
-        "No director has signed the minutes.",
-    ),
-    // A reworded negation beside another change: a party, an amount, a date, a new agent.
-    (
-        "The company has never paid the employee.",
-        "The company has not ever paid the supplier.",
-    ),
-    (
-        "The company has never paid a million dollars in tax.",
-        "The company has not ever paid a billion dollars in tax.",
-    ),
-    (
-        "The company has never lodged a return in the first quarter.",
-        "The company has not ever lodged a return in the second quarter.",
-    ),
-    (
-        "No interest was charged on the director's loan.",
-        "The lender did not charge interest on the director's loan.",
-    ),
-    (
-        "The company has never paid the employee on time.",
-        "The company has not ever paid the employee.",
-    ),
-    (
-        "The company never paid the employee. The supplier was paid.",
-        "The company has not ever paid the employee or the supplier. The supplier was paid.",
-    ),
-    (
-        "The company has never paid his invoice.",
-        "The company has not ever paid her invoice.",
-    ),
-];
+/// Negation rewordings that change the meaning, one 'original => edit' pair a line: both
+/// commands fail, as 0.7.0 did. The last 7 change another word beside the negation: a party, an
+/// amount, a date, a new agent, a dropped 'on time', a word from another sentence, a pronoun.
+const NEGATION_CHANGED: &str = "\
+No employees were paid late. => Not many employees were paid late.
+No GST is payable on the sale. => GST is not yet payable on the sale.
+The company has never paid a franked dividend. => The company has not paid a franked dividend this year.
+The loan was not repaid by 30 June, and interest was charged. => The loan was repaid by 30 June, and no interest was charged.
+Nothing in the deed permits the trustee to lend. => Not everything in the deed permits the trustee to lend.
+None of the directors signed the minutes. => Not all of the directors signed the minutes.
+The company is not required to lodge a return. => No company is required to lodge a return.
+No tax was withheld from the payment. => Almost none of the tax was withheld from the payment.
+The invoice no longer includes GST. => The invoice does not include GST.
+The trustee did not make a resolution, so the beneficiaries were assessed. => The trustee made a resolution, so none of the beneficiaries were assessed.
+Payment is not necessarily due by 28 July. => No payment is due by 28 July.
+A director has not signed the minutes. => No director has signed the minutes.
+The company has never paid the employee. => The company has not ever paid the supplier.
+The company has never paid a million dollars in tax. => The company has not ever paid a billion dollars in tax.
+The company has never lodged a return in the first quarter. => The company has not ever lodged a return in the second quarter.
+No interest was charged on the director's loan. => The lender did not charge interest on the director's loan.
+The company has never paid the employee on time. => The company has not ever paid the employee.
+The company never paid the employee. The supplier was paid. => The company has not ever paid the employee or the supplier. The supplier was paid.
+The company has never paid his invoice. => The company has not ever paid her invoice.";
+
+/// The pairs of a table above.
+fn pairs(table: &str) -> impl Iterator<Item = (&str, &str)> {
+    table.lines().map(|line| line.split_once(" => ").unwrap())
+}
 
 #[test]
 fn a_negation_reworded_passes_with_a_check_line_only_when_it_denies_the_same_thing() {
@@ -589,7 +504,7 @@ fn a_negation_reworded_passes_with_a_check_line_only_when_it_denies_the_same_thi
         )
     };
     for command in ["preserve", "diff"] {
-        for (i, &pair) in NEGATION_KEPT.iter().enumerate() {
+        for (i, pair) in pairs(NEGATION_KEPT).enumerate() {
             let (code, out) = run(command, format!("{command}-kept-{i}"), pair);
             assert_eq!(code, 0, "{command} {pair:?}\n{out}");
             assert!(
@@ -597,7 +512,7 @@ fn a_negation_reworded_passes_with_a_check_line_only_when_it_denies_the_same_thi
                 "{command} {pair:?}\n{out}"
             );
         }
-        for (i, &pair) in NEGATION_CHANGED.iter().enumerate() {
+        for (i, pair) in pairs(NEGATION_CHANGED).enumerate() {
             let (code, out) = run(command, format!("{command}-changed-{i}"), pair);
             assert_eq!(code, 1, "{command} {pair:?}\n{out}");
             assert!(!out.contains("check negation"), "{command} {pair:?}\n{out}");

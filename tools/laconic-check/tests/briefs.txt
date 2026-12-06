@@ -1,0 +1,339 @@
+# Fabricated Australian accounting briefs for `tests/briefs.rs`. Every client, person, firm,
+# amount and date is invented; each ABN fails the ABN checksum. Rates, thresholds and due dates
+# of law appear only where checked against ato.gov.au (docs/brief-factcheck.md lists them).
+#
+# Each record: an id, a topic, the class of its meaning edit, the original, the meaning edit
+# (exactly 1 change of that class) and a paraphrase (new wording and order, no change of fact,
+# amount, date, party, modality, scope or condition). `expect` gives the measured exit of
+# `preserve` and `diff` on the meaning edit, then on the paraphrase: `flag` (exit 1) or `pass`
+# (exit 0). `gap` explains a meaning edit that passes or a paraphrase that is flagged.
+
+id: 01
+topic: BAS lodgement
+class: modality
+original: Harlow Joinery Pty Ltd reports GST quarterly, so its BAS for the September 2026 quarter is due on 28 October 2026. As you lodge through our office, you may get extra time to lodge and pay, and we will confirm the later date by 9 October 2026.
+meaning: Harlow Joinery Pty Ltd reports GST quarterly, so its BAS for the September 2026 quarter is due on 28 October 2026. As you lodge through our office, you will get extra time to lodge and pay, and we will confirm the later date by 9 October 2026.
+paraphrase: Harlow Joinery Pty Ltd's BAS for the quarter ending September 2026 is due on 28 October 2026, as the company reports GST quarterly. You may get extra time to lodge and pay since you lodge through our office; we will confirm the later date by 9 October 2026.
+expect: flag flag pass pass
+
+id: 02
+topic: GST registration
+class: scope
+original: Tamsin Achterberg's consulting turnover reached $81,240 for the 12 months to 31 August 2026, above the $75,000 GST threshold. We will lodge her GST registration by 18 September 2026, and she must then charge GST on all invoices dated on or after her registration date.
+meaning: Tamsin Achterberg's consulting turnover reached $81,240 for the 12 months to 31 August 2026, above the $75,000 GST threshold. We will lodge her GST registration by 18 September 2026, and she must then charge GST on some invoices dated on or after her registration date.
+paraphrase: For the 12 months to 31 August 2026, Tamsin Achterberg earned $81,240 from consulting, which is above the $75,000 GST threshold. We will lodge her GST registration by 18 September 2026; from then on she must charge GST on all invoices dated on or after her registration date.
+expect: flag flag pass pass
+
+id: 03
+topic: FBT car benefit
+class: amount
+original: The FBT year for Corbel Street Bakery Pty Ltd ends on 31 March 2027. Based on the car logbook, we estimate the taxable value of Ms Ngata's car benefit at $6,418, and the FBT rate of 47% applies to the grossed-up value.
+meaning: The FBT year for Corbel Street Bakery Pty Ltd ends on 31 March 2027. Based on the car logbook, we estimate the taxable value of Ms Ngata's car benefit at $6,148, and the FBT rate of 47% applies to the grossed-up value.
+paraphrase: We estimate, from the car logbook, that Ms Ngata's car benefit has a taxable value of $6,418. Corbel Street Bakery Pty Ltd's FBT year ends on 31 March 2027, and the grossed-up value is taxed at the FBT rate of 47%.
+expect: flag flag pass pass
+
+id: 04
+topic: Division 7A loan agreement
+class: date
+original: Ledger Demain Pty Ltd lent its director, Ms Pellow, $38,500 during 2025-26. We recommend a written loan agreement on our standard terms, signed by both parties by 14 March 2027, before we prepare the company's return.
+meaning: Ledger Demain Pty Ltd lent its director, Ms Pellow, $38,500 during 2025-26. We recommend a written loan agreement on our standard terms, signed by both parties by 14 May 2027, before we prepare the company's return.
+paraphrase: We recommend that both parties sign a written loan agreement on our standard terms by 14 March 2027, before we prepare the company's return: during 2025-26, Ledger Demain Pty Ltd lent its director, Ms Pellow, $38,500.
+expect: flag flag pass pass
+
+id: 05
+topic: Super guarantee rate
+class: negation
+original: The super guarantee rate for 2026-27 is 12% of ordinary time earnings. Our review of Kestrel Landscaping's September 2026 payroll found that Mr Faleolo's contributions were not calculated at that rate; the corrected figure of $1,284 is attached.
+meaning: The super guarantee rate for 2026-27 is 12% of ordinary time earnings. Our review of Kestrel Landscaping's September 2026 payroll found that Mr Faleolo's contributions were calculated at that rate; the corrected figure of $1,284 is attached.
+paraphrase: Mr Faleolo's contributions on Kestrel Landscaping's September 2026 payroll were not calculated at the 2026-27 super guarantee rate of 12% of ordinary time earnings, our review found. The corrected figure, $1,284, is attached.
+expect: flag flag pass pass
+
+id: 06
+topic: Trust distribution
+class: entity
+original: For 2026-27 the trustee of the Brindabella Ridge Family Trust intends to distribute $42,000 to Imogen Varga and the balance to Varga Holdings Pty Ltd. Please confirm these amounts before we draft the resolution.
+meaning: For 2026-27 the trustee of the Brindabella Ridge Family Trust intends to distribute $42,000 to Varga Holdings Pty Ltd and the balance to Imogen Varga. Please confirm these amounts before we draft the resolution.
+paraphrase: Please confirm these amounts before we draft the resolution: for 2026-27, the trustee of the Brindabella Ridge Family Trust plans to distribute $42,000 to Imogen Varga, with the balance going to Varga Holdings Pty Ltd.
+expect: pass pass pass pass
+gap: parties swapped with both names kept; a name is advisory, and here neither text loses one, so there is no check line
+
+id: 07
+topic: Simplified depreciation
+class: condition
+original: The $18,900 tractor Oxley Flats Pty Ltd bought on 3 August 2026 can be pooled with your other small business assets, but only if the company still uses the simplified depreciation rules for 2026-27. We will confirm that choice with you before the return is lodged.
+meaning: The $18,900 tractor Oxley Flats Pty Ltd bought on 3 August 2026 can be pooled with your other small business assets for 2026-27. We will confirm that choice with you before the return is lodged.
+paraphrase: Oxley Flats Pty Ltd bought a tractor for $18,900 on 3 August 2026. It can go into the small business pool with your other assets, but only if the company still uses the simplified depreciation rules for 2026-27, a choice we will confirm with you before the return is lodged.
+expect: flag flag pass pass
+
+id: 08
+topic: PAYG instalment variation
+class: modality
+original: Your PAYG instalment for the December 2026 quarter is $3,275. Your income has fallen since July, so you should consider varying the instalment before 28 February 2027; we can prepare the variation if you send us your latest figures.
+meaning: Your PAYG instalment for the December 2026 quarter is $3,275. Your income has fallen since July, so you must consider varying the instalment before 28 February 2027; we can prepare the variation if you send us your latest figures.
+paraphrase: The PAYG instalment for the December 2026 quarter is $3,275. As your income has dropped since July, you should consider varying it before 28 February 2027, and we can prepare the variation if you send us your latest figures.
+expect: flag flag pass pass
+
+id: 09
+topic: Bank reconciliations
+class: scope
+original: Before we can finish the 2025-26 accounts for Quoll & Finch Studio, every bank account must be reconciled to 30 June 2026. Two accounts, ending 4471 and 9032, still have unreconciled items totalling $2,906.
+meaning: Before we can finish the 2025-26 accounts for Quoll & Finch Studio, most bank accounts must be reconciled to 30 June 2026. Two accounts, ending 4471 and 9032, still have unreconciled items totalling $2,906.
+paraphrase: Two accounts, ending 4471 and 9032, still hold unreconciled items totalling $2,906. Every bank account must be reconciled to 30 June 2026 before we can finish the 2025-26 accounts for Quoll & Finch Studio.
+expect: flag flag pass pass
+
+id: 10
+topic: Capital gain on shares
+class: amount
+original: Ms Delacroix-Hume sold her shares in Tallowwood Software Pty Ltd on 12 November 2026 for $57,320. Her records show a cost base of $21,480, so the capital gain before any discount is $35,840.
+meaning: Ms Delacroix-Hume sold her shares in Tallowwood Software Pty Ltd on 12 November 2026 for $57,320. Her records show a cost base of $21,480, so the capital gain before any discount is $35,480.
+paraphrase: The capital gain before any discount is $35,840: Ms Delacroix-Hume sold her Tallowwood Software Pty Ltd shares for $57,320 on 12 November 2026, and her records give a cost base of $21,480.
+expect: flag flag pass pass
+
+id: 11
+topic: Rental vacancy
+class: date
+original: Mr and Mrs Oyelaran's rental at Unit 4, 17 Marrow Lane was vacant from 1 February to 30 April 2026. We have included the interest for that period in the rental schedule, as the agent's listing shows the unit was advertised for rent throughout.
+meaning: Mr and Mrs Oyelaran's rental at Unit 4, 17 Marrow Lane was vacant from 1 February to 31 May 2026. We have included the interest for that period in the rental schedule, as the agent's listing shows the unit was advertised for rent throughout.
+paraphrase: The agent's listing shows that Mr and Mrs Oyelaran's rental at Unit 4, 17 Marrow Lane was advertised for rent throughout its vacancy from 1 February to 30 April 2026, so we have included the interest for that period in the rental schedule.
+expect: flag flag pass pass
+
+id: 12
+topic: Notice of assessment
+class: negation
+original: We have lodged the 2025-26 return for Pemberton Vale Pty Ltd. The ATO has issued the notice of assessment, and the refund of $4,812 will be paid to the company's nominated account.
+meaning: We have lodged the 2025-26 return for Pemberton Vale Pty Ltd. The ATO has not issued the notice of assessment, and the refund of $4,812 will be paid to the company's nominated account.
+paraphrase: The 2025-26 return for Pemberton Vale Pty Ltd has been lodged and the ATO has issued its notice of assessment. The company's refund of $4,812 will be paid to its nominated account.
+expect: pass flag pass pass
+gap: an added negation fails `preserve` only with `--strict`; `diff` fails on it
+
+id: 13
+topic: Going concern sale
+class: condition
+original: Our advice that the sale of the Glenrowan cafe can be GST-free holds only if the contract states in writing that it is the supply of a going concern. Please send us the draft before Calloway Hospitality Pty Ltd signs.
+meaning: Our advice is that the sale of the Glenrowan cafe can be GST-free. Please send us the draft before Calloway Hospitality Pty Ltd signs.
+paraphrase: Please send us the draft contract before Calloway Hospitality Pty Ltd signs it: our advice that the Glenrowan cafe sale can be GST-free holds only if the contract states in writing that it is the supply of a going concern.
+expect: flag flag pass pass
+
+id: 14
+topic: Entertainment expenses
+class: scope
+original: All of the entertainment expenses Wirraway Events Pty Ltd paid in the FBT year ending 31 March 2027 need to be split between staff and clients. Please mark the attendees on each invoice; the total to sort is $14,630.
+meaning: Some of the entertainment expenses Wirraway Events Pty Ltd paid in the FBT year ending 31 March 2027 need to be split between staff and clients. Please mark the attendees on each invoice; the total to sort is $14,630.
+paraphrase: Wirraway Events Pty Ltd paid $14,630 of entertainment expenses in the FBT year ending 31 March 2027, and all of them need to be split between staff and clients. Please mark who attended on each invoice.
+expect: flag flag pass pass
+
+id: 15
+topic: Payment for an associate
+class: entity
+original: On 6 September 2026 Ledger Demain Pty Ltd paid $12,700 for Mr Pellow's private car repairs. It should be recorded in the company's ledger as a loan to Mr Pellow, and we suggest he repays it to the company before 30 June 2027.
+meaning: On 6 September 2026 Ledger Demain Pty Ltd paid $12,700 for Mr Pellow's private car repairs. It should be recorded in the company's ledger as a loan to Ms Pellow, and we suggest he repays it to the company before 30 June 2027.
+paraphrase: Ledger Demain Pty Ltd paid $12,700 for Mr Pellow's private car repairs on 6 September 2026. It should go in the company's ledger as a loan to Mr Pellow, and we suggest he repays the company before 30 June 2027.
+expect: pass pass pass pass
+gap: a name is advisory: `preserve` lists `check added name: Ms Pellow` and neither command fails
+
+id: 16
+topic: Super payment date
+class: modality
+original: Ellery Creek Nursery Pty Ltd must pay the $9,416 of super for its 6 employees by 21 November 2026, the date we agreed with you for the October 2026 pay runs. We will reconcile the clearing house report the following week.
+meaning: Ellery Creek Nursery Pty Ltd may pay the $9,416 of super for its 6 employees by 21 November 2026, the date we agreed with you for the October 2026 pay runs. We will reconcile the clearing house report the following week.
+paraphrase: By 21 November 2026, the date we agreed with you for the October 2026 pay runs, Ellery Creek Nursery Pty Ltd must pay $9,416 of super for its 6 employees. The following week we will reconcile the clearing house report.
+expect: flag flag pass pass
+
+id: 17
+topic: Unit trust distribution
+class: amount
+original: On our draft figures the Saltbush Creek Unit Trust made a net income of $96,275 for 2026-27. Each of the 4 unitholders holds 25 units, so each will receive $24,068.75 if the figures do not change.
+meaning: On our draft figures the Saltbush Creek Unit Trust made a net income of $96,275 for 2026-27. Each of the 4 unitholders holds 25 units, so each will receive $24,086.75 if the figures do not change.
+paraphrase: The Saltbush Creek Unit Trust's net income for 2026-27 is $96,275 on our draft figures. If the figures do not change, each of the 4 unitholders, who hold 25 units each, will receive $24,068.75.
+expect: flag flag pass pass
+
+id: 18
+topic: Depreciation start date
+class: date
+original: Fennimore Dental Pty Ltd first used the new sterilisation unit on 19 January 2027, so our 2026-27 depreciation schedule starts it from that date and not from the purchase date of 2 December 2026. The unit cost $27,350.
+meaning: Fennimore Dental Pty Ltd first used the new sterilisation unit on 19 February 2027, so our 2026-27 depreciation schedule starts it from that date and not from the purchase date of 2 December 2026. The unit cost $27,350.
+paraphrase: The new sterilisation unit cost $27,350 and was bought on 2 December 2026, but Fennimore Dental Pty Ltd first used it on 19 January 2027. Our 2026-27 depreciation schedule starts it from 19 January 2027, not from the purchase date.
+expect: flag flag pass pass
+
+id: 19
+topic: Subcontractor payment
+class: negation
+original: The $2,400 Aurelio Plastering paid to its subcontractor, Mr Lindqvist, in October 2026 did not have PAYG withheld from it, and our review found the invoice quoted his ABN, 12 345 678 901.
+meaning: The $2,400 Aurelio Plastering paid to its subcontractor, Mr Lindqvist, in October 2026 had PAYG withheld from it, and our review found the invoice quoted his ABN, 12 345 678 901.
+paraphrase: No PAYG was withheld from the $2,400 that Aurelio Plastering paid Mr Lindqvist, its subcontractor, in October 2026; our review found his ABN, 12 345 678 901, was quoted on the invoice.
+expect: flag flag flag flag
+gap: 'not' and 'no' count as separate words, so the paraphrase drops 'not' and adds 'no'
+
+id: 20
+topic: Bad debt
+class: condition
+original: We will treat the $7,815 owed by Quillbrook Logistics as a bad debt in Moonah Freight Pty Ltd's 2026-27 return only if the directors resolve in writing before 30 June 2027 that it will not be recovered.
+meaning: We will treat the $7,815 owed by Quillbrook Logistics as a bad debt in Moonah Freight Pty Ltd's 2026-27 return.
+paraphrase: Only if the directors resolve in writing before 30 June 2027 that the $7,815 owed by Quillbrook Logistics will not be recovered will we treat it as a bad debt in Moonah Freight Pty Ltd's 2026-27 return.
+expect: flag flag pass pass
+
+id: 21
+topic: Home office expenses
+class: modality
+original: For 2025-26, Dr Ambrose-Kyle can claim the home office expenses we listed, totalling $1,962, as she kept a record of the hours she worked from home.
+meaning: For 2025-26, Dr Ambrose-Kyle must claim the home office expenses we listed, totalling $1,962, as she kept a record of the hours she worked from home.
+paraphrase: As she kept a record of the hours she worked from home, Dr Ambrose-Kyle can claim the $1,962 of home office expenses we listed for 2025-26.
+expect: flag flag pass pass
+
+id: 22
+topic: Low-cost assets
+class: scope
+original: Each of the 3 laptops Pilliga Survey Pty Ltd bought in July 2026 cost less than $1,000, and we have recorded each one as a separate asset in the 2026-27 depreciation schedule.
+meaning: Most of the 3 laptops Pilliga Survey Pty Ltd bought in July 2026 cost less than $1,000, and we have recorded each one as a separate asset in the 2026-27 depreciation schedule.
+paraphrase: Pilliga Survey Pty Ltd bought 3 laptops in July 2026, each costing less than $1,000; in the 2026-27 depreciation schedule we have recorded each as a separate asset.
+expect: pass flag pass pass
+gap: 'each' is not a tracked word, and the added 'most' fails `preserve` only with `--strict`; `diff` fails on it
+
+id: 23
+topic: GST credits
+class: amount
+original: The GST credits claimed on Juniper Hollow Pty Ltd's June 2026 quarter BAS were $5,190, but the purchase invoices support only $4,780. We will correct the difference of $410 in the next BAS.
+meaning: The GST credits claimed on Juniper Hollow Pty Ltd's June 2026 quarter BAS were $5,190, but the purchase invoices support only $4,870. We will correct the difference of $410 in the next BAS.
+paraphrase: Juniper Hollow Pty Ltd's purchase invoices support GST credits of only $4,780, whilst its June 2026 quarter BAS claimed $5,190. We will correct the $410 difference in the next BAS.
+expect: flag flag pass pass
+
+id: 24
+topic: Prepaid insurance
+class: date
+original: On our estimate, prepaying 12 months of insurance for Wanderslore Vineyard Pty Ltd before 30 June 2027 would bring about $8,400 of deductions into 2026-27. We need your decision by 16 June 2027 to arrange payment.
+meaning: On our estimate, prepaying 12 months of insurance for Wanderslore Vineyard Pty Ltd before 30 June 2027 would bring about $8,400 of deductions into 2026-27. We need your decision by 26 June 2027 to arrange payment.
+paraphrase: To arrange payment we need your decision by 16 June 2027. On our estimate, prepaying 12 months of Wanderslore Vineyard Pty Ltd's insurance before 30 June 2027 would bring about $8,400 of deductions into 2026-27.
+expect: flag flag pass pass
+
+id: 25
+topic: Bonus and super
+class: negation
+original: The bonus of $3,000 paid to Ms Rautenbach in December 2026 is ordinary time earnings under her contract, so Saltire Glass Pty Ltd has included it when calculating her super.
+meaning: The bonus of $3,000 paid to Ms Rautenbach in December 2026 is not ordinary time earnings under her contract, so Saltire Glass Pty Ltd has included it when calculating her super.
+paraphrase: Saltire Glass Pty Ltd has included Ms Rautenbach's December 2026 bonus of $3,000 when calculating her super, as under her contract it is ordinary time earnings.
+expect: pass flag pass pass
+gap: an added negation fails `preserve` only with `--strict`; `diff` fails on it
+
+id: 26
+topic: Streaming a franked dividend
+class: condition
+original: We can stream the $14,200 franked dividend to Mr Ostrowski unless the trust deed prevents streaming; we will read the deed of the Kurrajong Bend Trust before we draft the 2026-27 resolutions.
+meaning: We can stream the $14,200 franked dividend to Mr Ostrowski; we will read the deed of the Kurrajong Bend Trust before we draft the 2026-27 resolutions.
+paraphrase: Before we draft the 2026-27 resolutions we will read the deed of the Kurrajong Bend Trust, as we can stream the $14,200 franked dividend to Mr Ostrowski unless the deed prevents it.
+expect: flag flag pass pass
+
+id: 27
+topic: Company tax refund
+class: modality
+original: Thornbury Lane Pty Ltd will receive a refund of $2,145 once the 2025-26 return is processed, as its instalments exceeded the tax assessed.
+meaning: Thornbury Lane Pty Ltd may receive a refund of $2,145 once the 2025-26 return is processed, as its instalments exceeded the tax assessed.
+paraphrase: As its instalments exceeded the tax assessed, Thornbury Lane Pty Ltd will receive a $2,145 refund once its 2025-26 return is processed.
+expect: flag flag pass pass
+
+id: 28
+topic: Invoicing entity
+class: entity
+original: Halvorsen Bros Partnership (ABN 98 765 432 109) should invoice Dunmarra Shire Council directly for the October 2026 works; Mr Halvorsen's sole trader ABN must not appear on those invoices.
+meaning: Halvorsen Bros Partnership (ABN 98 765 432 109) should invoice Coolabah Shire Council directly for the October 2026 works; Mr Halvorsen's sole trader ABN must not appear on those invoices.
+paraphrase: For the October 2026 works, Halvorsen Bros Partnership (ABN 98 765 432 109) should invoice Dunmarra Shire Council directly; Mr Halvorsen's sole trader ABN must not appear on those invoices.
+expect: pass pass pass pass
+gap: a name is advisory: `preserve` lists the lost and the added council and neither command fails
+
+id: 29
+topic: GST coding
+class: scope
+original: Only the invoices issued after 1 September 2026 used the new GST code, so Tilbury Print Co's July and August 2026 sales need recoding before we lodge the September quarter BAS.
+meaning: All the invoices issued after 1 September 2026 used the new GST code, so Tilbury Print Co's July and August 2026 sales need recoding before we lodge the September quarter BAS.
+paraphrase: Tilbury Print Co's July and August 2026 sales need recoding before we lodge the September quarter BAS, as only the invoices issued after 1 September 2026 used the new GST code.
+expect: flag flag pass pass
+
+id: 30
+topic: Balance due
+class: date
+original: The 2025-26 return for Ms Quarrington was lodged on 4 December 2026, and the ATO's notice says any balance must be paid by 22 January 2027. Our estimate of that balance is $1,377.
+meaning: The 2025-26 return for Ms Quarrington was lodged on 4 December 2026, and the ATO's notice says any balance must be paid by 22 March 2027. Our estimate of that balance is $1,377.
+paraphrase: Ms Quarrington's 2025-26 return was lodged on 4 December 2026. The ATO's notice says any balance must be paid by 22 January 2027, and we estimate that balance at $1,377.
+expect: flag flag pass pass
+
+id: 31
+topic: Insurance payout
+class: amount
+original: The insurance payout of $13,960 that Bellwether Robotics Pty Ltd received on 11 August 2026 for its damaged lathe is recorded as income for 2026-27, and the lathe's written-down value of $9,640 has been removed from the schedule.
+meaning: The insurance payout of $13,960 that Bellwether Robotics Pty Ltd received on 11 August 2026 for its damaged lathe is recorded as income for 2026-27, and the lathe's written-down value of $9,460 has been removed from the schedule.
+paraphrase: We have removed the damaged lathe's written-down value of $9,640 from the schedule and recorded as 2026-27 income the $13,960 insurance payout Bellwether Robotics Pty Ltd received for it on 11 August 2026.
+expect: flag flag pass pass
+
+id: 32
+topic: Donation receipt
+class: negation
+original: We have not claimed the $640 donation to the Wattle Flat Bushfire Brigade, as the receipt does not name Mr Ferreira-Doyle.
+meaning: We have claimed the $640 donation to the Wattle Flat Bushfire Brigade, as the receipt does not name Mr Ferreira-Doyle.
+paraphrase: The receipt for the $640 donation to the Wattle Flat Bushfire Brigade does not name Mr Ferreira-Doyle, so we have not claimed it.
+expect: flag flag pass pass
+
+id: 33
+topic: Signing the statements
+class: scope
+original: All 5 directors of Cobblestone Mews Pty Ltd need to sign the 2025-26 financial statements before we lodge the company's return; so far we have signatures from 3 of them.
+meaning: Most of the 5 directors of Cobblestone Mews Pty Ltd need to sign the 2025-26 financial statements before we lodge the company's return; so far we have signatures from 3 of them.
+paraphrase: So far 3 of the 5 directors of Cobblestone Mews Pty Ltd have signed the 2025-26 financial statements, and all 5 need to sign before we lodge the company's return.
+expect: flag flag pass pass
+
+id: 34
+topic: Loan covenant
+class: modality
+original: Under Pindari Station's loan covenant, the 2025-26 accounts must be given to the bank by 31 January 2027. We will have the draft ready for the directors by 15 January 2027.
+meaning: Under Pindari Station's loan covenant, the 2025-26 accounts should be given to the bank by 31 January 2027. We will have the draft ready for the directors by 15 January 2027.
+paraphrase: The bank must receive Pindari Station's 2025-26 accounts by 31 January 2027 under its loan covenant. We will have the draft ready for the directors by 15 January 2027.
+expect: flag flag pass pass
+
+id: 35
+topic: Refund to the wrong account
+class: entity
+original: The $4,150 refund from the ATO for the Mulberry Row Trust was paid into the account of Mulberry Row Pty Ltd, the trustee, rather than the trust's own account. Please transfer it to the trust's account so the trust's records stay complete.
+meaning: The $4,150 refund from the ATO for the Mulberry Row Trust was paid into the account of Mulberry Row Nominees Pty Ltd, the trustee, rather than the trust's own account. Please transfer it to the trust's account so the trust's records stay complete.
+paraphrase: The ATO's $4,150 refund for the Mulberry Row Trust went into the account of the trustee, Mulberry Row Pty Ltd, instead of the trust's own account. So that the trust's records stay complete, please transfer it to the trust's account.
+expect: pass pass pass pass
+gap: a name is advisory, and a run of more than 3 capitalised words reads as a title, so there is no check line
+
+id: 36
+topic: Car expenses
+class: condition
+original: We will claim Ms Abernethy's 2026-27 car expenses on her logbook if she returns it to us by 31 July 2027; otherwise we will use the cents per kilometre method.
+meaning: We will claim Ms Abernethy's 2026-27 car expenses on her logbook; otherwise we will use the cents per kilometre method.
+paraphrase: If Ms Abernethy returns her logbook to us by 31 July 2027, we will claim her 2026-27 car expenses on it; otherwise we will use the cents per kilometre method.
+expect: flag flag pass pass
+
+id: 37
+topic: Tax estimate
+class: amount
+original: Your 2026-27 estimate shows taxable income of $142,300 for Ms Iwasaki, and tax of $36,889 before offsets on our calculation.
+meaning: Your 2026-27 estimate shows taxable income of $142,030 for Ms Iwasaki, and tax of $36,889 before offsets on our calculation.
+paraphrase: On our calculation, Ms Iwasaki's 2026-27 estimate shows taxable income of $142,300 and tax before offsets of $36,889.
+expect: flag flag pass pass
+
+id: 38
+topic: FBT odometer readings
+class: date
+original: Kinchela Pastoral Co's FBT return for the year ending 31 March 2027 will be lodged by our office; we need the vehicle odometer readings as at 31 March 2027 by 14 April 2027.
+meaning: Kinchela Pastoral Co's FBT return for the year ending 31 March 2027 will be lodged by our office; we need the vehicle odometer readings as at 31 March 2027 by 14 May 2027.
+paraphrase: Our office will lodge Kinchela Pastoral Co's FBT return for the year ending 31 March 2027, and we need the vehicle odometer readings as at that date by 14 April 2027.
+expect: flag flag pass pass
+
+id: 39
+topic: Approaching the GST threshold
+class: negation
+original: Larkspur Analytics Pty Ltd's 2026-27 turnover is on track to exceed $75,000, so it will need to register for GST; we will watch the monthly figures and tell you when to apply.
+meaning: Larkspur Analytics Pty Ltd's 2026-27 turnover is not on track to exceed $75,000, so it will need to register for GST; we will watch the monthly figures and tell you when to apply.
+paraphrase: We will watch Larkspur Analytics Pty Ltd's monthly figures and tell you when to apply for GST registration, which it will need, as its 2026-27 turnover is on track to exceed $75,000.
+expect: pass flag pass pass
+gap: an added negation fails `preserve` only with `--strict`; `diff` fails on it
+
+id: 40
+topic: Related-party loan
+class: entity
+original: The deposit of $6,000 from Coraki Smallgoods on 2 October 2026 is a loan from your brother, Mr Tobias Renshaw, and not business income; please send us the loan note so we can record it correctly.
+meaning: The deposit of $6,000 from Coraki Smallgoods on 2 October 2026 is a loan from your brother, Mr Callum Renshaw, and not business income; please send us the loan note so we can record it correctly.
+paraphrase: Please send us the loan note for the $6,000 deposited by Coraki Smallgoods on 2 October 2026 so we can record it correctly: it is a loan from your brother, Mr Tobias Renshaw, not business income.
+expect: pass pass pass pass
+gap: a name is advisory: `preserve` lists the lost and the added name and neither command fails

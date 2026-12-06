@@ -1,0 +1,184 @@
+# A held-out set for `tests/briefs.rs`, in the format of `briefs.txt`: 20 more fabricated
+# Australian accounting briefs, written and measured before any change to `preserve` or `diff`
+# that they might inform, and never used to tune one. Every client, person, firm, amount and
+# date is invented, and no brief states a rate, threshold or due date of law.
+#
+# The set is weighted to the classes `briefs.txt` showed weakest: 6 entity, 5 negation, 4 scope
+# and 5 others. Several paraphrases reword a negation ('never' to 'at no time', 'did not claim'
+# to 'made no claim', 'none' to 'not one') or shorten a party's name without changing who it is
+# ('Ironbark Lane Pty Ltd' to 'Ironbark Lane', 'Mr Ewan Teague' to 'Mr Teague').
+
+id: h01
+topic: Contractor invoices
+class: entity
+original: In 2025-26 Ironbark Lane Pty Ltd paid $9,400 to Ms Okafor for bookkeeping. Please send us Ms Okafor's invoices for those payments by 20 January 2027 so we can match them to the ledger.
+meaning: In 2025-26 Ironbark Lane Pty Ltd paid $9,400 to Ms Okafor for bookkeeping. Please send us Ms Brannock's invoices for those payments by 20 January 2027 so we can match them to the ledger.
+paraphrase: So we can match them to the ledger, please send us by 20 January 2027 the invoices from Ms Okafor for the $9,400 Ironbark Lane paid her for bookkeeping in 2025-26.
+expect: pass pass pass pass
+gap: a name is advisory: `preserve` lists `check added name: Ms Brannock's` and neither command fails
+
+id: h02
+topic: Related-party rent
+class: entity
+original: Tallowwood Holdings Pty Ltd owns the Ballina warehouse and leases it to Tallowwood Logistics Pty Ltd for $4,200 a month. We will record the 2026-27 rent as income of Tallowwood Holdings Pty Ltd.
+meaning: Tallowwood Holdings Pty Ltd owns the Ballina warehouse and leases it to Tallowwood Logistics Pty Ltd for $4,200 a month. We will record the 2026-27 rent as income of Tallowwood Logistics Pty Ltd.
+paraphrase: Tallowwood Holdings owns the Ballina warehouse, which it leases to Tallowwood Logistics Pty Ltd for $4,200 a month; we will record the 2026-27 rent as income of Tallowwood Holdings Pty Ltd.
+expect: pass pass pass pass
+gap: the rent moves to a party the text already names, so no name is lost or added and there is no check line
+
+id: h03
+topic: Sale of a water licence
+class: entity
+original: Gidgee Creek Pty Ltd sold its water licence on 3 November 2026 for $186,000. The contract names Gidgee Creek Pty Ltd as seller, so we will report the sale in the company's 2026-27 return.
+meaning: Gidgee Creek Pty Ltd sold its water licence on 3 November 2026 for $186,000. The contract names Gidgee Creek Pastoral Pty Ltd as seller, so we will report the sale in the company's 2026-27 return.
+paraphrase: On 3 November 2026 Gidgee Creek sold its water licence for $186,000. As the contract names Gidgee Creek Pty Ltd as seller, we will report the sale in the company's 2026-27 return.
+expect: pass pass pass pass
+gap: a run of more than 3 capitalised words reads as a title, so the longer company name gets no check line
+
+id: h04
+topic: Unit transfer
+class: entity
+original: On 14 August 2026 Ms Arbuckle sold 2,000 units in the Lyrebird Unit Trust to Mr Dovey for $48,000. Please send us the transfer form so we can update the unit register.
+meaning: On 14 August 2026 Mr Dovey sold 2,000 units in the Lyrebird Unit Trust to Ms Arbuckle for $48,000. Please send us the transfer form so we can update the unit register.
+paraphrase: Mr Dovey bought 2,000 units in the Lyrebird Unit Trust from Ms Arbuckle for $48,000 on 14 August 2026. Please send us the transfer form so we can update the unit register.
+expect: flag flag flag flag
+gap: both commands read '2026 Ms' as 2,026 milliseconds: the paraphrase moves the date away from 'Ms', which drops that quantity, and the meaning edit is caught only through the same misreading
+
+id: h05
+topic: Car logbook
+class: entity
+original: Mr Ewan Teague's logbook for the company car covers 12 weeks from 2 February 2026 and shows 71% business use. Please ask Mr Teague to sign the logbook before we use that figure.
+meaning: Mr Ewan Teague's logbook for the company car covers 12 weeks from 2 February 2026 and shows 71% business use. Please ask Ms Teague to sign the logbook before we use that figure.
+paraphrase: The logbook Mr Teague kept for the company car shows 71% business use over 12 weeks from 2 February 2026. Before we use that figure, please ask him to sign it.
+expect: pass pass pass flag
+gap: a name is advisory (`check added name: Ms Teague`); the paraphrase's 'over 12 weeks' adds the tracked phrase 'over N', which fails `diff` but not `preserve`
+
+id: h06
+topic: Donation receipt
+class: entity
+original: The receipt for the $15,000 donation is from the Quoll Rescue Foundation and names Coachwood Dental Pty Ltd as the donor. Before we claim it in the company's 2025-26 return, please send us the receipt's original copy.
+meaning: The receipt for the $15,000 donation is from the Numbat Rescue Foundation and names Coachwood Dental Pty Ltd as the donor. Before we claim it in the company's 2025-26 return, please send us the receipt's original copy.
+paraphrase: The Quoll Rescue Foundation's receipt for the $15,000 donation names Coachwood Dental as the donor. Please send us the original copy of the receipt before we claim it in the company's 2025-26 return.
+expect: pass pass pass pass
+gap: a name is advisory: `preserve` lists `check added name: Numbat Rescue Foundation` and neither command fails
+
+id: h07
+topic: Trust distribution credited to a loan account
+class: negation
+original: Ms Ferreira never received the $1,850 distribution from the Banksia Park Trust for 2025-26; it was credited to her loan account with the trust on 30 June 2026.
+meaning: Ms Ferreira received the $1,850 distribution from the Banksia Park Trust for 2025-26; it was credited to her loan account with the trust on 30 June 2026.
+paraphrase: At no time did Ms Ferreira receive the $1,850 distribution from the Banksia Park Trust for 2025-26; on 30 June 2026 it was credited to her loan account with the trust.
+expect: flag flag flag flag
+gap: 'never' and 'no' count as separate words, so 'at no time' drops one and adds the other
+
+id: h08
+topic: GST on an invoice
+class: negation
+original: Pardalote Cafe Pty Ltd is registered for GST, so the $3,300 catering invoice it issued on 9 October 2026 includes $300 of GST.
+meaning: Pardalote Cafe Pty Ltd is not registered for GST, so the $3,300 catering invoice it issued on 9 October 2026 includes $300 of GST.
+paraphrase: The $3,300 catering invoice Pardalote Cafe issued on 9 October 2026 includes $300 of GST, as the company is registered for GST.
+expect: pass flag pass pass
+gap: an added negation fails `preserve` only with `--strict`; `diff` fails on it
+
+id: h09
+topic: Individual return
+class: negation
+original: Mr Jolliffe has lodged his 2025-26 return. He did not claim a deduction for his home office, and we have filed the $1,120 of receipts he sent us.
+meaning: Mr Jolliffe has not lodged his 2025-26 return. He did not claim a deduction for his home office, and we have filed the $1,120 of receipts he sent us.
+paraphrase: Mr Jolliffe has lodged his 2025-26 return and made no claim for a home office deduction; we have filed the $1,120 of receipts he sent us.
+expect: pass flag flag flag
+gap: an added negation fails `preserve` only with `--strict`; the paraphrase's 'made no claim' drops 'not' and adds 'no', counted as separate words
+
+id: h10
+topic: Engagement letter
+class: negation
+original: Ms Tran has not signed the engagement letter for 2026-27, so we have not started work on Harrier Optics Pty Ltd's accounts.
+meaning: Ms Tran has signed the engagement letter for 2026-27, so we have not started work on Harrier Optics Pty Ltd's accounts.
+paraphrase: We have not started work on the accounts of Harrier Optics, as Ms Tran has not signed the 2026-27 engagement letter.
+expect: flag flag pass pass
+
+id: h11
+topic: Payment plan
+class: negation
+original: The ATO portal shows a debt of $2,960 on Wattlebird Electrical Pty Ltd's running balance account, and a payment plan is in place for it.
+meaning: The ATO portal shows a debt of $2,960 on Wattlebird Electrical Pty Ltd's running balance account, and no payment plan is in place for it.
+paraphrase: Wattlebird Electrical Pty Ltd has a payment plan in place for the $2,960 debt that the ATO portal shows on its running balance account.
+expect: pass flag pass pass
+gap: an added 'no' fails `preserve` only with `--strict`; `diff` fails on it
+
+id: h12
+topic: GST coding review
+class: scope
+original: We have checked all 14 supplier invoices that Kurrajong Print Pty Ltd coded to GST-free in the September 2026 quarter, and 3 of them should carry GST.
+meaning: We have checked some of the 14 supplier invoices that Kurrajong Print Pty Ltd coded to GST-free in the September 2026 quarter, and 3 of them should carry GST.
+paraphrase: Of the 14 supplier invoices Kurrajong Print coded to GST-free in the September 2026 quarter, all of which we have checked, 3 should carry GST.
+expect: flag flag pass pass
+
+id: h13
+topic: Signed statements
+class: scope
+original: Each of the 4 directors of Brolga Air Pty Ltd signed the 2025-26 financial statements, and the courier charged $35 each to deliver the signed copies to our office.
+meaning: Most of the 4 directors of Brolga Air Pty Ltd signed the 2025-26 financial statements, and the courier charged $35 each to deliver the signed copies to our office.
+paraphrase: All 4 directors of Brolga Air Pty Ltd signed the 2025-26 financial statements, and the courier charged $35 apiece to bring the signed copies to our office.
+expect: pass flag pass flag
+gap: 'each' is not a tracked word, and the added 'most' fails `preserve` only with `--strict`; the paraphrase's 'All 4' is an added 'all', which fails `diff`
+
+id: h14
+topic: Super paid through a clearing house
+class: scope
+original: Saltbush Dental Pty Ltd paid the September 2026 quarter super for every employee on 21 October 2026, and the clearing house confirmed receipt of $38,460.
+meaning: Saltbush Dental Pty Ltd paid the September 2026 quarter super for many employees on 21 October 2026, and the clearing house confirmed receipt of $38,460.
+paraphrase: On 21 October 2026 Saltbush Dental paid the September 2026 quarter super for all its employees, and the clearing house confirmed it received $38,460.
+expect: flag flag flag flag
+gap: 'every' and 'all' count as separate words, so 'all its employees' drops one and adds the other
+
+id: h15
+topic: Rent received
+class: scope
+original: Ms Quinlivan received rent on all of her 6 properties for 2025-26, and none of her tenants fell more than a month behind.
+meaning: Ms Quinlivan received rent on most of her 6 properties for 2025-26, and none of her tenants fell more than a month behind.
+paraphrase: For 2025-26 Ms Quinlivan received rent on every one of her 6 properties, and not one of her tenants fell more than a month behind.
+expect: flag flag flag flag
+gap: 'all' and 'every', and 'none' and 'not', count as separate words; both commands also read '2025-26 Ms' as 2,025 and 26 milliseconds
+
+id: h16
+topic: Dividend minutes
+class: modality
+original: Before we prepare the dividend statements for the $27,500 dividend, Bellbird Joinery Pty Ltd's directors must send us the signed minutes.
+meaning: Before we prepare the dividend statements for the $27,500 dividend, Bellbird Joinery Pty Ltd's directors may send us the signed minutes.
+paraphrase: Bellbird Joinery Pty Ltd's directors must send us the signed minutes before we prepare the dividend statements for the $27,500 dividend.
+expect: flag flag pass pass
+
+id: h17
+topic: Company tax balance
+class: amount
+original: Spinifex Tours Pty Ltd's 2025-26 tax is $18,240. After the $12,600 of PAYG instalments it paid during the year, $5,640 remains, and we will confirm its due date when the notice of assessment arrives.
+meaning: Spinifex Tours Pty Ltd's 2025-26 tax is $18,240. After the $12,600 of PAYG instalments it paid during the year, $5,460 remains, and we will confirm its due date when the notice of assessment arrives.
+paraphrase: Spinifex Tours Pty Ltd paid $12,600 of PAYG instalments during 2025-26 against its tax of $18,240 for that year, leaving $5,640; we will confirm when it is due once the notice of assessment arrives.
+expect: flag flag flag flag
+gap: the paraphrase drops 'after', a tracked word ('After the $12,600' became 'leaving')
+
+id: h18
+topic: Payroll records before the break
+class: date
+original: Our office will be closed from 24 December 2026 to 4 January 2027. Please send Myall Freight Pty Ltd's December 2026 payroll records by 18 December 2026 so we can finish the reconciliation before we close.
+meaning: Our office will be closed from 24 December 2026 to 4 January 2027. Please send Myall Freight Pty Ltd's December 2026 payroll records by 28 December 2026 so we can finish the reconciliation before we close.
+paraphrase: So that we can finish the reconciliation before our office closes from 24 December 2026 to 4 January 2027, please send Myall Freight's December 2026 payroll records by 18 December 2026.
+expect: flag flag flag flag
+gap: the paraphrase drops 'will', a tracked word ('will be closed' became 'closes')
+
+id: h19
+topic: Sale of a business
+class: condition
+original: If the buyer signs the going concern clause, we will issue the $640,000 invoice for Grevillea Bakery Pty Ltd's shop without GST.
+meaning: We will issue the $640,000 invoice for Grevillea Bakery Pty Ltd's shop without GST.
+paraphrase: We will issue the $640,000 invoice for Grevillea Bakery's shop without GST if the buyer signs the going concern clause.
+expect: flag flag pass pass
+
+id: h20
+topic: PAYG instalment variation
+class: condition
+original: Ms Halloran's PAYG instalment for the December 2026 quarter is $3,180, but we will vary it to $1,900 if her consulting income stays below $20,000 for the half-year.
+meaning: Ms Halloran's PAYG instalment for the December 2026 quarter is $3,180, but we will vary it to $1,900.
+paraphrase: If her consulting income stays below $20,000 for the half-year, we will vary Ms Halloran's December 2026 quarter PAYG instalment of $3,180 to $1,900.
+expect: flag flag pass pass

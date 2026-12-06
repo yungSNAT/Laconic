@@ -36,6 +36,23 @@ The figures are for `laconic-check` 0.7.0.
 - **Negation and scope, `preserve` only, 4 misses.** An added negation (briefs 12, 25 and 39) and an added 'most' that replaces 'each' (brief 22) are additions, which fail `preserve` only with `--strict`; 'each' itself is not a tracked word. `diff` fails on every addition and caught all 4. The `--strict` option was not measured.
 - **Paraphrase 19, both commands.** 'did not have PAYG withheld' became 'No PAYG was withheld'. 'Not' and 'no' count as separate words, so the paraphrase drops one and adds the other.
 
+## Held-out set
+
+[`heldout.txt`](../tools/laconic-check/tests/heldout.txt) holds 20 more briefs in the same format, weighted to the weakest classes above: 6 entity, 5 negation, 4 scope and 5 others. Several paraphrases reword a negation ('never' to 'at no time', 'did not claim' to 'made no claim') or shorten a party's name ('Ironbark Lane Pty Ltd' to 'Ironbark Lane'). The set was written and measured before any change it might inform and is never used to tune one.
+
+| Class | Briefs | `preserve` catches | `diff` catches | `preserve` unwanted flags | `diff` unwanted flags |
+| --- | --- | --- | --- | --- | --- |
+| Modality | 1 | 1 | 1 | 0 | 0 |
+| Scope | 4 | 3 | 4 | 2 | 3 |
+| Amount | 1 | 1 | 1 | 1 | 1 |
+| Date | 1 | 1 | 1 | 1 | 1 |
+| Negation | 5 | 2 | 5 | 2 | 2 |
+| Entity | 6 | 1 | 1 | 1 | 2 |
+| Condition | 2 | 2 | 2 | 0 | 0 |
+| Total | 20 | 11 | 15 | 7 | 9 |
+
+Each brief's `gap` line in `heldout.txt` explains its miss or unwanted flag.
+
 The checks do not read meaning. A clean result rules out these losses only; it does not prove the edit kept the meaning.
 
 ## Law in the set

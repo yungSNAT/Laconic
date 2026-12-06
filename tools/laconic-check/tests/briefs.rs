@@ -1,10 +1,11 @@
 // Copyright 2026 Ryan Duguid
 // SPDX-License-Identifier: Apache-2.0
 
-//! Runs `preserve` and `diff` on every pair in `briefs.txt`, fabricated accounting briefs each
-//! with a meaning edit and a paraphrase, and checks each exit status against the recorded one.
-//! It then rebuilds the class table and checks that `docs/brief-factcheck.md` shows it, so the
-//! published figures cannot drift from what the checker does.
+//! Runs `preserve` and `diff` on every pair in `briefs.txt` and in the held-out `heldout.txt`,
+//! fabricated accounting briefs each with a meaning edit and a paraphrase, and checks each exit
+//! status against the recorded one. It then rebuilds each set's class table and checks that
+//! `docs/brief-factcheck.md` shows it, so the published figures cannot drift from what the
+//! checker does.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -23,10 +24,10 @@ const CLASSES: [&str; 7] = [
 /// One brief: its fields by name.
 type Brief = BTreeMap<String, String>;
 
-fn briefs() -> Vec<Brief> {
+fn briefs(text: &str) -> Vec<Brief> {
     // A checkout may turn the line ends into CRLF.
-    let text = include_str!("briefs.txt").replace("\r\n", "\n");
-    text.split("\n\n")
+    text.replace("\r\n", "\n")
+        .split("\n\n")
         .map(|block| {
             block
                 .lines()
@@ -61,10 +62,21 @@ fn outcome(command: &str, dir: &Path, original: &str, edited: &str) -> &'static 
 
 #[test]
 fn every_pair_gives_its_recorded_outcome_and_the_docs_show_the_table() {
-    let dir = std::env::temp_dir().join(format!("laconic-check-briefs-{}", std::process::id()));
+    check_set("briefs", include_str!("briefs.txt"), 40);
+}
+
+#[test]
+fn every_held_out_pair_gives_its_recorded_outcome_and_the_docs_show_its_table() {
+    check_set("heldout", include_str!("heldout.txt"), 20);
+}
+
+/// Runs every pair of one set, checks each outcome and gap note, and checks that the docs page
+/// shows the set's class table.
+fn check_set(name: &str, text: &str, count: usize) {
+    let dir = std::env::temp_dir().join(format!("laconic-check-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let briefs = briefs();
-    assert_eq!(briefs.len(), 40);
+    let briefs = briefs(text);
+    assert_eq!(briefs.len(), count);
     // Per class: briefs, then catches and unwanted flags for `preserve` and `diff`.
     let mut table: BTreeMap<&str, [usize; 5]> = BTreeMap::new();
     for brief in &briefs {

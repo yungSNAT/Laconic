@@ -262,33 +262,42 @@ mod tests {
         assert_eq!(help("closer", "A closer.", "u"), "A closer. See u");
     }
 
-    /// A house rule's `sourceRelation` property in the log, if it has one.
-    fn source_relation(name: &str) -> Option<String> {
-        let log = log(Vec::new(), true, &[]);
-        let Some(Json::Array(runs)) = log.get("runs") else {
-            return None;
-        };
-        let driver = runs.first()?.get("tool")?.get("driver")?;
-        let Some(Json::Array(rules)) = driver.get("rules") else {
-            return None;
-        };
-        let rule = rules
+    /// The SARIF text of a house rule's `properties`, with its confidence from the rule table.
+    fn rendered_properties(name: &str) -> String {
+        let confidence = RULES
             .iter()
-            .find(|r| r.get("id").and_then(Json::as_str) == Some(name))?;
-        Some(
-            rule.get("properties")?
-                .get("sourceRelation")?
-                .as_str()?
-                .to_owned(),
-        )
+            .find(|r| r.name == name)
+            .map(|r| r.confidence.as_str())
+            .unwrap_or("missing");
+        crate::mcp::to_string(&object(properties(name, confidence)))
     }
 
     #[test]
     fn a_mapped_rule_says_whether_its_style_manual_section_states_it() {
-        assert_eq!(source_relation("em-dash").as_deref(), Some("derived"));
-        assert_eq!(source_relation("date").as_deref(), Some("direct"));
-        assert_eq!(source_relation("word-choice"), None);
-        assert_eq!(source_relation("closer"), None);
+        assert_eq!(
+            rendered_properties("em-dash"),
+            format!(
+                r#"{{"confidence":"{}","sourceRelation":"derived"}}"#,
+                RULES
+                    .iter()
+                    .find(|r| r.name == "em-dash")
+                    .unwrap()
+                    .confidence
+                    .as_str()
+            )
+        );
+        assert!(rendered_properties("date").ends_with(r#","sourceRelation":"direct"}"#));
+        assert!(!rendered_properties("word-choice").contains("sourceRelation"));
+        assert!(!rendered_properties("closer").contains("sourceRelation"));
+    }
+
+    #[test]
+    fn the_log_carries_each_mapped_rules_relation() {
+        let text = crate::mcp::to_string(&log(Vec::new(), true, &[]));
+        let derived = rendered_properties("em-dash");
+        assert!(text.contains(&format!(r#""properties":{derived}"#)));
+        let plain = rendered_properties("word-choice");
+        assert!(text.contains(&format!(r#""properties":{plain}"#)));
     }
 
     #[test]

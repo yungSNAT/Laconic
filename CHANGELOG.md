@@ -66,7 +66,14 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### laconic-check: added
 
+- 60 fabricated Australian accounting briefs in `tools/laconic-check/tests/` (40, and 20 held out), each with a meaning edit and a paraphrase, and a test that pins whether `preserve` and `diff` catch each edit and flag each paraphrase; `docs/brief-factcheck.md` gives the tables and explains each miss and unwanted flag (#266).
 - The `tests` workflow measures `laconic-check` line coverage and uploads it to Codecov, and fails when any line in the coverage file is unhit; tests now hit every line of the crate (#263).
+
+### laconic-check: changed
+
+- `preserve` and `diff` fail on a party replaced in place, reported as `changed name`: a sentence that loses a clear name whilst the matching sentence of the edit gains a new one, or 2 clear names of a sentence given in the other order around the same words. A name is clear when it has a title (Mr, Ms, Mrs, Miss, Mx or Dr) or an entity's ending (Pty, Ltd, Limited, Inc, Proprietary, Trust, Nominees, Holdings, Partners or Super Fund), or is a run of 2 or more capitalised words inside a sentence that does not open it, follow a colon or sit in emphasis, on a line that is not a heading. Any other lost or added name still gets only a `check` line (#266).
+- `preserve` and `diff` fail when 'each', 'every' or 'all' is narrowed to 'most', 'some' or 'many' in the matching sentence, reported as `changed quantifier`; with `--loose`, `preserve` lists it to check (#266).
+- When each sentence keeps its number of negation words, `preserve` and `diff` count 'not', 'no', 'never', 'none' and 'nothing' as one class, so 'did not have tax withheld' to 'no tax was withheld' no longer fails. A negation moved to another sentence still fails, and an added one still fails `preserve` only with `--strict`. On the fact audit, 20 of the 2026-11 cycle's 248 kept rewrites now pass (was 19), and 52 with `--loose` (was 51); every other figure in both cycles is unchanged (#266).
 
 ## [laconic-check 0.7.0] - 2026-12-06
 

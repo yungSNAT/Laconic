@@ -54,8 +54,7 @@ class: entity
 original: For 2026-27 the trustee of the Brindabella Ridge Family Trust intends to distribute $42,000 to Imogen Varga and the balance to Varga Holdings Pty Ltd. Please confirm these amounts before we draft the resolution.
 meaning: For 2026-27 the trustee of the Brindabella Ridge Family Trust intends to distribute $42,000 to Varga Holdings Pty Ltd and the balance to Imogen Varga. Please confirm these amounts before we draft the resolution.
 paraphrase: Please confirm these amounts before we draft the resolution: for 2026-27, the trustee of the Brindabella Ridge Family Trust plans to distribute $42,000 to Imogen Varga, with the balance going to Varga Holdings Pty Ltd.
-expect: pass pass pass pass
-gap: parties swapped with both names kept; a name is advisory, and here neither text loses one, so there is no check line
+expect: flag flag pass pass
 
 id: 07
 topic: Simplified depreciation
@@ -128,8 +127,7 @@ class: entity
 original: On 6 September 2026 Ledger Demain Pty Ltd paid $12,700 for Mr Pellow's private car repairs. It should be recorded in the company's ledger as a loan to Mr Pellow, and we suggest he repays it to the company before 30 June 2027.
 meaning: On 6 September 2026 Ledger Demain Pty Ltd paid $12,700 for Mr Pellow's private car repairs. It should be recorded in the company's ledger as a loan to Ms Pellow, and we suggest he repays it to the company before 30 June 2027.
 paraphrase: Ledger Demain Pty Ltd paid $12,700 for Mr Pellow's private car repairs on 6 September 2026. It should go in the company's ledger as a loan to Mr Pellow, and we suggest he repays the company before 30 June 2027.
-expect: pass pass pass pass
-gap: a name is advisory: `preserve` lists `check added name: Ms Pellow` and neither command fails
+expect: flag flag pass pass
 
 id: 16
 topic: Super payment date
@@ -161,8 +159,7 @@ class: negation
 original: The $2,400 Aurelio Plastering paid to its subcontractor, Mr Lindqvist, in October 2026 did not have PAYG withheld from it, and our review found the invoice quoted his ABN, 12 345 678 901.
 meaning: The $2,400 Aurelio Plastering paid to its subcontractor, Mr Lindqvist, in October 2026 had PAYG withheld from it, and our review found the invoice quoted his ABN, 12 345 678 901.
 paraphrase: No PAYG was withheld from the $2,400 that Aurelio Plastering paid Mr Lindqvist, its subcontractor, in October 2026; our review found his ABN, 12 345 678 901, was quoted on the invoice.
-expect: flag flag flag flag
-gap: 'not' and 'no' count as separate words, so the paraphrase drops 'not' and adds 'no'
+expect: flag flag pass pass
 
 id: 20
 topic: Bad debt
@@ -186,8 +183,7 @@ class: scope
 original: Each of the 3 laptops Pilliga Survey Pty Ltd bought in July 2026 cost less than $1,000, and we have recorded each one as a separate asset in the 2026-27 depreciation schedule.
 meaning: Most of the 3 laptops Pilliga Survey Pty Ltd bought in July 2026 cost less than $1,000, and we have recorded each one as a separate asset in the 2026-27 depreciation schedule.
 paraphrase: Pilliga Survey Pty Ltd bought 3 laptops in July 2026, each costing less than $1,000; in the 2026-27 depreciation schedule we have recorded each as a separate asset.
-expect: pass flag pass pass
-gap: 'each' is not a tracked word, and the added 'most' fails `preserve` only with `--strict`; `diff` fails on it
+expect: flag flag pass pass
 
 id: 23
 topic: GST credits
@@ -236,8 +232,7 @@ class: entity
 original: Halvorsen Bros Partnership (ABN 98 765 432 109) should invoice Dunmarra Shire Council directly for the October 2026 works; Mr Halvorsen's sole trader ABN must not appear on those invoices.
 meaning: Halvorsen Bros Partnership (ABN 98 765 432 109) should invoice Coolabah Shire Council directly for the October 2026 works; Mr Halvorsen's sole trader ABN must not appear on those invoices.
 paraphrase: For the October 2026 works, Halvorsen Bros Partnership (ABN 98 765 432 109) should invoice Dunmarra Shire Council directly; Mr Halvorsen's sole trader ABN must not appear on those invoices.
-expect: pass pass pass pass
-gap: a name is advisory: `preserve` lists the lost and the added council and neither command fails
+expect: flag flag pass pass
 
 id: 29
 topic: GST coding
@@ -293,8 +288,7 @@ class: entity
 original: The $4,150 refund from the ATO for the Mulberry Row Trust was paid into the account of Mulberry Row Pty Ltd, the trustee, rather than the trust's own account. Please transfer it to the trust's account so the trust's records stay complete.
 meaning: The $4,150 refund from the ATO for the Mulberry Row Trust was paid into the account of Mulberry Row Nominees Pty Ltd, the trustee, rather than the trust's own account. Please transfer it to the trust's account so the trust's records stay complete.
 paraphrase: The ATO's $4,150 refund for the Mulberry Row Trust went into the account of the trustee, Mulberry Row Pty Ltd, instead of the trust's own account. So that the trust's records stay complete, please transfer it to the trust's account.
-expect: pass pass pass pass
-gap: a name is advisory, and a run of more than 3 capitalised words reads as a title, so there is no check line
+expect: flag flag pass pass
 
 id: 36
 topic: Car expenses
@@ -335,5 +329,4 @@ class: entity
 original: The deposit of $6,000 from Coraki Smallgoods on 2 October 2026 is a loan from your brother, Mr Tobias Renshaw, and not business income; please send us the loan note so we can record it correctly.
 meaning: The deposit of $6,000 from Coraki Smallgoods on 2 October 2026 is a loan from your brother, Mr Callum Renshaw, and not business income; please send us the loan note so we can record it correctly.
 paraphrase: Please send us the loan note for the $6,000 deposited by Coraki Smallgoods on 2 October 2026 so we can record it correctly: it is a loan from your brother, Mr Tobias Renshaw, not business income.
-expect: pass pass pass pass
-gap: a name is advisory: `preserve` lists the lost and the added name and neither command fails
+expect: flag flag pass pass

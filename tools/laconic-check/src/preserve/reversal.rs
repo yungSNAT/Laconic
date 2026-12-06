@@ -29,10 +29,10 @@ const EDIT_NEGATIONS: &[&str] = &[
 const CONTRASTS: &[[&str; 2]] = &[["rather", "than"], ["instead", "of"]];
 
 /// The longest stretch of an edit sentence a report quotes, in characters.
-const QUOTED: usize = 80;
+pub(super) const QUOTED: usize = 80;
 
 /// Sentences: lines, split again after '.', '!' or '?' and a space.
-fn sentences(text: &str) -> Vec<String> {
+pub(super) fn sentences(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     for line in text.lines() {
         let mut current = String::new();
@@ -50,7 +50,7 @@ fn sentences(text: &str) -> Vec<String> {
 }
 
 /// A sentence's words, lower case, each a letter then letters, apostrophes or hyphens.
-fn words(sentence: &str) -> Vec<String> {
+pub(super) fn words(sentence: &str) -> Vec<String> {
     let lower = sentence.to_lowercase().replace('\u{2019}', "'");
     let mut out = Vec::new();
     let mut current = String::new();
@@ -94,7 +94,7 @@ fn negated(words: &[String]) -> Vec<&str> {
 }
 
 /// Words that carry a sentence's content: not in SKIP and over 2 characters.
-fn content(words: &[String]) -> HashSet<&str> {
+pub(super) fn content(words: &[String]) -> HashSet<&str> {
     words
         .iter()
         .map(String::as_str)

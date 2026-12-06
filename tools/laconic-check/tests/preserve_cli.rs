@@ -313,3 +313,141 @@ fn standard_input_serves_one_side_only() {
         .unwrap();
     assert_eq!(both.code(), Some(2));
 }
+
+/// `preserve` with default flags: its exit code and whether its output has `line`.
+fn changed(name: &str, original: &str, edited: &str, line: &str) -> (i32, bool) {
+    let (code, out) = preserve(&[], &files(name, original, edited));
+    (code, out.lines().any(|l| l == line))
+}
+
+#[test]
+fn a_clear_party_replaced_or_swapped_fails() {
+    for (name, original, edited, line) in [
+        (
+            "entity",
+            "We paid Kowhai Studio Pty Ltd on 3 May.",
+            "We paid Rimu Studio Pty Ltd on 3 May.",
+            "changed name: 'Kowhai Studio Pty Ltd' to 'Rimu Studio Pty Ltd'",
+        ),
+        (
+            "trust",
+            "Ngata Family Trust owns the units.",
+            "Hika Family Trust owns the units.",
+            "changed name: 'Ngata Family Trust' to 'Hika Family Trust'",
+        ),
+        (
+            "person",
+            "The invoice went to Mr Tane Hika last week.",
+            "The invoice went to Ms Aroha Hika last week.",
+            "changed name: 'Mr Tane Hika' to 'Ms Aroha Hika'",
+        ),
+        (
+            "inside",
+            "The refund went to Kauri Lane last week.",
+            "The refund went to Totara Row last week.",
+            "changed name: 'Kauri Lane' to 'Totara Row'",
+        ),
+        (
+            "swap",
+            "Kowhai Studio Pty Ltd paid Rimu Holdings Pty Ltd for the lease.",
+            "Rimu Holdings Pty Ltd paid Kowhai Studio Pty Ltd for the lease.",
+            "changed name: 'Kowhai Studio Pty Ltd' and 'Rimu Holdings Pty Ltd' swapped",
+        ),
+    ] {
+        assert_eq!(changed(name, original, edited, line), (1, true), "{name}");
+    }
+}
+
+#[test]
+fn a_name_in_a_heading_label_or_sentence_opening_is_only_listed() {
+    for (name, original, edited) in [
+        (
+            "heading",
+            "## Instant Results\n\nIt works.",
+            "## Immediate Results\n\nIt works.",
+        ),
+        (
+            "no-stop",
+            "Paid to Kauri Lane on time\n",
+            "Paid to Totara Row on time\n",
+        ),
+        ("capitals", "KAURI LANE PAID.", "TOTARA ROW PAID."),
+        (
+            "opening",
+            "Dear Hiring Manager, thank you.",
+            "Dear Hiring Committee, thank you.",
+        ),
+        (
+            "colon",
+            "Benefits: Instant Results today.",
+            "Benefits: Immediate Results today.",
+        ),
+        (
+            "bold-label",
+            "* **Easy Setup, Instant Results:** It works.",
+            "* **Quick Setup, Immediate Results:** It works.",
+        ),
+    ] {
+        let (code, out) = preserve(&[], &files(name, original, edited));
+        assert_eq!(code, 0, "{name}: {out}");
+        assert!(!out.contains("changed name"), "{name}: {out}");
+    }
+}
+
+#[test]
+fn a_narrowed_quantifier_fails_but_each_meaning_apiece_does_not_count() {
+    assert_eq!(
+        changed(
+            "each-most",
+            "Each of the 5 trucks passed the inspection.",
+            "Most of the 5 trucks passed the inspection.",
+            "changed quantifier: narrowed in \"Most of the 5 trucks passed the inspection.\"",
+        ),
+        (1, true)
+    );
+    // '$40 each' is a price apiece, not a quantifier over the trucks.
+    let apiece = files(
+        "each-apiece",
+        "The 5 trucks cost $40 each to inspect.",
+        "Most of the 5 trucks cost $40 to inspect.",
+    );
+    assert_eq!(preserve(&[], &apiece).0, 0);
+}
+
+#[test]
+fn a_negation_reworded_in_its_sentence_passes_but_one_moved_fails() {
+    let (code, out) = preserve(
+        &[],
+        &files(
+            "negation-reworded",
+            "The $900 payment did not have tax withheld from it.",
+            "No tax was withheld from the $900 payment.",
+        ),
+    );
+    assert_eq!(code, 0, "{out}");
+    assert!(!out.contains("meaning word"), "{out}");
+    let (code, out) = preserve(
+        &[],
+        &files(
+            "negation-moved",
+            "No rent was paid in May. The bond was refunded in June.",
+            "Rent was paid in May. The bond was never refunded in June.",
+        ),
+    );
+    assert_eq!(code, 1, "{out}");
+    assert!(
+        out.contains("dropped meaning word: 'no' (1 before, 0 after)\n"),
+        "{out}"
+    );
+}
+
+#[test]
+fn an_added_negation_fails_only_with_strict() {
+    let pair = files(
+        "negation-added",
+        "The objection was accepted.",
+        "The objection was not accepted.",
+    );
+    assert_eq!(preserve(&[], &pair).0, 0);
+    assert_eq!(preserve(&["--strict"], &pair).0, 1);
+}

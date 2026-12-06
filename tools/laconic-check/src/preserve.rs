@@ -9,7 +9,10 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+mod changed;
 mod reversal;
+
+pub use changed::changed;
 
 const MEANING_WORDS: &[&str] = &[
     "not",
@@ -298,10 +301,11 @@ fn name_runs(text: &str) -> Vec<String> {
 
 /// What `preserve` reports, as the CLI prints it.
 pub struct Report {
-    /// A line for each item the edit dropped, then each it added and each name to check,
-    /// after a clean line when nothing was dropped, and last the change in length.
+    /// A line for each item the edit dropped, then each it changed in place, each it added and
+    /// each name to check, after a clean line when nothing was dropped or changed, and last the
+    /// change in length.
     pub lines: Vec<String>,
-    /// The edit dropped a protected item.
+    /// The edit dropped a protected item or changed one in place, which fails by default.
     pub dropped: bool,
     /// The edit added a protected item, which fails only under `--strict`.
     pub added: bool,
@@ -321,12 +325,22 @@ pub fn report(original: &str, edited: &str, loose: bool) -> Report {
         }
     }
     let added = added(original, edited);
+    let mut changed = changed(original, edited);
+    // Under `--loose` a narrowed quantifier is listed to check, as a lost one is.
+    let narrowed = if loose {
+        changed.remove("quantifier").unwrap_or_default()
+    } else {
+        Vec::new()
+    };
     let mut lines = Vec::new();
-    if missing.is_empty() {
+    if missing.is_empty() && changed.is_empty() {
         lines.push("No tracked items dropped; meaning not checked.".to_string());
     }
     for (kind, items) in &missing {
         lines.extend(items.iter().map(|item| format!("dropped {kind}: {item}")));
+    }
+    for (kind, items) in &changed {
+        lines.extend(items.iter().map(|item| format!("changed {kind}: {item}")));
     }
     for (kind, items) in &added {
         lines.extend(items.iter().map(|item| format!("added {kind}: {item}")));
@@ -335,6 +349,11 @@ pub fn report(original: &str, edited: &str, loose: bool) -> Report {
         loosened
             .iter()
             .map(|item| format!("check meaning word: {item}")),
+    );
+    lines.extend(
+        narrowed
+            .iter()
+            .map(|item| format!("check quantifier: {item}")),
     );
     // Like a lost name, a possible reversal is advice and never fails.
     lines.extend(
@@ -356,7 +375,7 @@ pub fn report(original: &str, edited: &str, loose: bool) -> Report {
     lines.push(length(original, edited));
     Report {
         lines,
-        dropped: !missing.is_empty(),
+        dropped: !missing.is_empty() || !changed.is_empty(),
         added: !added.is_empty(),
     }
 }
@@ -389,27 +408,31 @@ fn share(before: usize, after: usize) -> u128 {
     (after * 100 + before / 2) / before
 }
 
-/// Items the original had and the edit lost.
+/// Items the original had and the edit lost. Negation words count as one class when each
+/// sentence keeps its number of them, so 'did not have' to 'no' loses nothing.
 pub fn missing(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<String>> {
-    only_in(original, edited, |had, has| (had, has))
+    let balanced = changed::negation_balanced(original, edited);
+    only_in(original, edited, |had, has| (had, has), balanced)
 }
 
 /// Items the edit has and the original did not, such as an invented figure or `must`.
 /// Numbers, quantities, months, code, URLs and quotations count as added only when the value is
 /// new, not when an existing one repeats; a meaning word counts when it appears more often.
 pub fn added(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<String>> {
-    only_in(edited, original, |had, has| (has, had))
+    let balanced = changed::negation_balanced(original, edited);
+    only_in(edited, original, |had, has| (has, had), balanced)
 }
 
 /// A report kind and the function that lists its items in a text.
 type Extractor<'a> = (&'static str, &'a dyn Fn(&str) -> Vec<String>);
 
 /// Items in `from` that `to` lacks; `order` maps the 2 meaning-word counts to
-/// (before, after) for the report.
+/// (before, after) for the report. `balanced` leaves out negation words.
 fn only_in(
     from: &str,
     to: &str,
     order: fn(usize, usize) -> (usize, usize),
+    balanced: bool,
 ) -> BTreeMap<&'static str, Vec<String>> {
     let mut out: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
     // 'pound' names money or a weight: 'N pounds' is money when either text writes '£N'.
@@ -455,6 +478,7 @@ fn only_in(
     let lost: Vec<String> = MEANING_WORDS
         .iter()
         .chain(MEANING_PHRASES)
+        .filter(|w| !(balanced && changed::NEGATORS.contains(w)))
         .filter_map(|w| {
             let (mut f, mut t) = (count(&in_from, w), count(&in_to, w));
             if matches!(*w, "may" | "will") {
@@ -2178,6 +2202,12 @@ Priya said.",
             let swapped = report(original, edited, true);
             assert!(!swapped.dropped && swapped.added, "{:?}", swapped.lines);
         }
+        // A narrowed quantifier fails by default and is listed to check under `--loose`.
+        let line = "quantifier: narrowed in \"Some users qualify.\"".to_string();
+        let narrowed = report("All users qualify.", "Some users qualify.", false);
+        assert!(narrowed.lines.contains(&format!("changed {line}")));
+        let loosened = report("All users qualify.", "Some users qualify.", true);
+        assert!(loosened.lines.contains(&format!("check {line}")));
         // Negation, 'every', 'only', order, obligation, possibility and bounds still fail.
         for (original, edited) in [
             ("Do not deploy.", "Deploy."),

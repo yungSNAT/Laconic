@@ -14,8 +14,7 @@ class: entity
 original: In 2025-26 Ironbark Lane Pty Ltd paid $9,400 to Ms Okafor for bookkeeping. Please send us Ms Okafor's invoices for those payments by 20 January 2027 so we can match them to the ledger.
 meaning: In 2025-26 Ironbark Lane Pty Ltd paid $9,400 to Ms Okafor for bookkeeping. Please send us Ms Brannock's invoices for those payments by 20 January 2027 so we can match them to the ledger.
 paraphrase: So we can match them to the ledger, please send us by 20 January 2027 the invoices from Ms Okafor for the $9,400 Ironbark Lane paid her for bookkeeping in 2025-26.
-expect: pass pass pass pass
-gap: a name is advisory: `preserve` lists `check added name: Ms Brannock's` and neither command fails
+expect: flag flag pass pass
 
 id: h02
 topic: Related-party rent
@@ -32,8 +31,7 @@ class: entity
 original: Gidgee Creek Pty Ltd sold its water licence on 3 November 2026 for $186,000. The contract names Gidgee Creek Pty Ltd as seller, so we will report the sale in the company's 2026-27 return.
 meaning: Gidgee Creek Pty Ltd sold its water licence on 3 November 2026 for $186,000. The contract names Gidgee Creek Pastoral Pty Ltd as seller, so we will report the sale in the company's 2026-27 return.
 paraphrase: On 3 November 2026 Gidgee Creek sold its water licence for $186,000. As the contract names Gidgee Creek Pty Ltd as seller, we will report the sale in the company's 2026-27 return.
-expect: pass pass pass pass
-gap: a run of more than 3 capitalised words reads as a title, so the longer company name gets no check line
+expect: flag flag pass pass
 
 id: h04
 topic: Unit transfer
@@ -42,7 +40,7 @@ original: On 14 August 2026 Ms Arbuckle sold 2,000 units in the Lyrebird Unit Tr
 meaning: On 14 August 2026 Mr Dovey sold 2,000 units in the Lyrebird Unit Trust to Ms Arbuckle for $48,000. Please send us the transfer form so we can update the unit register.
 paraphrase: Mr Dovey bought 2,000 units in the Lyrebird Unit Trust from Ms Arbuckle for $48,000 on 14 August 2026. Please send us the transfer form so we can update the unit register.
 expect: flag flag flag flag
-gap: both commands read '2026 Ms' as 2,026 milliseconds: the paraphrase moves the date away from 'Ms', which drops that quantity, and the meaning edit is caught only through the same misreading
+gap: the meaning edit fails as 2 parties swapped; both commands read '2026 Ms' as 2,026 milliseconds, and the paraphrase moves the date away from 'Ms', which drops that quantity
 
 id: h05
 topic: Car logbook
@@ -50,8 +48,8 @@ class: entity
 original: Mr Ewan Teague's logbook for the company car covers 12 weeks from 2 February 2026 and shows 71% business use. Please ask Mr Teague to sign the logbook before we use that figure.
 meaning: Mr Ewan Teague's logbook for the company car covers 12 weeks from 2 February 2026 and shows 71% business use. Please ask Ms Teague to sign the logbook before we use that figure.
 paraphrase: The logbook Mr Teague kept for the company car shows 71% business use over 12 weeks from 2 February 2026. Before we use that figure, please ask him to sign it.
-expect: pass pass pass flag
-gap: a name is advisory (`check added name: Ms Teague`); the paraphrase's 'over 12 weeks' adds the tracked phrase 'over N', which fails `diff` but not `preserve`
+expect: flag flag pass flag
+gap: the paraphrase's 'over 12 weeks' adds the tracked phrase 'over N', which fails `diff` but not `preserve`
 
 id: h06
 topic: Donation receipt
@@ -59,8 +57,7 @@ class: entity
 original: The receipt for the $15,000 donation is from the Quoll Rescue Foundation and names Coachwood Dental Pty Ltd as the donor. Before we claim it in the company's 2025-26 return, please send us the receipt's original copy.
 meaning: The receipt for the $15,000 donation is from the Numbat Rescue Foundation and names Coachwood Dental Pty Ltd as the donor. Before we claim it in the company's 2025-26 return, please send us the receipt's original copy.
 paraphrase: The Quoll Rescue Foundation's receipt for the $15,000 donation names Coachwood Dental as the donor. Please send us the original copy of the receipt before we claim it in the company's 2025-26 return.
-expect: pass pass pass pass
-gap: a name is advisory: `preserve` lists `check added name: Numbat Rescue Foundation` and neither command fails
+expect: flag flag pass pass
 
 id: h07
 topic: Trust distribution credited to a loan account
@@ -68,8 +65,7 @@ class: negation
 original: Ms Ferreira never received the $1,850 distribution from the Banksia Park Trust for 2025-26; it was credited to her loan account with the trust on 30 June 2026.
 meaning: Ms Ferreira received the $1,850 distribution from the Banksia Park Trust for 2025-26; it was credited to her loan account with the trust on 30 June 2026.
 paraphrase: At no time did Ms Ferreira receive the $1,850 distribution from the Banksia Park Trust for 2025-26; on 30 June 2026 it was credited to her loan account with the trust.
-expect: flag flag flag flag
-gap: 'never' and 'no' count as separate words, so 'at no time' drops one and adds the other
+expect: flag flag pass pass
 
 id: h08
 topic: GST on an invoice
@@ -86,8 +82,8 @@ class: negation
 original: Mr Jolliffe has lodged his 2025-26 return. He did not claim a deduction for his home office, and we have filed the $1,120 of receipts he sent us.
 meaning: Mr Jolliffe has not lodged his 2025-26 return. He did not claim a deduction for his home office, and we have filed the $1,120 of receipts he sent us.
 paraphrase: Mr Jolliffe has lodged his 2025-26 return and made no claim for a home office deduction; we have filed the $1,120 of receipts he sent us.
-expect: pass flag flag flag
-gap: an added negation fails `preserve` only with `--strict`; the paraphrase's 'made no claim' drops 'not' and adds 'no', counted as separate words
+expect: pass flag pass pass
+gap: an added negation fails `preserve` only with `--strict`; `diff` fails on it
 
 id: h10
 topic: Engagement letter
@@ -120,8 +116,8 @@ class: scope
 original: Each of the 4 directors of Brolga Air Pty Ltd signed the 2025-26 financial statements, and the courier charged $35 each to deliver the signed copies to our office.
 meaning: Most of the 4 directors of Brolga Air Pty Ltd signed the 2025-26 financial statements, and the courier charged $35 each to deliver the signed copies to our office.
 paraphrase: All 4 directors of Brolga Air Pty Ltd signed the 2025-26 financial statements, and the courier charged $35 apiece to bring the signed copies to our office.
-expect: pass flag pass flag
-gap: 'each' is not a tracked word, and the added 'most' fails `preserve` only with `--strict`; the paraphrase's 'All 4' is an added 'all', which fails `diff`
+expect: flag flag pass flag
+gap: the paraphrase's 'All 4' is an added 'all', which fails `diff` but not `preserve`
 
 id: h14
 topic: Super paid through a clearing house
@@ -139,7 +135,7 @@ original: Ms Quinlivan received rent on all of her 6 properties for 2025-26, and
 meaning: Ms Quinlivan received rent on most of her 6 properties for 2025-26, and none of her tenants fell more than a month behind.
 paraphrase: For 2025-26 Ms Quinlivan received rent on every one of her 6 properties, and not one of her tenants fell more than a month behind.
 expect: flag flag flag flag
-gap: 'all' and 'every', and 'none' and 'not', count as separate words; both commands also read '2025-26 Ms' as 2,025 and 26 milliseconds
+gap: 'all' and 'every' count as separate words, so the paraphrase drops one and adds the other; both commands also read '2025-26 Ms' as 2,025 and 26 milliseconds
 
 id: h16
 topic: Dividend minutes

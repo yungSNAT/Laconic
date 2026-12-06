@@ -11,7 +11,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use crate::preserve::{added, missing};
+use crate::preserve::{added, changed, missing};
 
 /// What `diff` prints, and how many hunks or items it marked.
 pub struct Report {
@@ -39,6 +39,7 @@ pub fn report(original: &str, edited: &str) -> Report {
     );
     let hunks = hunks(&ka, &kb);
     let global: Vec<String> = labels("dropped", missing(original, edited))
+        .chain(labels("changed", changed(original, edited)))
         .chain(labels("added", added(original, edited)))
         .collect();
     // A change of line end alone is no hunk but can still change an item, such as a fenced block.
@@ -62,6 +63,7 @@ pub fn report(original: &str, edited: &str) -> Report {
             }
             text.extend(b[b0..b1].iter().chain(&a[a1..]).copied());
             labels("dropped", missing(original, &text))
+                .chain(labels("changed", changed(original, &text)))
                 .chain(labels("added", added(original, &text)))
                 .filter(|l| wanted.contains(key(l)))
                 .collect()

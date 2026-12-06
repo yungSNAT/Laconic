@@ -128,4 +128,4 @@ Every other figure is the invented client's.
 cargo test --manifest-path tools/laconic-check/Cargo.toml --test briefs
 ```
 
-The test runs both commands on all 80 pairs, checks each exit status against the brief's `expect` line, checks that a `gap` line explains exactly the outcomes short of a catch with no unwanted flag, then rebuilds the 2 `main` tables above and fails if this page does not show them. A change to either command that moves a figure fails the test until the brief and this page are updated.
+The test runs both commands on all 120 pairs of both sets, checks each exit status against the brief's `expect` line, checks that a `gap` line explains exactly the outcomes short of a catch with no unwanted flag, then rebuilds the 2 `main` tables above and fails if this page does not show them. A change to either command that moves a figure fails the test until the brief and this page are updated.

@@ -34,6 +34,8 @@ In the Style Manual page column, direct means the cited section states the rule,
 | [`stock-phrase`](#stock-phrase) | yes | No Style Manual basis | 0.02 | 4 of 75 |
 | [`stacked-hedge`](#stacked-hedge) | no (advisory) | No Style Manual basis | 0.04 | 0 of 75 |
 | [`bold-label`](#bold-label) | no (advisory) | No Style Manual basis | 0.00 | 0 of 75 |
+| [`ai-vocabulary`](#ai-vocabulary) | no (advisory) | No Style Manual basis | under 0.01 | 1 of 75 |
+| [`signposting`](#signposting) | no (advisory) | No Style Manual basis | 0.09 | 0 of 75 |
 | [`staged-contrast`](#staged-contrast) | yes | No Style Manual basis | under 0.01 | 2 of 75 |
 | [`reveal-question`](#reveal-question) | yes | No Style Manual basis | 0.00 | 1 of 75 |
 | [`residue`](#residue) | yes | No Style Manual basis | under 0.01 | 0 of 75 |
@@ -63,7 +65,7 @@ In the Style Manual page column, direct means the cited section states the rule,
 | [Dates and time](../skills/laconic-prose/references/style-manual-rules.md#dates-and-time) | `date`, `weekday`, `time` |
 | [Shortened forms](../skills/laconic-prose/references/style-manual-rules.md#shortened-forms) | `latin`, `acronym-before-definition`, `unglossed-term` |
 
-The rules with no Style Manual section flag writing patterns from [patterns.md](../skills/laconic-prose/references/patterns.md), chat-tool residue or suppression comments: `closer`, `stock-phrase`, `stacked-hedge`, `bold-label`, `staged-contrast`, `reveal-question`, `residue`, `unanchored-magnitude`, `unattributed-superlative`, `unnamed-evidence`, `ai-placeholder`, `chat-filler`, `broken-anchor`, `broken-link`, `reference-shape`, `unused-suppression`.
+The rules with no Style Manual section flag writing patterns from [patterns.md](../skills/laconic-prose/references/patterns.md), chat-tool residue or suppression comments: `closer`, `stock-phrase`, `stacked-hedge`, `bold-label`, `ai-vocabulary`, `signposting`, `staged-contrast`, `reveal-question`, `residue`, `unanchored-magnitude`, `unattributed-superlative`, `unnamed-evidence`, `ai-placeholder`, `chat-filler`, `broken-anchor`, `broken-link`, `reference-shape`, `unused-suppression`.
 
 ## Rules
 
@@ -313,9 +315,39 @@ Passes: `Bring the logs, metrics and traces to the review.`.
 
 The `docs` profile drops it and the `email`, `chat` and `essay` profiles make it fail. `--disable bold-label` turns it off, and `<!-- laconic-check-disable-next-line bold-label -->` silences it on the next non-blank line. A run is reported on its third bullet, so put the comment directly before that bullet: above the list it silences nothing and is itself reported as `unused-suppression`.
 
+### ai-vocabulary
+
+Stock vocabulary of machine prose where a plain word would do: 'delve', a figurative 'unpack' ('unpack why fees rose'), 'synergies', a 'holistic approach', 'navigate the complexities', an 'ever-changing landscape', 'this signals', 'underscores the need', 'leverage our', 'lean into our', 'foster a culture' and 'powerfully' before a verb such as 'illustrates'. The literal uses it recognises pass: 'unpack the boxes', 'cost synergies', synergies in a merger, 'leverage our balance sheet with a loan', dunes that form an ever-changing landscape, a process that signals a handler and 'Delve' capitalised after a sentence's first word, as a name.
+
+Fails `lint`: no (advisory). Style Manual: no basis. Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 1 of 75 held out (1 finding) and 0 of 75 for calibration.
+
+Example: `delved into`.
+
+Passes: `analysed`.
+
+`--disable ai-vocabulary` turns it off, and `<!-- laconic-check-disable-next-line ai-vocabulary -->` silences it on the next non-blank line.
+
+### signposting
+
+2 or more paragraphs in one document that open with a transition: 'Moreover,', 'Furthermore,', 'Additionally,', 'Notably,', 'Importantly,' or 'Let's take a look at'. Headings and list items count as paragraphs. Each paragraph after the first is reported; one alone passes.
+
+Fails `lint`: no (advisory). Style Manual: no basis. Human prose: 19 findings, 0.09 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+
+Example:
+
+```markdown
+Moreover, the meeting ran long.
+
+Furthermore, it could have been an email.
+```
+
+Passes: `Each member gets a healthcare plan.`.
+
+`--disable signposting` turns it off, and `<!-- laconic-check-disable-next-line signposting -->` silences it on the next non-blank line. A document is reported at its second such paragraph and each one after, so put the comment directly before that paragraph: above the first it silences nothing and is itself reported as `unused-suppression`.
+
 ### staged-contrast
 
-Staged contrasts: 'it's not X, it's Y' and 'not just X but Y'.
+Staged contrasts: 'it's not X, it's Y', 'not just X but Y' and a sentence that opens 'Not', lists a second negation or an alternative to a noun phrase, and turns with 'but', as in 'Not a hobby, not a job, but a calling'.
 
 Fails `lint`: yes. Style Manual: no basis. Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 2 of 75 held out (2 findings) and 6 of 75 for calibration.
 

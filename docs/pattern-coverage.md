@@ -1,10 +1,10 @@
 # A humaniser skill's patterns in Laconic
 
-A comparable humaniser skill, in its version of 10 November 2026, lists 26 patterns. This table shows where Laconic covers each one: a `laconic-check lint` rule that flags some of its forms ([rules](rules.md)), and the section of the prose skill's [pattern catalogue](../skills/laconic-prose/references/patterns.md) that repairs it. A rule never flags every form a pattern lists; 'part' marks one that flags a few of its phrases. Checked by hand on 17 November 2026.
+A comparable humaniser skill, in its version of 10 November 2026, lists 26 patterns. This table shows where Laconic covers each one: a `laconic-check lint` rule that flags some of its forms ([rules](rules.md)), and the section of the prose skill's [pattern catalogue](../skills/laconic-prose/references/patterns.md) that repairs it. A rule never flags every form a pattern lists; 'part' marks one that flags a few of its phrases. Checked by hand on 17 November 2026; rows 1 and 12 on 6 December 2026.
 
 | # | Pattern | `lint` rule | Prose skill section |
 | --- | --- | --- | --- |
-| 1 | Not X but Y | `staged-contrast` ('it's not X, it's Y'; 'not just X but Y') | Binary contrasts and negative listing |
+| 1 | Not X but Y | `staged-contrast` ('it's not X, it's Y'; 'not just X but Y'; 'Not a X, not a Y, but a Z') | Binary contrasts and negative listing |
 | 2 | One-line closers and dramatic fragments | `stock-phrase`, part ('let that sink in') | Dramatic fragmentation and robotic rhythm; Fake-profound kickers; Pressure phrases |
 | 3 | Sayings that sound deep | None | Fake-profound kickers; Words to inspect ('at its core') |
 | 4 | Staged run-up before the point | `stock-phrase`, part ('here's the thing') | Throat clearing and faux insight setups; Narrated reasoning |
@@ -15,7 +15,7 @@ A comparable humaniser skill, in its version of 10 November 2026, lists 26 patte
 | 9 | Stacked qualifiers | `stacked-hedge` (advisory), part ('could potentially', 'might arguably') | Stacked hedges; Added qualifications |
 | 10 | Hyphenated pairs everywhere | None ('hyphen' flags set phrases such as 'open-source', not compounds after a noun) | Unnecessary hyphens |
 | 11 | Passive voice and missing subjects | None | Narrator from a distance; Concepts acting like people |
-| 12 | Overused AI words | `stock-phrase`, part ('deep dive') | Words to inspect |
+| 12 | Overused AI words | `stock-phrase`, part ('deep dive'); `ai-vocabulary` (advisory), part ('delve', 'synergies', 'holistic approach') | Words to inspect |
 | 13 | Inflated significance | None | Importance puffery |
 | 14 | Vague connection or association | None | Vague association |
 | 15 | Shallow -ing phrases | None | Superficial analysis |

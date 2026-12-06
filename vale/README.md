@@ -39,7 +39,7 @@ Generated, each with the `lint` rule it follows:
 | `closer` | Chat closers such as 'hope this helps' | |
 | `stock-phrase` | Stock phrases | |
 | `stacked-hedge` | Stacked hedges such as 'could potentially' | |
-| `staged-contrast` | 'Not X, it's Y' contrasts | Only the openers and turns `lint` lists, within one sentence |
+| `staged-contrast` | 'Not X, it's Y' contrasts | Only the openers and turns `lint` lists, within one sentence; a sentence that lists negations ('Not a hobby, not a job, but a calling') is not matched |
 | `reveal-question` | Question-and-answer reveals | Only a capitalised reveal question answered by the next sentence |
 | `residue` | Chat-tool markers and tracking parameters, and zero-width, bidirectional and tag characters other than the England, Scotland and Wales flags, in the raw Markdown so that link targets count | Inline code is skipped as in `lint`, but a fenced code block is not, so a marker named in one is flagged |
 
@@ -54,6 +54,8 @@ Not generated, and why:
 | `acronym-before-definition` | It compares uses and definitions across the document |
 | `unglossed-term` | It checks whether each unfamiliar acronym is glossed earlier in the document |
 | `bold-label` | It counts consecutive list items |
+| `ai-vocabulary` | It checks the words after each phrase and the rest of its sentence for literal uses |
+| `signposting` | It compares the openings of the document's paragraphs |
 | `unanchored-magnitude` | It checks the surrounding sentence for citations, denominators, links or timeframes |
 | `unattributed-superlative` | It checks the surrounding sentence for a baseline or named source |
 | `unnamed-evidence` | It checks the surrounding sentence for a named source or citation |

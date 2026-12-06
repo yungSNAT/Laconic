@@ -151,13 +151,11 @@ impl Workspace {
             // find out would touch what lies outside, so a target through one is not checked.
             let next = here.join(part);
             let plain = std::fs::symlink_metadata(&next).is_ok_and(|m| !m.file_type().is_symlink());
-            if !plain {
+            let resolved = plain.then(|| next.canonicalize().ok()).flatten();
+            let Some(next) = resolved.filter(|next| next.starts_with(&self.root)) else {
                 return Resolved::Unchecked;
-            }
-            match next.canonicalize() {
-                Ok(next) if next.starts_with(&self.root) => here = next,
-                _ => return Resolved::Unchecked,
-            }
+            };
+            here = next;
         }
         Resolved::Found(here)
     }

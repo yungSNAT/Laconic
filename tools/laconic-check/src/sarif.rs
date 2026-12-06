@@ -207,14 +207,19 @@ fn without_verbatim(path: &str) -> String {
 /// A path as a URI reference: a relative path stays relative and an absolute one becomes a
 /// `file` URI. Characters outside RFC 3986's unreserved set and `/` are percent-encoded.
 fn file_uri(path: &str) -> String {
-    let slashed = if cfg!(windows) {
+    uri_of(path, cfg!(windows), Path::new(path).is_absolute())
+}
+
+/// `file_uri` for a path on Windows or elsewhere, which the system says is `absolute` or not.
+fn uri_of(path: &str, windows: bool, absolute: bool) -> String {
+    let slashed = if windows {
         path.replace('\\', "/")
     } else {
         path.to_owned()
     };
-    let (prefix, rest) = if !Path::new(path).is_absolute() {
+    let (prefix, rest) = if !absolute {
         ("", slashed.as_str())
-    } else if !cfg!(windows) {
+    } else if !windows {
         ("file://", slashed.as_str())
     } else if slashed.starts_with("//") {
         // A UNC path, `\\server\share\...`.
@@ -298,13 +303,18 @@ mod tests {
             r"\\host\share\a.md"
         );
         assert_eq!(without_verbatim("/work/a.md"), "/work/a.md");
-        if cfg!(windows) {
-            assert_eq!(file_uri(r"docs\a.md"), "docs/a.md");
-            assert_eq!(file_uri(r"C:\work\a b.md"), "file:///C:/work/a%20b.md");
-            assert_eq!(file_uri(r"\\host\share\a.md"), "file://host/share/a.md");
-        } else {
-            assert_eq!(file_uri(r"docs\a.md"), "docs%5Ca.md");
-            assert_eq!(file_uri("/work/a b.md"), "file:///work/a%20b.md");
-        }
+        assert_eq!(uri_of(r"docs\a.md", true, false), "docs/a.md");
+        assert_eq!(
+            uri_of(r"C:\work\a b.md", true, true),
+            "file:///C:/work/a%20b.md"
+        );
+        assert_eq!(
+            uri_of(r"\\host\share\a.md", true, true),
+            "file://host/share/a.md"
+        );
+        assert_eq!(uri_of(r"docs\a.md", false, false), "docs%5Ca.md");
+        assert_eq!(uri_of("/work/a b.md", false, true), "file:///work/a%20b.md");
+        // A path that cannot be resolved is written as given.
+        assert_eq!(artifact_uri("no such/a.md"), "no%20such/a.md");
     }
 }

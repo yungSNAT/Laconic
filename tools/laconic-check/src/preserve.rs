@@ -662,9 +662,6 @@ fn quantity_at(
         (value, attached)
     };
     let bare = value.trim_end_matches(['.', ',']);
-    if bare.is_empty() {
-        return None;
-    }
     let unit = attached.trim_start_matches('-');
     let word = if !unit
         .trim_end_matches(|c: char| !c.is_alphanumeric())
@@ -1026,9 +1023,7 @@ fn split_code(text: &str) -> (Vec<String>, String) {
         let after = &rest[start + run..];
         match closing_run(after, run) {
             Some(end) => {
-                if !after[..end].is_empty() {
-                    spans.push(after[..end].to_string());
-                }
+                spans.push(after[..end].to_string());
                 outside.push(' ');
                 rest = &after[end + run..];
             }
@@ -1224,6 +1219,61 @@ fn count(words: &[String], phrase: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn chars(text: &str) -> Vec<char> {
+        text.chars().collect()
+    }
+
+    #[test]
+    fn shan_t_expands_to_shall_not() {
+        assert_eq!(uncontracted("shan't".into()), ["shall", "not"]);
+    }
+
+    #[test]
+    fn a_quantity_reads_its_figure_without_a_trailing_mark() {
+        let pounds = HashSet::new();
+        for (tokens, want) in [
+            (&["5.", "kg"][..], Some(("5".to_owned(), "kg"))),
+            (&["5,", "kg"][..], Some(("5".to_owned(), "kg"))),
+            (&["five", "kg"][..], Some(("5".to_owned(), "kg"))),
+            (&["$", "kg"][..], None),
+        ] {
+            assert_eq!(quantity_at(tokens, 0, &pounds, false), want, "{tokens:?}");
+        }
+    }
+
+    #[test]
+    fn byte_units_keep_their_case() {
+        for unit in ["Kb", "Mb", "Gb", "Tb"] {
+            assert_eq!(quantity_word(unit), Some(unit));
+        }
+    }
+
+    #[test]
+    fn a_currency_code_after_a_letter_is_not_part_of_the_currency() {
+        assert_eq!(number_prefix(&chars("US$5"), 3), (0, false, "US$".into()));
+        assert_eq!(number_prefix(&chars("aUS$5"), 4), (3, false, "$".into()));
+        // A hyphen after a figure joins; a currency mark after it still counts.
+        assert_eq!(number_prefix(&chars("2-$3"), 3), (2, false, "$".into()));
+        assert_eq!(number_prefix(&chars("a-3"), 2), (2, false, String::new()));
+    }
+
+    #[test]
+    fn a_code_span_closes_only_at_a_run_of_its_own_length() {
+        assert_eq!(
+            split_code("x ``a`b`` y `c`"),
+            (vec!["a`b".to_owned(), "c".to_owned()], "x   y  ".to_owned())
+        );
+        assert_eq!(split_code("x ``a` y"), (Vec::new(), "x ``a` y".to_owned()));
+    }
+
+    #[test]
+    fn quoted_words_straighten_curly_marks() {
+        assert_eq!(
+            quoted_words(&chars("say \u{201C}hi\u{201D}  and \u{2018}bye\u{2019}.")),
+            "say \"hi\" and 'bye'"
+        );
+    }
 
     #[test]
     fn reports_the_length_change_last_as_a_rounded_share() {

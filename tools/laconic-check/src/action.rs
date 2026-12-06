@@ -208,15 +208,21 @@ fn lint(exe: &Path, args: &[&str], files: &[String]) -> Result<(u8, String), Str
     // The command holds the pipe's write ends; the reader sees the end once it is dropped.
     drop(command);
     let mut child = spawned.map_err(|e| format!("cannot run {}: {e}", exe.display()))?;
-    let mut bytes = Vec::new();
-    reader
-        .read_to_end(&mut bytes)
-        .map_err(|e| format!("cannot read lint's output: {e}"))?;
+    let bytes = drain(reader)?;
     let status = child.wait().map_err(|e| e.to_string())?;
     Ok((
         exit_code(status.code(), signal(&status)),
         String::from_utf8_lossy(&bytes).into_owned(),
     ))
+}
+
+/// Every byte `reader` holds.
+fn drain(mut reader: impl Read) -> Result<Vec<u8>, String> {
+    let mut bytes = Vec::new();
+    reader
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("cannot read lint's output: {e}"))?;
+    Ok(bytes)
 }
 
 /// The signal that ended a process, where the system says.
@@ -462,6 +468,42 @@ mod tests {
     }
 
     #[test]
+    fn output_that_cannot_be_read_is_an_error() {
+        struct Broken;
+        impl Read for Broken {
+            fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+                Err(io::Error::other("gone"))
+            }
+        }
+        assert_eq!(drain(&b"ok"[..]), Ok(b"ok".to_vec()));
+        assert_eq!(
+            drain(Broken),
+            Err("cannot read lint's output: gone".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_lint_binary_that_cannot_run_fails_the_step_at_its_batch() {
+        let exe = Path::new("/nonexistent/laconic-check");
+        let mut out = Vec::new();
+        assert_eq!(run("a.md", "", exe, &mut out), 2);
+        let text = String::from_utf8(out).unwrap();
+        assert!(
+            text.starts_with("::error::cannot run /nonexistent/laconic-check: "),
+            "{text}"
+        );
+        // Past the batch limit, the first batch fails before the rest is tried.
+        let many: String = (0..BATCH_LIMIT / 8)
+            .map(|n| format!("f{n:05}.md\n"))
+            .collect();
+        let mut out = Vec::new();
+        assert_eq!(run(&many, "", exe, &mut out), 2);
+        let text = String::from_utf8(out).unwrap();
+        assert_eq!(text.lines().count(), 1, "{text}");
+        assert!(text.starts_with("::error::cannot run "), "{text}");
+    }
+
+    #[test]
     fn the_last_max_findings_before_a_double_dash_counts() {
         let args = [
             "--max-findings",
@@ -474,6 +516,8 @@ mod tests {
         ];
         assert_eq!(max_findings(&args), 2);
         assert_eq!(max_findings(&["--max-findings=3", "--max-findings=007"]), 7);
+        // Other options and operands leave the count alone.
+        assert_eq!(max_findings(&["--max-findings=5", "--warn", "a.md"]), 5);
         // An option's value is not an option, as in lint.
         assert_eq!(
             max_findings(&["--only", "--max-findings", "--max-findings", "4"]),

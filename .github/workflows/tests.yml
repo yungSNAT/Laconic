@@ -1,8 +1,8 @@
 name: tests
 
-# Runs the repository contract tests in laconic-tools, laconic-check's tests and
-# its lint of Laconic's own prose and documented pre-commit hooks, and laconic-evals' tests
-# with their line coverage and its validation of the eval cases; and checks the .cursor copy
+# Runs the repository contract tests in laconic-tools, laconic-check's tests with their line
+# coverage and its lint of Laconic's own prose and documented pre-commit hooks, and laconic-evals'
+# tests with their line coverage and its validation of the eval cases; and checks the .cursor copy
 # of the skills. The other workflows each
 # cover one layer; this catches the rest (OpenCode plugin, manifests, skills, CI
 # guards, the evaluation harness, judge and benchmarks in laconic-evals).
@@ -36,14 +36,21 @@ jobs:
             tools/laconic-tools -> target
             tools/laconic-evals -> target
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-llvm-cov@0.9.1
       # unittest is the only required check, so laconic-check's format, lints, tests and prose
-      # lint, and the .cursor copy check, block here.
-      - name: Format, lint and test laconic-check
+      # lint, and the .cursor copy check, block here. Its tests run under the line coverage
+      # measurement, which must stay at 100%.
+      - name: Format, lint and test laconic-check with line coverage
         working-directory: tools/laconic-check
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
+          rustup component add llvm-tools-preview
+          cargo llvm-cov --locked --fail-under-lines 100 \
+            --lcov --output-path "$GITHUB_WORKSPACE/coverage-check.lcov"
       # Its test fails when an INSTALL.md snippet differs from rules/laconic.md.
       - name: Format, lint and test laconic-tools
         working-directory: tools/laconic-tools
@@ -86,17 +93,12 @@ jobs:
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
-      - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
-        with:
-          tool: cargo-llvm-cov@0.9.1
       # laconic-evals (the evaluation harness, judge and benchmarks) must keep 100% line
       # coverage. Its lint test runs the laconic-check just built, and its catalogue tests
       # fail on an invalid evals/cases.jsonl.
       - name: Test laconic-evals with line coverage
         working-directory: tools/laconic-evals
         run: |
-          rustup component add llvm-tools-preview
           export PATH="$GITHUB_WORKSPACE/tools/laconic-check/target/debug:$PATH"
           cargo llvm-cov --locked --fail-under-lines 100 \
             --lcov --output-path "$GITHUB_WORKSPACE/coverage-codecov.lcov"
@@ -108,7 +110,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-codecov
-          path: coverage-codecov.lcov
+          path: |
+            coverage-codecov.lcov
+            coverage-check.lcov
           retention-days: 1
       - name: Lint Laconic's own prose
         working-directory: tools/laconic-check
@@ -211,6 +215,6 @@ jobs:
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           use_oidc: true
-          files: coverage-codecov.lcov
+          files: coverage-codecov.lcov,coverage-check.lcov
           disable_search: true
           fail_ci_if_error: true

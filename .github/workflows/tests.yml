@@ -42,15 +42,19 @@ jobs:
           tool: cargo-llvm-cov@0.9.1
       # unittest is the only required check, so laconic-check's format, lints, tests and prose
       # lint, and the .cursor copy check, block here. Its tests run under the line coverage
-      # measurement, which must stay at 100%.
+      # measurement, which must stay at 100% in the lcov file Codecov reads. The summary's
+      # --fail-under-lines is not used: it scores each function by its best-covered compiled
+      # copy, and the generic and test-binary copies of one function are counted separately.
       - name: Format, lint and test laconic-check with line coverage
         working-directory: tools/laconic-check
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           rustup component add llvm-tools-preview
-          cargo llvm-cov --locked --fail-under-lines 100 \
+          cargo llvm-cov --locked \
             --lcov --output-path "$GITHUB_WORKSPACE/coverage-check.lcov"
+          awk '/^SF:/ {f = substr($0, 4)} /^DA:[0-9]+,0(,|$)/ {print f ":" substr($0, 4); n++}
+            END {if (n) {print n " unhit line record(s)"; exit 1}}' "$GITHUB_WORKSPACE/coverage-check.lcov"
       # Its test fails when an INSTALL.md snippet differs from rules/laconic.md.
       - name: Format, lint and test laconic-tools
         working-directory: tools/laconic-tools

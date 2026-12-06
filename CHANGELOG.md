@@ -2,7 +2,7 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0` and `laconic-check-v0.6.0` are tagged; no plugin version has a tag or release.
+The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1` and `laconic-check-v0.7.0` are tagged; no plugin version has a tag or release.
 
 ## [Unreleased]
 
@@ -63,17 +63,17 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
-### laconic-check: added
+## [laconic-check 0.7.0] - 2026-12-06
+
+### Added
 
 - `laconic-check diff <original> <edited>` prints the edit hunks by line and marks each that drops or adds an item `preserve` reports, such as a number, quotation, negation or code, read in the context of its fence or wrapped quotation; it exits 1 when a hunk or item is marked, so unlike `preserve` it also fails on an addition.
-- `laconic-check instructions [config|rules]` prints what a coding agent needs to use the checker in a repository, the project file's keys or every rule with its kind; `laconic-check mcp` offers the same text as the prompt `instructions`, and the completions cover it.
-- A test that one `[protect]` phrase exempts every seeded fault from its rule, through the filter the CLI, MCP server, language server and Stop hook share.
 - 2 opt-in failing rules for links that lead nowhere, checked offline: `broken-anchor`, a `#fragment` with no heading or HTML id in the same file or a reference link with no definition, which needs only the text; and `broken-link`, a relative target that names no file or folder (or one only in another letter case) or a `file.md#fragment` whose file has no such heading. `broken-link` reads only inside the folder `lint` runs in (the repository root for the Stop hook, the workspace folder for the language server), never through a symbolic link or junction, with caps on reads and file size. `--only`, a project file or the `docs` profile turns them on.
 - Opt-in advisory rule `reference-shape` for malformed labelled ISBN-10, ISBN-13 and modern arXiv identifiers, checked offline without network calls. `--only`, a project file or the `report`, `essay` and `docs` profiles turn it on.
 - 2 tests: 8 casual samples (chat messages, a short email and forum replies, with a typo, an emoji and fragments) raise no finding from any rule, default or opt-in, and chatbot closers such as "Hope this helps!" are flagged by the `closer` rule alone, by design.
 - The `tests` workflow measures `laconic-check` line coverage and uploads it to Codecov, and fails when any line in the coverage file is unhit; tests now hit every line of the crate (#263).
 
-### laconic-check: fixed
+### Fixed
 
 - `broken-link` and `broken-anchor` follow CommonMark 0.31.2 in 4 more places: inline link destinations and titles separate only with spaces, tabs and at most one line ending; block quote lines holding only `>` markers end their paragraph; definition lines keep trailing non-space whitespace as prose; and type 6 or 7 HTML blocks stay raw HTML throughout, keeping HTML attribute checks.
 - `broken-link` and `broken-anchor` skip a `](` whose `]` closes an earlier `[...]` pair (`[a] b](#x)`), as CommonMark 6.3 pairs brackets; a nested link, a `]` in a code span, tag, autolink or inner link title, and a link text that wraps lines still close link text.
@@ -90,6 +90,8 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Added
 
+- `laconic-check instructions [config|rules]` prints what a coding agent needs to use the checker in a repository, the project file's keys or every rule with its kind; `laconic-check mcp` offers the same text as the prompt `instructions`, and the completions cover it.
+- A test that one `[protect]` phrase exempts every seeded fault from its rule, through the filter the CLI, MCP server, language server and Stop hook share.
 - Fuzz targets and CI matrix entries for `lsp`, `hook`, `action-lint` and `settings`.
 
 ### Changed
@@ -268,6 +270,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 For versions before 0.5.0, see the history up to commit `0904dda`, which released i-have-adhd 0.4.1.
 
 [Unreleased]: https://github.com/yungSNAT/laconic/commits/main
+[laconic-check 0.7.0]: https://github.com/yungSNAT/laconic/releases/tag/laconic-check-v0.7.0
 [laconic-check 0.6.1]: https://github.com/yungSNAT/laconic/releases/tag/laconic-check-v0.6.1
 [laconic-check 0.6.0]: https://github.com/yungSNAT/laconic/releases/tag/laconic-check-v0.6.0
 [laconic-check 0.5.0]: https://github.com/yungSNAT/laconic/releases/tag/laconic-check-v0.5.0

@@ -8,6 +8,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: added
 
+- INSTALL.md gives a route for chat applications and plain system prompts: paste `rules/laconic.md` into custom instructions or a system prompt, then lint replies with `laconic-check`. The compact rules load the `laconic-prose` skill only if it is installed, so they stand alone when pasted.
 - `docs/rules.md` gives each rule a passing example beside its flagged ones and says which profiles change the rule and how to turn it off or silence one line; tests check every passing example and every one-line suppression. `laconic-evals lint-speed` times `laconic-check lint` on the Markdown files git tracks, and the README quotes a dated measurement.
 - INSTALL.md gives the pre-commit hooks and the GitHub Action for `laconic-check`, and the `tests` workflow runs both hooks on clean and seeded text. The README shows `laconic-check diff` output and states the eval case count that `laconic-evals validate` now prints.
 - Worked examples for editing dictated corrections and reading notices aloud, plus regression cases for corrected instructions, uncertainty and verbatim quotations.

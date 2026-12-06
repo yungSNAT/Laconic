@@ -49,7 +49,7 @@ Before sending original prose, check:
 - no serial comma ('logs, metrics and traces') unless it prevents a misreading;
 - no em dashes or unnecessary hyphens; financial years as 2026-27.
 
-This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
+This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill if installed. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
 ```
 
 </details>
@@ -237,7 +237,7 @@ Before sending original prose, check:
 - no serial comma ('logs, metrics and traces') unless it prevents a misreading;
 - no em dashes or unnecessary hyphens; financial years as 2026-27.
 
-This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
+This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill if installed. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
 ```
 
 </details>
@@ -295,7 +295,7 @@ Before sending original prose, check:
 - no serial comma ('logs, metrics and traces') unless it prevents a misreading;
 - no em dashes or unnecessary hyphens; financial years as 2026-27.
 
-This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
+This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill if installed. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
 ```
 
 </details>
@@ -357,7 +357,7 @@ Before sending original prose, check:
 - no serial comma ('logs, metrics and traces') unless it prevents a misreading;
 - no em dashes or unnecessary hyphens; financial years as 2026-27.
 
-This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
+This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill if installed. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
 ```
 
 </details>
@@ -479,7 +479,7 @@ Before sending original prose, check:
 - no serial comma ('logs, metrics and traces') unless it prevents a misreading;
 - no em dashes or unnecessary hyphens; financial years as 2026-27.
 
-This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
+This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill if installed. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
 ```
 
 </details>
@@ -545,7 +545,7 @@ Before sending original prose, check:
 - no serial comma ('logs, metrics and traces') unless it prevents a misreading;
 - no em dashes or unnecessary hyphens; financial years as 2026-27.
 
-This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
+This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill if installed. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
 ```
 
 </details>
@@ -801,7 +801,7 @@ Before sending original prose, check:
 - no serial comma ('logs, metrics and traces') unless it prevents a misreading;
 - no em dashes or unnecessary hyphens; financial years as 2026-27.
 
-This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
+This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill if installed. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
 ```
 
 In the Qoder IDE, add the same text as a rule of type **Always Apply** under **Qoder IDE Settings > Rules**.
@@ -928,7 +928,7 @@ Before sending original prose, check:
 - no serial comma ('logs, metrics and traces') unless it prevents a misreading;
 - no em dashes or unnecessary hyphens; financial years as 2026-27.
 
-This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
+This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill if installed. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
 ```
 
 </details>
@@ -1000,8 +1000,39 @@ Before sending original prose, check:
 - no serial comma ('logs, metrics and traces') unless it prevents a misreading;
 - no em dashes or unnecessary hyphens; financial years as 2026-27.
 
-This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
+This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill if installed. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
 ```
+</details>
+
+<details>
+<summary><strong>Chat applications and plain system prompts</strong></summary>
+
+Without an agent host, paste the compact rules as plain text. They work in a chat application's custom instructions and in the system prompt of an API call.
+
+### Install
+
+1. Open the [compact rules](https://raw.githubusercontent.com/yungSNAT/laconic/main/rules/laconic.md) and copy the whole file.
+2. Paste it into the application's custom instructions or project instructions, or at the start of the system prompt of an API call.
+
+The compact rules cover answer-first replies, length, cutting preamble and recaps, keeping facts and exact literals, marking unverified claims, a preview before a destructive action and a short Australian English checklist: single quotation marks, whilst and amongst, numerals, the serial comma, dashes, hyphens and financial years. They leave out what the session skill, `skills/laconic/SKILL.md`, adds: its numbered response rules, the fuller Australian English forms (dates and times, per cent, commas in large numbers and Latin abbreviations), the plain writing pass, its rules for repeated failure, missing information and options, its final check and the 'stop laconic' switch. The rules load the `laconic-prose` skill only if it is installed, so in a chat application the model works from the rules alone.
+
+### Verify
+
+Save a reply as a Markdown file and lint it with `laconic-check`, which [the checker](#the-checker-optional) section installs:
+
+```bash
+laconic-check lint reply.md
+```
+
+Each finding names a rule that [docs/rules.md](docs/rules.md) explains.
+
+### Update
+
+Copy the file again and replace the old text. [CHANGELOG.md](CHANGELOG.md) records each change to it.
+
+### Uninstall
+
+Delete the text from the custom instructions or the system prompt.
 </details>
 
 

@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use crate::lint::{Finding, ProjectRule, RULES, RULES_URL, RuleRef, SCOPE_NOTE};
 use crate::mcp::{Json, object, text};
-use crate::style_pages::citation;
+use crate::style_pages::{citation, relation};
 
 /// A rule's level: advisory findings are notes and the rest warnings, since a finding is a
 /// reason to look, not proof of a defect; `lint`'s exit status is the gate.
@@ -95,6 +95,17 @@ fn help(rule: &str, checks: &str, url: &str) -> String {
     format!("{checks}{cited} See {url}")
 }
 
+/// A house rule's properties: its confidence and, for a rule with a Style Manual basis,
+/// `sourceRelation`, `direct` when the cited section states the rule and `derived` when the
+/// rule is house style with the section as background.
+fn properties(rule: &str, confidence: &str) -> Vec<(&'static str, Json)> {
+    let mut properties = vec![("confidence", text(confidence))];
+    if let Some(relation) = relation(rule) {
+        properties.push(("sourceRelation", text(relation.as_str())));
+    }
+    properties
+}
+
 /// The log of one `lint` run: every house rule and project rule, then `results`. `complete`
 /// is false when a file could not be read.
 pub fn log(results: Vec<Json>, complete: bool, project: &[Rc<ProjectRule>]) -> Json {
@@ -112,7 +123,7 @@ pub fn log(results: Vec<Json>, complete: bool, project: &[Rc<ProjectRule>]) -> J
             ),
             (
                 "properties",
-                object(vec![("confidence", text(rule.confidence.as_str()))]),
+                object(properties(rule.name, rule.confidence.as_str())),
             ),
         ])
     });
@@ -235,10 +246,44 @@ mod tests {
     fn help_cites_the_style_manual_only_for_a_mapped_rule() {
         let mapped = help("em-dash", "Em dashes.", "https://x/#em-dash");
         assert!(mapped.starts_with(
-            "Em dashes. Style Manual: Dashes: Em dash (https://www.stylemanual.gov.au/"
+            "Em dashes. Style Manual (derived house style: the section is background): Dashes: Em dash (https://www.stylemanual.gov.au/"
         ));
         assert!(mapped.ends_with(". See https://x/#em-dash"));
+        assert!(
+            help("time", "Times.", "u").starts_with(
+                "Times. Style Manual (direct: the section states the rule): Dates and time: Use numerals for times of day ("
+            )
+        );
         assert_eq!(help("closer", "A closer.", "u"), "A closer. See u");
+    }
+
+    /// A house rule's `sourceRelation` property in the log, if it has one.
+    fn source_relation(name: &str) -> Option<String> {
+        let log = log(Vec::new(), true, &[]);
+        let Some(Json::Array(runs)) = log.get("runs") else {
+            return None;
+        };
+        let driver = runs.first()?.get("tool")?.get("driver")?;
+        let Some(Json::Array(rules)) = driver.get("rules") else {
+            return None;
+        };
+        let rule = rules
+            .iter()
+            .find(|r| r.get("id").and_then(Json::as_str) == Some(name))?;
+        Some(
+            rule.get("properties")?
+                .get("sourceRelation")?
+                .as_str()?
+                .to_owned(),
+        )
+    }
+
+    #[test]
+    fn a_mapped_rule_says_whether_its_style_manual_section_states_it() {
+        assert_eq!(source_relation("em-dash").as_deref(), Some("derived"));
+        assert_eq!(source_relation("date").as_deref(), Some("direct"));
+        assert_eq!(source_relation("word-choice"), None);
+        assert_eq!(source_relation("closer"), None);
     }
 
     #[test]

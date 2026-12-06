@@ -100,6 +100,11 @@ pub const STYLE_PAGES: &[(&str, &Page, &str)] = &[
     (
         "serial-comma",
         &COMMAS,
+        "Separate items in lists of nouns or adjectives with commas",
+    ),
+    (
+        "serial-comma",
+        &COMMAS,
         "Restrict the use of the Oxford comma",
     ),
     ("em-dash", &DASHES, "Em dash"),
@@ -147,6 +152,48 @@ pub const STYLE_PAGES: &[(&str, &Page, &str)] = &[
     ),
 ];
 
+/// The mapped rules that are the project's own choice rather than what the cited section
+/// states: the Style Manual allows em dashes under another style, sets no count for clause
+/// dashes and leaves hyphenation to the organisation's dictionary.
+pub const DERIVED: &[&str] = &["em-dash", "clause-dashes", "hyphen-consistency"];
+
+/// How a rule relates to the Style Manual sections cited for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Relation {
+    /// The cited section states the rule.
+    Direct,
+    /// The rule is derived house style; the cited section is background.
+    Derived,
+}
+
+impl Relation {
+    /// The value of the SARIF `sourceRelation` property.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Relation::Direct => "direct",
+            Relation::Derived => "derived",
+        }
+    }
+
+    /// The relation in words, for help text and the rule reference.
+    pub fn label(self) -> &'static str {
+        match self {
+            Relation::Direct => "direct: the section states the rule",
+            Relation::Derived => "derived house style: the section is background",
+        }
+    }
+}
+
+/// How a rule relates to its Style Manual sections, or `None` when it has no Style Manual basis.
+pub fn relation(rule: &str) -> Option<Relation> {
+    style_pages(rule).next()?;
+    Some(if DERIVED.contains(&rule) {
+        Relation::Derived
+    } else {
+        Relation::Direct
+    })
+}
+
 /// The page and section pairs for a rule; none when it has no Style Manual basis.
 pub fn style_pages<'a>(rule: &'a str) -> impl Iterator<Item = (&'static Page, &'static str)> + 'a {
     STYLE_PAGES
@@ -158,8 +205,13 @@ pub fn style_pages<'a>(rule: &'a str) -> impl Iterator<Item = (&'static Page, &'
 /// The sections for a rule as plain text for a tool that shows help, or `None` when it has no
 /// Style Manual basis.
 pub fn citation(rule: &str) -> Option<String> {
+    let relation = relation(rule)?;
     let cited: Vec<String> = style_pages(rule)
         .map(|(page, heading)| format!("{}: {heading} ({})", page.title, page.url()))
         .collect();
-    (!cited.is_empty()).then(|| format!("Style Manual: {}.", cited.join("; ")))
+    Some(format!(
+        "Style Manual ({}): {}.",
+        relation.label(),
+        cited.join("; ")
+    ))
 }

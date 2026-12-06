@@ -63,6 +63,10 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
+### laconic-check: added
+
+- The `tests` workflow measures `laconic-check` line coverage and uploads it to Codecov, and fails when any line in the coverage file is unhit; tests now hit every line of the crate (#263).
+
 ## [laconic-check 0.7.0] - 2026-12-06
 
 ### Added
@@ -71,7 +75,6 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - 2 opt-in failing rules for links that lead nowhere, checked offline: `broken-anchor`, a `#fragment` with no heading or HTML id in the same file or a reference link with no definition, which needs only the text; and `broken-link`, a relative target that names no file or folder (or one only in another letter case) or a `file.md#fragment` whose file has no such heading. `broken-link` reads only inside the folder `lint` runs in (the repository root for the Stop hook, the workspace folder for the language server), never through a symbolic link or junction, with caps on reads and file size. `--only`, a project file or the `docs` profile turns them on.
 - Opt-in advisory rule `reference-shape` for malformed labelled ISBN-10, ISBN-13 and modern arXiv identifiers, checked offline without network calls. `--only`, a project file or the `report`, `essay` and `docs` profiles turn it on.
 - 2 tests: 8 casual samples (chat messages, a short email and forum replies, with a typo, an emoji and fragments) raise no finding from any rule, default or opt-in, and chatbot closers such as "Hope this helps!" are flagged by the `closer` rule alone, by design.
-- The `tests` workflow measures `laconic-check` line coverage and uploads it to Codecov, and fails when any line in the coverage file is unhit; tests now hit every line of the crate (#263).
 
 ### Fixed
 

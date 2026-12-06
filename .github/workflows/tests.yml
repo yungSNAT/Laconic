@@ -53,8 +53,13 @@ jobs:
           rustup component add llvm-tools-preview
           cargo llvm-cov --locked \
             --lcov --output-path "$GITHUB_WORKSPACE/coverage-check.lcov"
-          awk '/^SF:/ {f = substr($0, 4)} /^DA:[0-9]+,0(,|$)/ {print f ":" substr($0, 4); n++}
-            END {if (n) {print n " unhit line record(s)"; exit 1}}' "$GITHUB_WORKSPACE/coverage-check.lcov"
+          lcov="$GITHUB_WORKSPACE/coverage-check.lcov"
+          test -s "$lcov" || { echo "coverage file missing or empty: $lcov"; exit 1; }
+          awk '/^SF:/ {f = substr($0, 4); src = index(f, "tools/laconic-check/src/") > 0}
+            src && /^DA:/ {d++}
+            /^DA:[0-9]+,0(,|$)/ {print f ":" substr($0, 4); n++}
+            END {if (!d) {print "no line records for tools/laconic-check/src"; exit 1}
+              if (n) {print n " unhit line record(s)"; exit 1}}' "$lcov"
       # Its test fails when an INSTALL.md snippet differs from rules/laconic.md.
       - name: Format, lint and test laconic-tools
         working-directory: tools/laconic-tools

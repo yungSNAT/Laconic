@@ -4206,6 +4206,7 @@ mod tests {
             "Invite John, Ms Jones, and Dr Patel.",
             "Invite the children, Mr Smith, Ms Jones, and Dr Patel.",
             "Given names of directors, job titles, and dates of birth.",
+            "Given name of the director, job title, and date of birth.",
             "I told your brother, Mr Tobias Renshaw, to bring logs, metrics, and traces.",
             "The team reviewed the budget, Mr Smith wrote the notes, and Ms Jones checked the total.",
             "Reveal the secret, check the hash when it is redeemed, and log it.",

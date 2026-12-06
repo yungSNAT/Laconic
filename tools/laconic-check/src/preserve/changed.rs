@@ -258,13 +258,12 @@ fn html_markup_end(chars: &[char], i: usize) -> Option<usize> {
             (None, '<') => return None,
             (None, '>') => {
                 let tag_end = j + 1;
-                if !closing && matches!(name.as_str(), "sup" | "sub") {
-                    let close_tag = format!("</{name}>");
+                if !closing && name == "sup" {
                     let rest: String = chars[tag_end..].iter().collect();
-                    if let Some(pos) = rest.to_ascii_lowercase().find(&close_tag)
+                    if let Some(pos) = rest.to_ascii_lowercase().find("</sup>")
                         && is_footnote_marker(&rest[..pos])
                     {
-                        return Some(tag_end + rest[..pos].chars().count() + close_tag.len());
+                        return Some(tag_end + rest[..pos].chars().count() + "</sup>".len());
                     }
                 }
                 return Some(tag_end);
@@ -824,6 +823,14 @@ mod tests {
         assert_eq!(
             shown("We paid Kauri<sup>*</sup> Lane on 3 May."),
             ["Kauri Lane"]
+        );
+        // Numeric <sub> content belongs to the name rather than footnote markup.
+        assert_eq!(
+            changed(
+                "We paid A<sub>1</sub> Group $30 on 3 May.",
+                "We paid A<sub>2</sub> Group $30 on 3 May."
+            )["name"],
+            ["'A1 Group' to 'A2 Group'"]
         );
         // I1: Unicode names nested inside Markdown/HTML markup stay whole across boundaries.
         assert_eq!(

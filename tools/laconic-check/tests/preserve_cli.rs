@@ -419,103 +419,31 @@ fn a_narrowed_quantifier_fails_but_each_meaning_apiece_does_not_count() {
     assert_eq!(preserve(&[], &apiece).0, 0);
 }
 
-#[test]
-fn a_negation_reworded_in_its_sentence_passes_but_one_moved_fails() {
-    let (code, out) = preserve(
-        &[],
-        &files(
-            "negation-reworded",
-            "The $900 payment did not have tax withheld from it.",
-            "No tax was withheld from the $900 payment.",
-        ),
-    );
-    assert_eq!(code, 0, "{out}");
-    assert!(!out.contains("meaning word"), "{out}");
-    let (code, out) = preserve(
-        &[],
-        &files(
-            "negation-moved",
-            "No rent was paid in May. The bond was refunded in June.",
-            "Rent was paid in May. The bond was never refunded in June.",
-        ),
-    );
-    assert_eq!(code, 1, "{out}");
-    assert!(
-        out.contains("dropped meaning word: 'no' (1 before, 0 after)\n"),
-        "{out}"
-    );
-}
-
-/// Negation rewordings that keep the meaning, one 'original => edit' pair a line: both commands
-/// pass and list each to check.
-const NEGATION_KEPT: &str = "\
-The contractor did not have PAYG withheld from the invoice. => No PAYG was withheld from the contractor's invoice.
-Mr Jolliffe did not claim a deduction for his home office. => Mr Jolliffe made no claim for a home office deduction.
-Ms Ferreira never received the distribution from the trust. => At no time did Ms Ferreira receive the distribution from the trust.
-No GST is payable on the sale of the business. => GST is not payable on the sale of the business.
-There is nothing to report for the September quarter. => There isn't anything to report for the September quarter.
-The company has never lodged a late return. => The company has not ever lodged a late return.
-No interest was charged on the director's loan. => Interest was not charged on the director's loan.
-The fund holds no crypto assets. => The fund does not hold crypto assets.
-No director has signed the minutes. => None of the directors has signed the minutes.
-The client did not receive a refund for 2025-26. => The client received no refund for 2025-26.
-No more than 5 employees were paid late. => Not more than 5 employees were paid late.";
-
-/// Negation rewordings that change the meaning, one 'original => edit' pair a line: both
-/// commands fail, as 0.7.0 did. The last 7 change another word beside the negation: a party, an
-/// amount, a date, a new agent, a dropped 'on time', a word from another sentence, a pronoun.
+/// Negation rewordings that also change another word, one 'original => edit' pair a line: a
+/// party, an amount, a date, a new agent, a dropped 'on time', a word from another sentence and
+/// a pronoun changed or dropped. Each negation word counts on its own, so both commands fail.
 const NEGATION_CHANGED: &str = "\
-No employees were paid late. => Not many employees were paid late.
-No GST is payable on the sale. => GST is not yet payable on the sale.
-The company has never paid a franked dividend. => The company has not paid a franked dividend this year.
-The loan was not repaid by 30 June, and interest was charged. => The loan was repaid by 30 June, and no interest was charged.
-Nothing in the deed permits the trustee to lend. => Not everything in the deed permits the trustee to lend.
-None of the directors signed the minutes. => Not all of the directors signed the minutes.
-The company is not required to lodge a return. => No company is required to lodge a return.
-No tax was withheld from the payment. => Almost none of the tax was withheld from the payment.
-The invoice no longer includes GST. => The invoice does not include GST.
-The trustee did not make a resolution, so the beneficiaries were assessed. => The trustee made a resolution, so none of the beneficiaries were assessed.
-Payment is not necessarily due by 28 July. => No payment is due by 28 July.
-A director has not signed the minutes. => No director has signed the minutes.
 The company has never paid the employee. => The company has not ever paid the supplier.
 The company has never paid a million dollars in tax. => The company has not ever paid a billion dollars in tax.
 The company has never lodged a return in the first quarter. => The company has not ever lodged a return in the second quarter.
 No interest was charged on the director's loan. => The lender did not charge interest on the director's loan.
 The company has never paid the employee on time. => The company has not ever paid the employee.
 The company never paid the employee. The supplier was paid. => The company has not ever paid the employee or the supplier. The supplier was paid.
-The company has never paid his invoice. => The company has not ever paid her invoice.";
-
-/// The pairs of a table above.
-fn pairs(table: &str) -> impl Iterator<Item = (&str, &str)> {
-    table.lines().map(|line| line.split_once(" => ").unwrap())
-}
+The company has never paid his invoice. => The company has not ever paid her invoice.
+The company has never paid his invoice. => The company has not ever paid an invoice.";
 
 #[test]
-fn a_negation_reworded_passes_with_a_check_line_only_when_it_denies_the_same_thing() {
-    let run = |command: &str, name: String, (original, edited): (&str, &str)| {
-        let (o, e) = files(&name, original, edited);
-        let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
-            .args([command, o.to_str().unwrap(), e.to_str().unwrap()])
-            .output()
-            .unwrap();
-        (
-            out.status.code().unwrap(),
-            String::from_utf8(out.stdout).unwrap(),
-        )
-    };
+fn a_reworded_negation_that_changes_another_word_fails() {
     for command in ["preserve", "diff"] {
-        for (i, pair) in pairs(NEGATION_KEPT).enumerate() {
-            let (code, out) = run(command, format!("{command}-kept-{i}"), pair);
-            assert_eq!(code, 0, "{command} {pair:?}\n{out}");
-            assert!(
-                out.contains("\ncheck negation: '"),
-                "{command} {pair:?}\n{out}"
-            );
-        }
-        for (i, pair) in pairs(NEGATION_CHANGED).enumerate() {
-            let (code, out) = run(command, format!("{command}-changed-{i}"), pair);
-            assert_eq!(code, 1, "{command} {pair:?}\n{out}");
-            assert!(!out.contains("check negation"), "{command} {pair:?}\n{out}");
+        for (i, line) in NEGATION_CHANGED.lines().enumerate() {
+            let (original, edited) = line.split_once(" => ").unwrap();
+            let (o, e) = files(&format!("{command}-changed-{i}"), original, edited);
+            let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
+                .args([command, o.to_str().unwrap(), e.to_str().unwrap()])
+                .output()
+                .unwrap();
+            let text = String::from_utf8(out.stdout).unwrap();
+            assert_eq!(out.status.code(), Some(1), "{command} {line}\n{text}");
         }
     }
 }

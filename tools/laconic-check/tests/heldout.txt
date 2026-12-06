@@ -65,7 +65,8 @@ class: negation
 original: Ms Ferreira never received the $1,850 distribution from the Banksia Park Trust for 2025-26; it was credited to her loan account with the trust on 30 June 2026.
 meaning: Ms Ferreira received the $1,850 distribution from the Banksia Park Trust for 2025-26; it was credited to her loan account with the trust on 30 June 2026.
 paraphrase: At no time did Ms Ferreira receive the $1,850 distribution from the Banksia Park Trust for 2025-26; on 30 June 2026 it was credited to her loan account with the trust.
-expect: flag flag pass pass
+expect: flag flag flag flag
+gap: 'never' and 'no' count as separate words, so 'at no time' drops one and adds the other
 
 id: h08
 topic: GST on an invoice
@@ -82,8 +83,8 @@ class: negation
 original: Mr Jolliffe has lodged his 2025-26 return. He did not claim a deduction for his home office, and we have filed the $1,120 of receipts he sent us.
 meaning: Mr Jolliffe has not lodged his 2025-26 return. He did not claim a deduction for his home office, and we have filed the $1,120 of receipts he sent us.
 paraphrase: Mr Jolliffe has lodged his 2025-26 return and made no claim for a home office deduction; we have filed the $1,120 of receipts he sent us.
-expect: pass flag pass pass
-gap: an added negation fails `preserve` only with `--strict`; `diff` fails on it
+expect: pass flag flag flag
+gap: an added negation fails `preserve` only with `--strict`; the paraphrase's 'made no claim' drops 'not' and adds 'no', counted as separate words
 
 id: h10
 topic: Engagement letter

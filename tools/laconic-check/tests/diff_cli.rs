@@ -341,7 +341,7 @@ fn help_describes_diff() {
 }
 
 #[test]
-fn a_changed_party_marks_its_hunk_and_a_reworded_negation_does_not() {
+fn a_changed_party_marks_its_hunk() {
     let (code, out) = diff(
         "changed-name",
         "We pay Kowhai Studio Pty Ltd today.\nKeep the receipt.\n",
@@ -352,16 +352,6 @@ fn a_changed_party_marks_its_hunk_and_a_reworded_negation_does_not() {
         out.starts_with(
             "! @@ -1,1 +1,1 @@ changed name: 'Kowhai Studio Pty Ltd' to 'Rimu Studio Pty Ltd'\n"
         ),
-        "{out}"
-    );
-    let (code, out) = diff(
-        "reworded-negation",
-        "The $900 payment did not have tax withheld from it.\n",
-        "No tax was withheld from the $900 payment.\n",
-    );
-    assert_eq!(
-        (code, out.starts_with("@@ -1,1 +1,1 @@\n")),
-        (0, true),
         "{out}"
     );
 }

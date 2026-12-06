@@ -314,9 +314,7 @@ pub struct Report {
 /// `loose` is `--loose`: a lost word of `CHECK_WORDS` is listed to check, as a lost name is, and
 /// does not fail. A swap such as 'all' to 'some' also adds a word, which `--strict` fails on.
 pub fn report(original: &str, edited: &str, loose: bool) -> Report {
-    let negations = negation_checks(original, edited);
-    let balanced = negations.is_some();
-    let mut missing = only_in(original, edited, |had, has| (had, has), balanced);
+    let mut missing = missing(original, edited);
     let mut loosened = Vec::new();
     if loose && let Some(words) = missing.remove("meaning word") {
         let (check, fail): (Vec<String>, Vec<String>) =
@@ -326,7 +324,7 @@ pub fn report(original: &str, edited: &str, loose: bool) -> Report {
             missing.insert("meaning word", fail);
         }
     }
-    let added = only_in(edited, original, |had, has| (has, had), balanced);
+    let added = added(original, edited);
     let mut changed = changed(original, edited);
     // Under `--loose` a narrowed quantifier is listed to check, as a lost one is.
     let narrowed = if loose {
@@ -357,7 +355,6 @@ pub fn report(original: &str, edited: &str, loose: bool) -> Report {
             .iter()
             .map(|item| format!("check quantifier: {item}")),
     );
-    lines.extend(negations.unwrap_or_default());
     // Like a lost name, a possible reversal is advice and never fails.
     lines.extend(
         reversal::reversals(&split_code(original).1, &split_code(edited).1)
@@ -411,44 +408,27 @@ fn share(before: usize, after: usize) -> u128 {
     (after * 100 + before / 2) / before
 }
 
-/// `check negation` lines when negation words count as one class: each sentence denies what
-/// its matching sentences of the edit deny, with the same qualifiers ('not all', 'never') in the
-/// same clause, so 'did not have' to 'no' loses nothing but is listed to check. `None` when
-/// each negation word counts on its own.
-pub fn negation_checks(original: &str, edited: &str) -> Option<Vec<String>> {
-    changed::negation_forms(original, edited).map(|items| {
-        items
-            .into_iter()
-            .map(|item| format!("check negation: {item}"))
-            .collect()
-    })
-}
-
-/// Items the original had and the edit lost. Negation words count as one class as
-/// `negation_checks` says.
+/// Items the original had and the edit lost.
 pub fn missing(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<String>> {
-    let balanced = changed::negation_forms(original, edited).is_some();
-    only_in(original, edited, |had, has| (had, has), balanced)
+    only_in(original, edited, |had, has| (had, has))
 }
 
 /// Items the edit has and the original did not, such as an invented figure or `must`.
 /// Numbers, quantities, months, code, URLs and quotations count as added only when the value is
 /// new, not when an existing one repeats; a meaning word counts when it appears more often.
 pub fn added(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<String>> {
-    let balanced = changed::negation_forms(original, edited).is_some();
-    only_in(edited, original, |had, has| (has, had), balanced)
+    only_in(edited, original, |had, has| (has, had))
 }
 
 /// A report kind and the function that lists its items in a text.
 type Extractor<'a> = (&'static str, &'a dyn Fn(&str) -> Vec<String>);
 
 /// Items in `from` that `to` lacks; `order` maps the 2 meaning-word counts to
-/// (before, after) for the report. `balanced` leaves out negation words.
+/// (before, after) for the report.
 fn only_in(
     from: &str,
     to: &str,
     order: fn(usize, usize) -> (usize, usize),
-    balanced: bool,
 ) -> BTreeMap<&'static str, Vec<String>> {
     let mut out: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
     // 'pound' names money or a weight: 'N pounds' is money when either text writes '£N'.
@@ -494,7 +474,6 @@ fn only_in(
     let lost: Vec<String> = MEANING_WORDS
         .iter()
         .chain(MEANING_PHRASES)
-        .filter(|w| !(balanced && changed::NEGATORS.contains(w)))
         .filter_map(|w| {
             let (mut f, mut t) = (count(&in_from, w), count(&in_to, w));
             if matches!(*w, "may" | "will") {

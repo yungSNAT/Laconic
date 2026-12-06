@@ -11,7 +11,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use crate::preserve::{added, changed, missing, negation_checks};
+use crate::preserve::{added, changed, missing};
 
 /// What `diff` prints, and how many hunks or items it marked.
 pub struct Report {
@@ -83,8 +83,6 @@ pub fn report(original: &str, edited: &str) -> Report {
     }
     let unplaced: Vec<&String> = global.iter().filter(|l| !placed.contains(key(l))).collect();
     lines.extend(unplaced.iter().map(|l| format!("! {}", one_line(l))));
-    // A negation reworded with the same meaning marks nothing but is listed to check.
-    lines.extend(negation_checks(original, edited).unwrap_or_default());
     let n = hunks.len();
     lines.push(format!(
         "{n} hunk{}, {marked} marked, {} unplaced.",

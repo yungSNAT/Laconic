@@ -159,7 +159,8 @@ class: negation
 original: The $2,400 Aurelio Plastering paid to its subcontractor, Mr Lindqvist, in October 2026 did not have PAYG withheld from it, and our review found the invoice quoted his ABN, 12 345 678 901.
 meaning: The $2,400 Aurelio Plastering paid to its subcontractor, Mr Lindqvist, in October 2026 had PAYG withheld from it, and our review found the invoice quoted his ABN, 12 345 678 901.
 paraphrase: No PAYG was withheld from the $2,400 that Aurelio Plastering paid Mr Lindqvist, its subcontractor, in October 2026; our review found his ABN, 12 345 678 901, was quoted on the invoice.
-expect: flag flag pass pass
+expect: flag flag flag flag
+gap: 'not' and 'no' count as separate words, so the paraphrase drops 'not' and adds 'no'
 
 id: 20
 topic: Bad debt

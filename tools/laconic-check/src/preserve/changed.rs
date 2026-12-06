@@ -12,15 +12,6 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use super::reversal::{QUOTED, content, sentences, words};
 use super::{MONTHS, NOT_NAME_WORDS, WEEKDAYS, is_number, meaning_tokens, split_code};
 
-mod negation;
-
-pub(super) use negation::negation_forms;
-use negation::{Negation, negations};
-
-/// Negation words, counted as one class within a sentence: 'did not have tax withheld' and 'no
-/// tax was withheld' each have one.
-pub(super) const NEGATORS: &[&str] = &["not", "never", "no", "none", "nothing"];
-
 /// Universal quantifiers, and the narrower ones that replace them in a narrowed claim.
 const UNIVERSAL: &[&str] = &["each", "every", "all"];
 const NARROW: &[&str] = &["most", "some", "many"];
@@ -197,9 +188,6 @@ struct Sentence {
     /// Lower-case words without their marks, for the words between 2 names.
     tokens: Vec<String>,
     content: HashSet<String>,
-    /// Its words as `meaning_tokens` reads them.
-    meaning: Vec<String>,
-    negations: Vec<Negation>,
     universal: usize,
     narrow: usize,
     names: Vec<Name>,
@@ -239,11 +227,9 @@ fn parse(text: &str) -> Vec<Sentence> {
                     .into_iter()
                     .map(str::to_owned)
                     .collect(),
-                negations: negations(&text),
                 universal: count(UNIVERSAL),
                 narrow: count(NARROW),
                 names: names(&text, heading),
-                meaning,
                 text,
             }
         })
@@ -458,13 +444,12 @@ mod tests {
     }
 
     #[test]
-    fn a_repeated_sentence_pairs_once_so_its_negation_is_an_addition() {
+    fn a_repeated_sentence_pairs_once_and_changes_nothing() {
         let (original, edited) = (
             "The fee is not refundable.",
             "The fee is not refundable. The fee is not refundable.",
         );
         assert!(changed(original, edited).is_empty());
-        assert!(negation_forms(original, edited).is_none());
         assert!(changed("", "Ms Hika paid.").is_empty());
     }
 

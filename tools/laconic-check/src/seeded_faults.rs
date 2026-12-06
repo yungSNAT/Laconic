@@ -9,6 +9,7 @@
 
 use crate::lint::{Finding, RULES, Rule, RuleId, Workspace, lint, lint_all, lint_in};
 use crate::profile::Profile;
+use crate::style_pages::{DERIVED, HOST, Relation, STYLE_PAGES, relation, style_pages};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::path::Path;
@@ -830,6 +831,16 @@ fn reference() -> String {
     let outside_rule = |name: &str| outside.get(name).copied().unwrap_or_default();
     let style_rules = format!("../{STYLE_RULES}");
     let section_link = |s: &str| format!("[{s}]({style_rules}#{})", anchor(s));
+    // A rule's cited sections as links after how it relates to them, or `none`.
+    let page_links = |rule: &str, none: &str, name: fn(Relation) -> String| {
+        let links: Vec<String> = style_pages(rule)
+            .map(|(p, heading)| format!("[{}: {heading}]({})", p.title, p.url()))
+            .collect();
+        relation(rule).map_or_else(
+            || none.to_owned(),
+            |r| format!("{}: {}", name(r), links.join("; ")),
+        )
+    };
     let fails = |advisory: bool, opt_in: bool| match (advisory, opt_in) {
         (true, true) => "no (advisory, opt-in)",
         (true, false) => "no (advisory)",
@@ -845,7 +856,9 @@ fn reference() -> String {
          Each example is a seeded fault: the tests plant it in clean prose, and `lint` must flag it exactly once. The passing example is the clean prose a seed replaces, which must not raise that rule. The last line under each rule says which profiles change it and how to turn it off or silence one line; a project file's `disable` list turns rules off as `--disable` does. The human prose figures count findings in 3 Productivity Commission reports released in 2018 and 2021 ({} whitespace-separated words of Australian Government prose under CC BY 3.0 AU, in `tools/laconic-check/tests/corpus`). Most of them are house-style differences the Commission's own style allows, such as spaced dashes, words for numbers below 10 and serial commas, rather than errors.\n\n\
          The outside figures come from the {} human-written news articles in `human_detectors.json` from jenna-russell/human_detectors at commit `afcf03d` ({} words of mostly American prose, not stored here because the texts have no stated licence). `laconic-tools calibrate` lints them from a local download. Articles with odd prompt ids are the calibration half, for tuning rules; the even half is held out, and the table shows how many of those {} articles each rule flags. A new advisory or opt-in rule must flag under 5% of them. Measured and dropped as advisories: sentence-length rhythm, which flagged 3 of the 75 held-out human articles but only 4 of the 75 AI-written ones in the same corpus, so it does not mark the pattern it targets; capitalisation consistency, which flagged 71 of 75; and meaning reversals in edits, which need before-and-after pairs that this corpus lacks.\n\n\
          To report a finding that should not have been flagged, use the [false-positive form]({ISSUE_FORM}false-positive.yml).\n\n\
-         | Rule | Fails `lint` | Style Manual section | Human prose, per 1,000 words | Outside articles flagged |\n\
+         In the Style Manual page column, direct means the cited section states the rule, and derived means the rule is house style with the section as background.
+
+         | Rule | Fails `lint` | Style Manual page | Human prose, per 1,000 words | Outside articles flagged |\n\
          | --- | --- | --- | --- | --- |",
         thousands(words),
         totals[0] + totals[2],
@@ -858,7 +871,9 @@ fn reference() -> String {
             "| [`{0}`](#{0}) | {1} | {2} | {3} | {4} of {5} |",
             rule.name,
             fails(rule.advisory, rule.opt_in),
-            rule.section.unwrap_or("none"),
+            page_links(rule.name, "No Style Manual basis", |r| r
+                .as_str()
+                .to_owned()),
             human(rule.name).1,
             outside_rule(rule.name)[2],
             totals[2]
@@ -897,11 +912,10 @@ fn reference() -> String {
     for rule in RULES {
         let (n, rate) = human(rule.name);
         let [ca, _, ha, hf] = outside_rule(rule.name);
-        let section = rule
-            .section
-            .map_or("Not a Style Manual rule.".to_owned(), |s| {
-                format!("Style Manual: {}.", section_link(s))
-            });
+        let section = format!(
+            "Style Manual{}.",
+            page_links(rule.name, ": no basis", |r| format!(" ({})", r.label()))
+        );
         // A seed of several lines, such as a run of bullets, keeps them in a fenced block.
         let (blocks, inline): (Vec<String>, Vec<String>) = SEEDS
             .iter()
@@ -1027,6 +1041,38 @@ fn every_rule_section_is_a_style_manual_heading() {
 }
 
 #[test]
+fn style_manual_pages_are_complete_and_on_the_style_manual_host() {
+    assert!(HOST.starts_with("https://www.stylemanual.gov.au/"));
+    for (name, page, heading) in STYLE_PAGES {
+        let rule = RULES.iter().find(|r| r.name == *name);
+        assert!(
+            rule.is_some_and(|r| r.section.is_some()),
+            "{name} is not a rule, or is an AI-tell or link rule, which has no Style Manual basis"
+        );
+        assert!(
+            !page.title.trim().is_empty() && !heading.trim().is_empty(),
+            "{name}: {} needs a page title and a section name",
+            page.path
+        );
+        assert!(
+            !page.path.is_empty() && !page.path.contains(['#', '?', ' ', ':', '\\']),
+            "{name}: {} is not a plain page path",
+            page.path
+        );
+    }
+    for rule in RULES.iter().filter(|r| r.section.is_none()) {
+        assert_eq!(style_pages(rule.name).count(), 0, "{}", rule.name);
+    }
+    for name in DERIVED {
+        assert_eq!(
+            relation(name),
+            Some(Relation::Derived),
+            "{name} cites no page"
+        );
+    }
+}
+
+#[test]
 fn rule_reference_links_resolve() {
     let text = read(REFERENCE);
     let docs = repo_root().join("docs");
@@ -1042,6 +1088,13 @@ fn rule_reference_links_resolve() {
         if let Some(form) = target.strip_prefix(ISSUE_FORM) {
             let path = repo_root().join(".github/ISSUE_TEMPLATE").join(form);
             assert!(path.is_file(), "{target}: no {}", path.display());
+            continue;
+        }
+        if target.starts_with(HOST) {
+            assert!(
+                STYLE_PAGES.iter().any(|(_, p, _)| p.url() == target),
+                "{target}: not a cited Style Manual page"
+            );
             continue;
         }
         assert!(!target.contains("://"), "unexpected external link {target}");

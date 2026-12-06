@@ -10,40 +10,42 @@ The outside figures come from the 150 human-written news articles in `human_dete
 
 To report a finding that should not have been flagged, use the [false-positive form](https://github.com/yungSNAT/Laconic/issues/new?template=false-positive.yml).
 
-| Rule | Fails `lint` | Style Manual section | Human prose, per 1,000 words | Outside articles flagged |
+In the Style Manual page column, direct means the cited section states the rule, and derived means the rule is house style with the section as background.
+
+         | Rule | Fails `lint` | Style Manual page | Human prose, per 1,000 words | Outside articles flagged |
 | --- | --- | --- | --- | --- |
-| [`us-spelling`](#us-spelling) | yes | Spelling | 0.12 | 71 of 75 |
-| [`word-choice`](#word-choice) | yes | Spelling | 1.45 | 44 of 75 |
-| [`double-quotes`](#double-quotes) | yes | Percentages, quotes and titles | 0.01 | 74 of 75 |
-| [`symbol-space`](#symbol-space) | yes | Percentages, quotes and titles | 0.00 | 0 of 75 |
-| [`serial-comma`](#serial-comma) | yes | Punctuation | 0.81 | 31 of 75 |
-| [`em-dash`](#em-dash) | yes | Dashes | 6.89 | 58 of 75 |
-| [`clause-dashes`](#clause-dashes) | no (advisory) | Dashes | 0.20 | 16 of 75 |
-| [`hyphen`](#hyphen) | yes | Hyphens | under 0.01 | 0 of 75 |
-| [`hyphen-consistency`](#hyphen-consistency) | no (advisory) | Hyphens | 0.02 | 0 of 75 |
-| [`number-word`](#number-word) | yes | Numbers | 1.60 | 57 of 75 |
-| [`date`](#date) | yes | Dates and time | 0.01 | 6 of 75 |
-| [`weekday`](#weekday) | yes | Dates and time | 0.00 | 0 of 75 |
-| [`time`](#time) | yes | Dates and time | under 0.01 | 3 of 75 |
-| [`latin`](#latin) | yes | Shortened forms | under 0.01 | 0 of 75 |
-| [`acronym-before-definition`](#acronym-before-definition) | no (advisory) | Shortened forms | 0.07 | 0 of 75 |
-| [`unglossed-term`](#unglossed-term) | no (advisory, opt-in) | Shortened forms | 1.02 | 17 of 75 |
-| [`closer`](#closer) | yes | none | 0.00 | 0 of 75 |
-| [`stock-phrase`](#stock-phrase) | yes | none | 0.02 | 4 of 75 |
-| [`stacked-hedge`](#stacked-hedge) | no (advisory) | none | 0.04 | 0 of 75 |
-| [`bold-label`](#bold-label) | no (advisory) | none | 0.00 | 0 of 75 |
-| [`staged-contrast`](#staged-contrast) | yes | none | under 0.01 | 2 of 75 |
-| [`reveal-question`](#reveal-question) | yes | none | 0.00 | 1 of 75 |
-| [`residue`](#residue) | yes | none | under 0.01 | 0 of 75 |
-| [`unanchored-magnitude`](#unanchored-magnitude) | no (advisory, opt-in) | none | 0.00 | 4 of 75 |
-| [`unattributed-superlative`](#unattributed-superlative) | no (advisory, opt-in) | none | 0.03 | 0 of 75 |
-| [`unnamed-evidence`](#unnamed-evidence) | no (advisory, opt-in) | none | 0.11 | 12 of 75 |
-| [`ai-placeholder`](#ai-placeholder) | no (advisory, opt-in) | none | 0.00 | 0 of 75 |
-| [`chat-filler`](#chat-filler) | no (advisory, opt-in) | none | 0.00 | 0 of 75 |
-| [`broken-anchor`](#broken-anchor) | yes | none | 0.34 | 0 of 75 |
-| [`broken-link`](#broken-link) | yes | none | 0.00 | 0 of 75 |
-| [`reference-shape`](#reference-shape) | no (advisory, opt-in) | none | 0.00 | 0 of 75 |
-| [`unused-suppression`](#unused-suppression) | no (advisory) | none | 0.00 | 0 of 75 |
+| [`us-spelling`](#us-spelling) | yes | direct: [Spelling: Dictionaries describe language usages](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/spelling); [Percentages: Use the correct form of the noun (percentage)](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/percentages) | 0.12 | 71 of 75 |
+| [`word-choice`](#word-choice) | yes | No Style Manual basis | 1.45 | 44 of 75 |
+| [`double-quotes`](#double-quotes) | yes | direct: [Quotation marks: Quote direct speech in single quote marks](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/quotation-marks) | 0.01 | 74 of 75 |
+| [`symbol-space`](#symbol-space) | yes | direct: [Percentages: Use numerals with the percentage sign](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/percentages); [Currency: Quantify an amount of money with a symbol and numeral](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/currency) | 0.00 | 0 of 75 |
+| [`serial-comma`](#serial-comma) | yes | direct: [Commas: Separate items in lists of nouns or adjectives with commas](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/commas); [Commas: Restrict the use of the Oxford comma](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/commas) | 0.81 | 31 of 75 |
+| [`em-dash`](#em-dash) | yes | derived: [Dashes: Em dash](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/dashes) | 6.89 | 58 of 75 |
+| [`clause-dashes`](#clause-dashes) | no (advisory) | derived: [Dashes: Space en dashes in sentences to set off non-essential information](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/dashes) | 0.20 | 16 of 75 |
+| [`hyphen`](#hyphen) | yes | direct: [Hyphens: Hyphenate some but not all compound words](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/hyphens) | under 0.01 | 0 of 75 |
+| [`hyphen-consistency`](#hyphen-consistency) | no (advisory) | derived: [Hyphens: Follow hyphenation rules in the dictionary your organisation uses](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/hyphens) | 0.02 | 0 of 75 |
+| [`number-word`](#number-word) | yes | direct: [Choosing numerals or words: Use numerals for 2 and above in text](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/choosing-numerals-or-words) | 1.60 | 57 of 75 |
+| [`date`](#date) | yes | direct: [Dates and time: Combine numerals and words for dates in body text](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/dates-and-time); [Dates and time: Don’t use an apostrophe for decades](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/dates-and-time) | 0.01 | 6 of 75 |
+| [`weekday`](#weekday) | yes | No Style Manual basis | 0.00 | 0 of 75 |
+| [`time`](#time) | yes | direct: [Dates and time: Use numerals for times of day](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/dates-and-time) | under 0.01 | 3 of 75 |
+| [`latin`](#latin) | yes | direct: [Latin shortened forms: Avoid using Latin shortened forms in most content](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/shortened-words-and-phrases/latin-shortened-forms) | under 0.01 | 0 of 75 |
+| [`acronym-before-definition`](#acronym-before-definition) | no (advisory) | direct: [Acronyms and initialisms: Spell out most acronyms on first use](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/shortened-words-and-phrases/acronyms-and-initialisms) | 0.07 | 0 of 75 |
+| [`unglossed-term`](#unglossed-term) | no (advisory, opt-in) | direct: [Acronyms and initialisms: Explain acronyms and initialisms to all users](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/shortened-words-and-phrases/acronyms-and-initialisms) | 1.02 | 17 of 75 |
+| [`closer`](#closer) | yes | No Style Manual basis | 0.00 | 0 of 75 |
+| [`stock-phrase`](#stock-phrase) | yes | No Style Manual basis | 0.02 | 4 of 75 |
+| [`stacked-hedge`](#stacked-hedge) | no (advisory) | No Style Manual basis | 0.04 | 0 of 75 |
+| [`bold-label`](#bold-label) | no (advisory) | No Style Manual basis | 0.00 | 0 of 75 |
+| [`staged-contrast`](#staged-contrast) | yes | No Style Manual basis | under 0.01 | 2 of 75 |
+| [`reveal-question`](#reveal-question) | yes | No Style Manual basis | 0.00 | 1 of 75 |
+| [`residue`](#residue) | yes | No Style Manual basis | under 0.01 | 0 of 75 |
+| [`unanchored-magnitude`](#unanchored-magnitude) | no (advisory, opt-in) | No Style Manual basis | 0.00 | 4 of 75 |
+| [`unattributed-superlative`](#unattributed-superlative) | no (advisory, opt-in) | No Style Manual basis | 0.03 | 0 of 75 |
+| [`unnamed-evidence`](#unnamed-evidence) | no (advisory, opt-in) | No Style Manual basis | 0.11 | 12 of 75 |
+| [`ai-placeholder`](#ai-placeholder) | no (advisory, opt-in) | No Style Manual basis | 0.00 | 0 of 75 |
+| [`chat-filler`](#chat-filler) | no (advisory, opt-in) | No Style Manual basis | 0.00 | 0 of 75 |
+| [`broken-anchor`](#broken-anchor) | yes | No Style Manual basis | 0.34 | 0 of 75 |
+| [`broken-link`](#broken-link) | yes | No Style Manual basis | 0.00 | 0 of 75 |
+| [`reference-shape`](#reference-shape) | no (advisory, opt-in) | No Style Manual basis | 0.00 | 0 of 75 |
+| [`unused-suppression`](#unused-suppression) | no (advisory) | No Style Manual basis | 0.00 | 0 of 75 |
 
 ## Style Manual coverage
 
@@ -69,7 +71,7 @@ The rules with no Style Manual section flag writing patterns from [patterns.md](
 
 US spellings that have an Australian form, such as 'color', 'organized' and 'skeptical', and 'percent' in prose.
 
-Fails `lint`: yes. Style Manual: [Spelling](../skills/laconic-prose/references/style-manual-rules.md#spelling). Human prose: 24 findings, 0.12 per 1,000 words. Outside articles: flags 71 of 75 held out (366 findings) and 69 of 75 for calibration.
+Fails `lint`: yes. Style Manual (direct: the section states the rule): [Spelling: Dictionaries describe language usages](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/spelling); [Percentages: Use the correct form of the noun (percentage)](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/percentages). Human prose: 24 findings, 0.12 per 1,000 words. Outside articles: flags 71 of 75 held out (366 findings) and 69 of 75 for calibration.
 
 Examples: `organized`, `color plates`, `the center`, `catalog`, `analyzed`, `the skeptical review`, `Prices rose 12 percent`, `[the house color guide]`.
 
@@ -81,7 +83,7 @@ Passes: `organised`.
 
 'while' and 'among' as a conjunction or preposition, where the house rule writes 'whilst' and 'amongst'. Noun uses such as 'a while' pass.
 
-Fails `lint`: yes. Style Manual: [Spelling](../skills/laconic-prose/references/style-manual-rules.md#spelling). Human prose: 297 findings, 1.45 per 1,000 words. Outside articles: flags 44 of 75 held out (72 findings) and 44 of 75 for calibration.
+Fails `lint`: yes. Style Manual: no basis. Human prose: 297 findings, 1.45 per 1,000 words. Outside articles: flags 44 of 75 held out (72 findings) and 44 of 75 for calibration.
 
 Examples: `while demand`, `among small`.
 
@@ -93,7 +95,7 @@ Passes: `whilst demand`.
 
 A pair of double quotation marks, straight or curly, around a short span of prose (under 120 characters), where single marks are the default.
 
-Fails `lint`: yes. Style Manual: [Percentages, quotes and titles](../skills/laconic-prose/references/style-manual-rules.md#percentages-quotes-and-titles). Human prose: 2 findings, 0.01 per 1,000 words. Outside articles: flags 74 of 75 held out (574 findings) and 72 of 75 for calibration.
+Fails `lint`: yes. Style Manual (direct: the section states the rule): [Quotation marks: Quote direct speech in single quote marks](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/quotation-marks). Human prose: 2 findings, 0.01 per 1,000 words. Outside articles: flags 74 of 75 held out (574 findings) and 72 of 75 for calibration.
 
 Example: `"the licence is current"`.
 
@@ -105,7 +107,7 @@ Passes: `'the licence is current'`.
 
 A space before a percentage sign or after a dollar sign, with or without a currency code, as in '5 %', '$ 27.99' or 'A$ 5'.
 
-Fails `lint`: yes. Style Manual: [Percentages, quotes and titles](../skills/laconic-prose/references/style-manual-rules.md#percentages-quotes-and-titles). Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: yes. Style Manual (direct: the section states the rule): [Percentages: Use numerals with the percentage sign](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/percentages); [Currency: Quantify an amount of money with a symbol and numeral](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/currency). Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Examples: `the rate to 5 %`, `the charge to $ 27.99`.
 
@@ -117,7 +119,7 @@ Passes: `the rate to 5%`.
 
 A possible comma before the final 'and' or 'or' in a list. Keep it only if it prevents a misreading.
 
-Fails `lint`: yes. Style Manual: [Punctuation](../skills/laconic-prose/references/style-manual-rules.md#punctuation). Human prose: 166 findings, 0.81 per 1,000 words. Outside articles: flags 31 of 75 held out (69 findings) and 32 of 75 for calibration.
+Fails `lint`: yes. Style Manual (direct: the section states the rule): [Commas: Separate items in lists of nouns or adjectives with commas](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/commas); [Commas: Restrict the use of the Oxford comma](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/commas). Human prose: 166 findings, 0.81 per 1,000 words. Outside articles: flags 31 of 75 held out (69 findings) and 32 of 75 for calibration.
 
 Example: `logs, metrics, and traces`.
 
@@ -129,7 +131,7 @@ Passes: `logs, metrics and traces`.
 
 Em dashes in original prose.
 
-Fails `lint`: yes. Style Manual: [Dashes](../skills/laconic-prose/references/style-manual-rules.md#dashes). Human prose: 1,415 findings, 6.89 per 1,000 words. Outside articles: flags 58 of 75 held out (248 findings) and 64 of 75 for calibration.
+Fails `lint`: yes. Style Manual (derived house style: the section is background): [Dashes: Em dash](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/dashes). Human prose: 1,415 findings, 6.89 per 1,000 words. Outside articles: flags 58 of 75 held out (248 findings) and 64 of 75 for calibration.
 
 Example: `after the go-ahead — finally.`.
 
@@ -141,7 +143,7 @@ Passes: `after the go-ahead.`.
 
 A paragraph with clause dashes (an em dash, or a spaced en dash, hyphen or double hyphen) in 2 or more sentences, where a pair around one aside counts once.
 
-Fails `lint`: no (advisory). Style Manual: [Dashes](../skills/laconic-prose/references/style-manual-rules.md#dashes). Human prose: 41 findings, 0.20 per 1,000 words. Outside articles: flags 16 of 75 held out (17 findings) and 15 of 75 for calibration.
+Fails `lint`: no (advisory). Style Manual (derived house style: the section is background): [Dashes: Space en dashes in sentences to set off non-essential information](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/dashes). Human prose: 41 findings, 0.20 per 1,000 words. Outside articles: flags 16 of 75 held out (17 findings) and 15 of 75 for calibration.
 
 Example: `and stayed low - for a while. Supply rose - slowly.`.
 
@@ -153,7 +155,7 @@ The `chat` and `essay` profiles make it fail. `--disable clause-dashes` turns it
 
 Unnecessary hyphens in open set phrases and closed compounds, such as 'open-source' and 'e-mail'.
 
-Fails `lint`: yes. Style Manual: [Hyphens](../skills/laconic-prose/references/style-manual-rules.md#hyphens). Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: yes. Style Manual (direct: the section states the rule): [Hyphens: Hyphenate some but not all compound words](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/hyphens). Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Examples: `the open-source program`, `e-mailed the centre`.
 
@@ -165,7 +167,7 @@ Passes: `the program`.
 
 A compound written both closed and hyphenated in one document, such as 'healthcare' and 'health-care'. Some such pairs are different words, such as 'resign' and 're-sign'.
 
-Fails `lint`: no (advisory). Style Manual: [Hyphens](../skills/laconic-prose/references/style-manual-rules.md#hyphens). Human prose: 4 findings, 0.02 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: no (advisory). Style Manual (derived house style: the section is background): [Hyphens: Follow hyphenation rules in the dictionary your organisation uses](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/hyphens). Human prose: 4 findings, 0.02 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example: `a healthcare plan and a health-care card`.
 
@@ -177,7 +179,7 @@ The `chat` profile drops it and the `report` profile makes it fail. `--disable h
 
 Numbers from 2 to 20 written as words where the Style Manual uses numerals.
 
-Fails `lint`: yes. Style Manual: [Numbers](../skills/laconic-prose/references/style-manual-rules.md#numbers). Human prose: 329 findings, 1.60 per 1,000 words. Outside articles: flags 57 of 75 held out (137 findings) and 56 of 75 for calibration.
+Fails `lint`: yes. Style Manual (direct: the section states the rule): [Choosing numerals or words: Use numerals for 2 and above in text](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/choosing-numerals-or-words). Human prose: 329 findings, 1.60 per 1,000 words. Outside articles: flags 57 of 75 held out (137 findings) and 56 of 75 for calibration.
 
 Example: `organised three workshops`.
 
@@ -189,7 +191,7 @@ The `docs` profile makes it advisory. `--disable number-word` turns it off, and 
 
 Dates not written as day month year: an ordinal ('19th October'), the month first ('October 19'), a comma before the year and an apostrophe in a decade ('1980's').
 
-Fails `lint`: yes. Style Manual: [Dates and time](../skills/laconic-prose/references/style-manual-rules.md#dates-and-time). Human prose: 3 findings, 0.01 per 1,000 words. Outside articles: flags 6 of 75 held out (10 findings) and 7 of 75 for calibration.
+Fails `lint`: yes. Style Manual (direct: the section states the rule): [Dates and time: Combine numerals and words for dates in body text](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/dates-and-time); [Dates and time: Don’t use an apostrophe for decades](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/dates-and-time). Human prose: 3 findings, 0.01 per 1,000 words. Outside articles: flags 6 of 75 held out (10 findings) and 7 of 75 for calibration.
 
 Examples: `on 19th October 2026`, `on 19 October, 2026`, `on October 19`, `from the 21st of September`, `in the 1980's`.
 
@@ -201,7 +203,7 @@ Passes: `on 19 October 2026`.
 
 A weekday that does not match its date, such as 'Wednesday 22 October 2026'.
 
-Fails `lint`: yes. Style Manual: [Dates and time](../skills/laconic-prose/references/style-manual-rules.md#dates-and-time). Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: yes. Style Manual: no basis. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example: `on Tuesday 19 October 2026`.
 
@@ -213,7 +215,7 @@ Passes: `on 19 October 2026`.
 
 Times not written as '9:30 am' or '9 am', such as '9am', '9.30am' and '9:30 a.m.'.
 
-Fails `lint`: yes. Style Manual: [Dates and time](../skills/laconic-prose/references/style-manual-rules.md#dates-and-time). Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 3 of 75 held out (4 findings) and 3 of 75 for calibration.
+Fails `lint`: yes. Style Manual (direct: the section states the rule): [Dates and time: Use numerals for times of day](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/dates-and-time). Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 3 of 75 held out (4 findings) and 3 of 75 for calibration.
 
 Examples: `at 9.30am`, `at 9:30 a.m.`.
 
@@ -225,7 +227,7 @@ Passes: `at 9:30 am`.
 
 The Latin abbreviations 'e.g.' and 'i.e.', with or without full stops, where 'for example' and 'that is' are preferred.
 
-Fails `lint`: yes. Style Manual: [Shortened forms](../skills/laconic-prose/references/style-manual-rules.md#shortened-forms). Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: yes. Style Manual (direct: the section states the rule): [Latin shortened forms: Avoid using Latin shortened forms in most content](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/shortened-words-and-phrases/latin-shortened-forms). Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example: `e.g. the colour`.
 
@@ -237,7 +239,7 @@ Passes: `for example the colour`.
 
 An acronym of 2 to 6 capitals used before the parenthesised definition that introduces it later in the document, as in 'The BOM said ... the Bureau of Meteorology (BOM)'.
 
-Fails `lint`: no (advisory). Style Manual: [Shortened forms](../skills/laconic-prose/references/style-manual-rules.md#shortened-forms). Human prose: 14 findings, 0.07 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: no (advisory). Style Manual (direct: the section states the rule): [Acronyms and initialisms: Spell out most acronyms on first use](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/shortened-words-and-phrases/acronyms-and-initialisms). Human prose: 14 findings, 0.07 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example: `The BOM forecast came from the Bureau of Meteorology (BOM), which`.
 
@@ -249,7 +251,7 @@ The `docs` and `chat` profiles drop it and the `report` profile makes it fail. `
 
 An unfamiliar uppercase acronym of 3 to 8 capitals used without an earlier gloss such as 'Full Name (ACR)', 'ACR (Full Name)' or a naming phrase ('is called SLSA', 'known as SLSA', 'SLSA stands for'). The Style Manual's examples (ACT, BHP, DNA), other widely known forms, Roman numerals, words in capitals for emphasis ('NOTE', 'FAILED') and runs of capitals pass. Enabled by --only, a project file or the email, report and essay profiles.
 
-Fails `lint`: no (advisory, opt-in). Style Manual: [Shortened forms](../skills/laconic-prose/references/style-manual-rules.md#shortened-forms). Human prose: 209 findings, 1.02 per 1,000 words. Outside articles: flags 17 of 75 held out (19 findings) and 22 of 75 for calibration.
+Fails `lint`: no (advisory, opt-in). Style Manual (direct: the section states the rule): [Acronyms and initialisms: Explain acronyms and initialisms to all users](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/shortened-words-and-phrases/acronyms-and-initialisms). Human prose: 209 findings, 1.02 per 1,000 words. Outside articles: flags 17 of 75 held out (19 findings) and 22 of 75 for calibration.
 
 Example: `Each member gets a QBR plan.`.
 
@@ -261,7 +263,7 @@ Off by default: `--only unglossed-term` runs it alone. The `email`, `report` and
 
 Chatbot closers such as 'hope this helps', 'let me know if' and 'feel free to'.
 
-Fails `lint`: yes. Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 1 of 75 for calibration.
+Fails `lint`: yes. Style Manual: no basis. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 1 of 75 for calibration.
 
 Example: `to the review. Hope this helps!`.
 
@@ -273,7 +275,7 @@ Passes: `to the review.`.
 
 Stock phrases that rarely carry meaning, such as 'Bottom line:', 'circle back' and 'it's worth noting', and timeless openers such as 'since the dawn of time'.
 
-Fails `lint`: yes. Not a Style Manual rule. Human prose: 5 findings, 0.02 per 1,000 words. Outside articles: flags 4 of 75 held out (5 findings) and 2 of 75 for calibration.
+Fails `lint`: yes. Style Manual: no basis. Human prose: 5 findings, 0.02 per 1,000 words. Outside articles: flags 4 of 75 held out (5 findings) and 2 of 75 for calibration.
 
 Example: `to the review. Bottom line: it works.`.
 
@@ -285,7 +287,7 @@ Passes: `to the review.`.
 
 Stacked hedges such as 'could potentially' and 'may possibly'.
 
-Fails `lint`: no (advisory). Not a Style Manual rule. Human prose: 8 findings, 0.04 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: no (advisory). Style Manual: no basis. Human prose: 8 findings, 0.04 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example: `delay could potentially affect`.
 
@@ -297,7 +299,7 @@ The `email`, `report`, `chat` and `essay` profiles make it fail. `--disable stac
 
 3 or more bullets in a row that open with a bold label, such as '**Cause:**'.
 
-Fails `lint`: no (advisory). Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: no (advisory). Style Manual: no basis. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example:
 
@@ -315,7 +317,7 @@ The `docs` profile drops it and the `email`, `chat` and `essay` profiles make it
 
 Staged contrasts: 'it's not X, it's Y' and 'not just X but Y'.
 
-Fails `lint`: yes. Not a Style Manual rule. Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 2 of 75 held out (2 findings) and 6 of 75 for calibration.
+Fails `lint`: yes. Style Manual: no basis. Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 2 of 75 held out (2 findings) and 6 of 75 for calibration.
 
 Examples: `It's not a log review, it's a trace review.`, `to the review, not just a quick look but a full audit.`.
 
@@ -327,7 +329,7 @@ Passes: `Bring the logs, metrics and traces to the review.`.
 
 Verbless reveal questions, such as 'The result? A 40% cut.'
 
-Fails `lint`: yes. Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 1 of 75 held out (1 finding) and 1 of 75 for calibration.
+Fails `lint`: yes. Style Manual: no basis. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 1 of 75 held out (1 finding) and 1 of 75 for calibration.
 
 Example: `The result? Two reviewers checked`.
 
@@ -339,7 +341,7 @@ Passes: `Two reviewers checked`.
 
 Chat-tool residue: 4 known ChatGPT citation and tracking markers (`oaicite`, `contentReference`, `utm_source=chatgpt` and `utm_source=openai`), including inside links, and selected invisible characters that can hide or reorder text: zero-width characters, bidirectional controls and runs of Unicode tag characters (except the England, Scotland and Wales flags).
 
-Fails `lint`: yes. Not a Style Manual rule. Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: yes. Style Manual: no basis. Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Examples: `after the go-ahead.\u{200b}`, `https://example.com/guide?utm_source=chatgpt.com`.
 
@@ -353,7 +355,7 @@ Passes: `after the go-ahead.`.
 
 Vague or dramatic magnitudes ('thousands of hours', '10x faster', '90% reduction') with no nearby citation, denominator, baseline, link or period in the sentence. Enabled by --only, a project file or the report and essay profiles.
 
-Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 4 of 75 held out (5 findings) and 2 of 75 for calibration.
+Fails `lint`: no (advisory, opt-in). Style Manual: no basis. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 4 of 75 held out (5 findings) and 2 of 75 for calibration.
 
 Examples: `It saves thousands of hours.`, `The tool runs 10x faster and reads the meter`.
 
@@ -365,7 +367,7 @@ Off by default: `--only unanchored-magnitude` runs it alone. The `report` and `e
 
 Unattributed superlatives and comparative performance claims ('best-in-class', 'significantly outperforms') with no baseline or source in the sentence. Enabled by --only, a project file or the report, docs and essay profiles.
 
-Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 6 findings, 0.03 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 1 of 75 for calibration.
+Fails `lint`: no (advisory, opt-in). Style Manual: no basis. Human prose: 6 findings, 0.03 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 1 of 75 for calibration.
 
 Example: `This is a best-in-class parser.`.
 
@@ -377,7 +379,7 @@ Off by default: `--only unattributed-superlative` runs it alone. The `report`, `
 
 Appeals to unnamed evidence or authority ('studies show', 'experts agree', 'research proves', 'vast datasets') without a named source or citation in the sentence. Enabled by --only, a project file or the report and essay profiles.
 
-Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 23 findings, 0.11 per 1,000 words. Outside articles: flags 12 of 75 held out (15 findings) and 6 of 75 for calibration.
+Fails `lint`: no (advisory, opt-in). Style Manual: no basis. Human prose: 23 findings, 0.11 per 1,000 words. Outside articles: flags 12 of 75 held out (15 findings) and 6 of 75 for calibration.
 
 Example: `Studies show faster builds.`.
 
@@ -389,7 +391,7 @@ Off by default: `--only unnamed-evidence` runs it alone. The `report` and `essay
 
 AI self-reference residue ('As an AI', 'based on my training data') and leftover placeholders ('[insert ...]', 'TBD', 'TODO') in finished prose. Enabled by --only, a project file or any register profile.
 
-Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: no (advisory, opt-in). Style Manual: no basis. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Examples: `The final total is TBD.`, `Add [insert metric] and read the meter`.
 
@@ -401,7 +403,7 @@ Off by default: `--only ai-placeholder` runs it alone. The `email`, `report`, `d
 
 Architectural riddle filler in chat plans ('gates and seams', 'natural seam', 'verification gate', 'load-bearing', 'moving pieces'). Enabled and tightened by the chat profile, or via --only and project files.
 
-Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: no (advisory, opt-in). Style Manual: no basis. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example: `Define clean gates and seams before coding.`.
 
@@ -413,7 +415,7 @@ Off by default: `--only chat-filler` runs it alone. The `chat` profile turns it 
 
 A link to '#fragment' that matches no heading or HTML id in the same file (headings take GitHub's anchors), and a full or collapsed reference link (`[text][label]`, `[text][]`) with no `[label]: target` definition. It needs only the text, so it also runs on standard input and in the MCP server. Enabled by --only, a project file or the docs profile.
 
-Fails `lint`: yes. Not a Style Manual rule. Human prose: 70 findings, 0.34 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: yes. Style Manual: no basis. Human prose: 70 findings, 0.34 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example: `Each member gets a [healthcare plan](#plans).`.
 
@@ -425,7 +427,7 @@ Off by default: `--only broken-anchor` runs it alone. The `docs` profile turns i
 
 A relative link, image, reference definition, or HTML href or src target that names no file or folder, or names one only in another letter case, which a case-sensitive host such as GitHub will not find; and a 'file.md#fragment' whose file has no such heading. Targets resolve from the linted file's folder and are checked only inside the folder lint runs in (the workspace folder for the language server, the repository for the Stop hook); URLs with a scheme and root-relative targets are not checked, and nothing goes over the network. Enabled by --only, a project file or the docs profile.
 
-Fails `lint`: yes. Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: yes. Style Manual: no basis. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example: `Each member gets a [healthcare plan](plans.md).`.
 
@@ -437,7 +439,7 @@ Off by default: `--only broken-link` runs it alone. The `docs` profile turns it 
 
 Labelled ISBNs with an invalid length, prefix or checksum (ISBN-10 and ISBN-13), and labelled modern arXiv identifiers with an invalid YYMM prefix, month, pre-0704 epoch, sequence digit count or version. Skips inline code, fenced code and HTML comments; checks offline without fetching. Enabled by --only, a project file or the report, essay and docs profiles.
 
-Fails `lint`: no (advisory, opt-in). Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: no (advisory, opt-in). Style Manual: no basis. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Examples: `Each member gets a healthcare plan (ISBN 978-0-306-40615-8).`, `Each member gets a healthcare plan (arXiv:2313.12345).`.
 
@@ -449,7 +451,7 @@ Off by default: `--only reference-shape` runs it alone. The `report`, `docs` and
 
 A suppression comment, `<!-- laconic-check-disable-next-line rule -->` on its own line, that silences nothing: it names no rule or an unknown one, or the next non-blank line has no finding of the rule it names. A suppression silences the named rules (comma or space separated) on that line only.
 
-Fails `lint`: no (advisory). Not a Style Manual rule. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+Fails `lint`: no (advisory). Style Manual: no basis. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
 Example: `<!-- laconic-check-disable-next-line em-dash -->`.
 

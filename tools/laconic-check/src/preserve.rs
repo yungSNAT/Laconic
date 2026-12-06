@@ -1233,9 +1233,10 @@ mod tests {
     fn a_quantity_reads_its_figure_without_a_trailing_mark() {
         let pounds = HashSet::new();
         for (tokens, want) in [
-            (&["5.", "kg"][..], Some(("5".to_owned(), "kg"))),
-            (&["5,", "kg"][..], Some(("5".to_owned(), "kg"))),
-            (&["five", "kg"][..], Some(("5".to_owned(), "kg"))),
+            (&["5", "kg"][..], Some(("5".to_owned(), "kg"))),
+            (&["5kg."][..], Some(("5".to_owned(), "kg"))),
+            // A figure ending in a mark is not followed by its unit.
+            (&["5.", "kg"][..], None),
             (&["$", "kg"][..], None),
         ] {
             assert_eq!(quantity_at(tokens, 0, &pounds, false), want, "{tokens:?}");

@@ -199,7 +199,7 @@ fn listed(list: &str) -> Result<Vec<String>, String> {
 /// Runs `lint` on `files`, returning its exit status and its standard output and error in the
 /// order it wrote them.
 fn lint(exe: &Path, args: &[&str], files: &[String]) -> Result<(u8, String), String> {
-    let (mut reader, writer) = io::pipe().map_err(|e| format!("cannot read lint's output: {e}"))?;
+    let (reader, writer) = io::pipe().map_err(|e| format!("cannot read lint's output: {e}"))?;
     let mut command = Command::new(exe);
     command.arg("lint").args(args).args(files);
     command.stdout(writer.try_clone().map_err(|e| e.to_string())?);

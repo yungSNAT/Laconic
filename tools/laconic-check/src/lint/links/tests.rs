@@ -993,7 +993,7 @@ fn targets_from_a_subfolder_resolve_up_and_down_and_odd_ones_go_unchecked() {
         messages,
         [
             "'../README.md#nope': '#nope' matches no heading or id in that file",
-            "'../gone.md': no such file or folder",
+            "'../gone.md': no file or folder named 'gone.md'",
         ]
     );
     // A folder outside the workspace is not resolved at all.

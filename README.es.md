@@ -168,6 +168,17 @@ El propio catálogo de casos se comprueba en cada pull request. El 6 de diciembr
 cargo run --quiet --locked --manifest-path tools/laconic-evals/Cargo.toml -- validate
 ```
 
+### ¿Cómo se compara laconic-check con no-slop-writing-au?
+
+El 7 de diciembre de 2026 se comparó `laconic-check` 0.8.0 con [no-slop-writing-au](https://github.com/Speedrunlab/no-slop-writing-au) v1.0.2 en informes contables australianos ficticios. `laconic-check` es un comprobador determinista: no llama a ningún modelo, se ejecuta en CI e informa mediante su código de salida. no-slop-writing-au son instrucciones para un modelo, sin comprobador, por lo que los 2 no pudieron ejecutarse frente a frente. En 60 ediciones que cambian cada una un hecho, `preserve` detectó 53 y `diff` 59; no-slop-writing-au no tiene ninguna regla para conservar los hechos. `laconic-check` comprueba 10 de sus 13 patrones, 8 de ellos como avisos. El [registro completo](docs/comparisons/no-slop-writing-au-2026-12-07.md) recoge cada resultado, incluidos los fallos y las falsas alarmas.
+
+| 7 de diciembre de 2026 | `laconic-check` 0.8.0 | no-slop-writing-au v1.0.2 |
+| --- | --- | --- |
+| Funciona sin un modelo | sí | no |
+| Cambios de hechos detectados, de 60 | `preserve` 53, `diff` 59 | sin comprobación |
+| Falsas alarmas en 60 reescrituras fieles | `preserve` 8, `diff` 10 | sin comprobación |
+| Sus 13 patrones comprobados | 10 (2 hacen fallar `lint`, 8 de aviso) | 13, como instrucciones para un modelo |
+
 <a id="checker"></a>
 ## Comprobador
 

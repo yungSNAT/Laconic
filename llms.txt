@@ -21,6 +21,7 @@ ships prebuilt `laconic-check` binaries. For Claude Code, install with
 - [AGENTS.md](https://github.com/yungSNAT/Laconic/blob/main/AGENTS.md): repository map and checks for agents.
 - [Evaluations](https://github.com/yungSNAT/Laconic/blob/main/evals/README.md): commands to validate, run and judge the evaluation cases.
 - [Rubric](https://github.com/yungSNAT/Laconic/blob/main/evals/rubric.md): the response quality scoring contract.
+- [Comparison with no-slop-writing-au](https://github.com/yungSNAT/Laconic/blob/main/docs/comparisons/no-slop-writing-au-2026-12-07.md): 7 December 2026 record; `laconic-check` 0.8.0 is a deterministic checker with no model call, no-slop-writing-au v1.0.2 is instructions for a model with no checker, so they were not run head to head; on 60 changed facts `preserve` caught 53 and `diff` 59, with 8 and 10 false alarms on 60 faithful rewrites, plus every miss.
 - [CONTRIBUTING.md](https://github.com/yungSNAT/Laconic/blob/main/CONTRIBUTING.md): provenance, safety and verification rules for changes.
 - [NOTICE](https://github.com/yungSNAT/Laconic/blob/main/NOTICE): licences of retained third-party material.
 

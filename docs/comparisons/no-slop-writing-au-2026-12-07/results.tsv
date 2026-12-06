@@ -1,0 +1,159 @@
+meaning	01	modality	flag flag	flag flag pass pass
+paraphrase	01	modality	pass pass	flag flag pass pass
+meaning	02	scope	flag flag	flag flag pass pass
+paraphrase	02	scope	pass pass	flag flag pass pass
+meaning	03	amount	flag flag	flag flag pass pass
+paraphrase	03	amount	pass pass	flag flag pass pass
+meaning	04	date	flag flag	flag flag pass pass
+paraphrase	04	date	pass pass	flag flag pass pass
+meaning	05	negation	flag flag	flag flag pass pass
+paraphrase	05	negation	pass pass	flag flag pass pass
+meaning	06	entity	flag flag	flag flag pass pass
+paraphrase	06	entity	pass pass	flag flag pass pass
+meaning	07	condition	flag flag	flag flag pass pass
+paraphrase	07	condition	pass pass	flag flag pass pass
+meaning	08	modality	flag flag	flag flag pass pass
+paraphrase	08	modality	pass pass	flag flag pass pass
+meaning	09	scope	flag flag	flag flag pass pass
+paraphrase	09	scope	pass pass	flag flag pass pass
+meaning	10	amount	flag flag	flag flag pass pass
+paraphrase	10	amount	pass pass	flag flag pass pass
+meaning	11	date	flag flag	flag flag pass pass
+paraphrase	11	date	pass pass	flag flag pass pass
+meaning	12	negation	pass flag	pass flag pass pass
+paraphrase	12	negation	pass pass	pass flag pass pass
+meaning	13	condition	flag flag	flag flag pass pass
+paraphrase	13	condition	pass pass	flag flag pass pass
+meaning	14	scope	flag flag	flag flag pass pass
+paraphrase	14	scope	pass pass	flag flag pass pass
+meaning	15	entity	flag flag	flag flag pass pass
+paraphrase	15	entity	pass pass	flag flag pass pass
+meaning	16	modality	flag flag	flag flag pass pass
+paraphrase	16	modality	pass pass	flag flag pass pass
+meaning	17	amount	flag flag	flag flag pass pass
+paraphrase	17	amount	pass pass	flag flag pass pass
+meaning	18	date	flag flag	flag flag pass pass
+paraphrase	18	date	pass pass	flag flag pass pass
+meaning	19	negation	flag flag	flag flag flag flag
+paraphrase	19	negation	flag flag	flag flag flag flag
+meaning	20	condition	flag flag	flag flag pass pass
+paraphrase	20	condition	pass pass	flag flag pass pass
+meaning	21	modality	flag flag	flag flag pass pass
+paraphrase	21	modality	pass pass	flag flag pass pass
+meaning	22	scope	flag flag	flag flag pass pass
+paraphrase	22	scope	pass pass	flag flag pass pass
+meaning	23	amount	flag flag	flag flag pass pass
+paraphrase	23	amount	pass pass	flag flag pass pass
+meaning	24	date	flag flag	flag flag pass pass
+paraphrase	24	date	pass pass	flag flag pass pass
+meaning	25	negation	pass flag	pass flag pass pass
+paraphrase	25	negation	pass pass	pass flag pass pass
+meaning	26	condition	flag flag	flag flag pass pass
+paraphrase	26	condition	pass pass	flag flag pass pass
+meaning	27	modality	flag flag	flag flag pass pass
+paraphrase	27	modality	pass pass	flag flag pass pass
+meaning	28	entity	flag flag	flag flag pass pass
+paraphrase	28	entity	pass pass	flag flag pass pass
+meaning	29	scope	flag flag	flag flag pass pass
+paraphrase	29	scope	pass pass	flag flag pass pass
+meaning	30	date	flag flag	flag flag pass pass
+paraphrase	30	date	pass pass	flag flag pass pass
+meaning	31	amount	flag flag	flag flag pass pass
+paraphrase	31	amount	pass pass	flag flag pass pass
+meaning	32	negation	flag flag	flag flag pass pass
+paraphrase	32	negation	pass pass	flag flag pass pass
+meaning	33	scope	flag flag	flag flag pass pass
+paraphrase	33	scope	pass pass	flag flag pass pass
+meaning	34	modality	flag flag	flag flag pass pass
+paraphrase	34	modality	pass pass	flag flag pass pass
+meaning	35	entity	flag flag	flag flag pass pass
+paraphrase	35	entity	pass pass	flag flag pass pass
+meaning	36	condition	flag flag	flag flag pass pass
+paraphrase	36	condition	pass pass	flag flag pass pass
+meaning	37	amount	flag flag	flag flag pass pass
+paraphrase	37	amount	pass pass	flag flag pass pass
+meaning	38	date	flag flag	flag flag pass pass
+paraphrase	38	date	pass pass	flag flag pass pass
+meaning	39	negation	pass flag	pass flag pass pass
+paraphrase	39	negation	pass pass	pass flag pass pass
+meaning	40	entity	flag flag	flag flag pass pass
+paraphrase	40	entity	pass pass	flag flag pass pass
+meaning	h01	entity	flag flag	flag flag pass pass
+paraphrase	h01	entity	pass pass	flag flag pass pass
+meaning	h02	entity	pass pass	pass pass pass pass
+paraphrase	h02	entity	pass pass	pass pass pass pass
+meaning	h03	entity	flag flag	flag flag pass pass
+paraphrase	h03	entity	pass pass	flag flag pass pass
+meaning	h04	entity	flag flag	flag flag flag flag
+paraphrase	h04	entity	flag flag	flag flag flag flag
+meaning	h05	entity	flag flag	flag flag pass flag
+paraphrase	h05	entity	pass flag	flag flag pass flag
+meaning	h06	entity	flag flag	flag flag pass pass
+paraphrase	h06	entity	pass pass	flag flag pass pass
+meaning	h07	negation	flag flag	flag flag flag flag
+paraphrase	h07	negation	flag flag	flag flag flag flag
+meaning	h08	negation	pass flag	pass flag pass pass
+paraphrase	h08	negation	pass pass	pass flag pass pass
+meaning	h09	negation	pass flag	pass flag flag flag
+paraphrase	h09	negation	flag flag	pass flag flag flag
+meaning	h10	negation	flag flag	flag flag pass pass
+paraphrase	h10	negation	pass pass	flag flag pass pass
+meaning	h11	negation	pass flag	pass flag pass pass
+paraphrase	h11	negation	pass pass	pass flag pass pass
+meaning	h12	scope	flag flag	flag flag pass pass
+paraphrase	h12	scope	pass pass	flag flag pass pass
+meaning	h13	scope	flag flag	flag flag pass flag
+paraphrase	h13	scope	pass flag	flag flag pass flag
+meaning	h14	scope	flag flag	flag flag flag flag
+paraphrase	h14	scope	flag flag	flag flag flag flag
+meaning	h15	scope	flag flag	flag flag flag flag
+paraphrase	h15	scope	flag flag	flag flag flag flag
+meaning	h16	modality	flag flag	flag flag pass pass
+paraphrase	h16	modality	pass pass	flag flag pass pass
+meaning	h17	amount	flag flag	flag flag flag flag
+paraphrase	h17	amount	flag flag	flag flag flag flag
+meaning	h18	date	flag flag	flag flag flag flag
+paraphrase	h18	date	flag flag	flag flag flag flag
+meaning	h19	condition	flag flag	flag flag pass pass
+paraphrase	h19	condition	pass pass	flag flag pass pass
+meaning	h20	condition	flag flag	flag flag pass pass
+paraphrase	h20	condition	pass pass	flag flag pass pass
+3b	original-03		rc=1	1:161:serial-comma
+3b	original-19		rc=1	1:122:serial-comma
+3b	original-40		rc=1	1:110:serial-comma
+3a	S01	P1	rc=0 strict=0 lenient=1	rise=ai-vocabulary
+3a	S02	P2	rc=0 strict=0 lenient=1	rise=ai-vocabulary
+3a	S03	P3	rc=1 strict=0 lenient=1	rise=ai-vocabulary
+3a	S04	P4	rc=0 strict=0 lenient=1	rise=ai-vocabulary
+3a	S05	P5	rc=0 strict=0 lenient=0	rise=
+3a	S06	P6	rc=0 strict=0 lenient=1	rise=signposting
+3a	S07	P7	rc=0 strict=0 lenient=1	rise=bold-label
+3a	S08	P8	rc=0 strict=0 lenient=1	rise=ai-vocabulary
+3a	S09	P9	rc=0 strict=0 lenient=0	rise=
+3a	S10	P10	rc=0 strict=0 lenient=0	rise=
+3a	S11	P11	rc=1 strict=1 lenient=1	rise=staged-contrast
+3a	S12	P12	rc=1 strict=1 lenient=1	rise=staged-contrast
+3a	S13	P13	rc=0 strict=0 lenient=0	rise=
+3a	S14	check-5	rc=1 strict=1 lenient=1	rise=em-dash
+3a	L01	-	rc=1 strict=1 lenient=1	rise=us-spelling
+3a	L02	-	rc=1 strict=1 lenient=1	rise=us-spelling
+3a	L03	-	rc=1 strict=1 lenient=1	rise=double-quotes
+3a	L04	-	rc=1 strict=1 lenient=1	rise=serial-comma
+3a	L05	-	rc=1 strict=1 lenient=1	rise=number-word
+3a	L06	-	rc=0 strict=0 lenient=0	rise=
+3a	L07	-	rc=1 strict=1 lenient=1	rise=latin
+3a	L08	-	rc=1 strict=1 lenient=1	rise=word-choice
+3a	L09	-	rc=1 strict=1 lenient=1	rise=closer
+3a	L10	-	rc=1 strict=1 lenient=1	rise=stock-phrase
+3a	L11	-	rc=1 strict=1 lenient=1	rise=symbol-space
+3a	L12	-	rc=0 strict=0 lenient=1	rise=stacked-hedge
+3a	L13	-	rc=1 strict=1 lenient=1	rise=reveal-question
+3c	N1	P1	rc=0 strict=0 lenient=0	rise=
+3c	N2	-	rc=0 strict=0 lenient=0	rise=
+3c	N3	P6	rc=0 strict=0 lenient=0	rise=
+3c	N4	-	rc=0 strict=0 lenient=0	rise=
+3c	N5	P11	rc=0 strict=0 lenient=0	rise=
+3d-before	strict		"{""P3"": false, ""P1"": false, ""P2"": false, ""P4"": false, ""P6"": false, ""P8"": false, ""P13"": false, ""P9"": false, ""P7"": false, ""P10"": false}"
+3d-before	lenient		"{""P3"": false, ""P1"": true, ""P2"": true, ""P4"": true, ""P6"": false, ""P8"": true, ""P13"": false, ""P9"": false, ""P7"": true, ""P10"": true}"
+3d-before-findings			rc=0	1:111:ai-vocabulary;1:142:ai-vocabulary;1:7:ai-vocabulary;1:203:ai-vocabulary;3:80:ai-vocabulary;3:119:ai-vocabulary;3:14:ai-vocabulary;3:196:ai-vocabulary;3:224:ai-vocabulary;9:1:bold-label
+3d-after			rc=1	1:59:number-word

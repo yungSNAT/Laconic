@@ -168,6 +168,17 @@ Laconic 的加权分比简单指令高 0.56。这些改动对评审质量没有�
 cargo run --quiet --locked --manifest-path tools/laconic-evals/Cargo.toml -- validate
 ```
 
+### laconic-check 与 no-slop-writing-au 相比如何？
+
+2026 年 12 月 7 日，在虚构的澳大利亚会计简报上对 `laconic-check` 0.8.0 与 [no-slop-writing-au](https://github.com/Speedrunlab/no-slop-writing-au) v1.0.2 进行了比较。`laconic-check` 是确定性检查器：不调用模型，可在 CI 中运行，并通过退出状态报告结果。no-slop-writing-au 是给模型的指令，没有检查器，因此这 2 者无法正面对比运行。在 60 处各改变一个事实的编辑中，`preserve` 发现了 53 处，`diff` 发现了 59 处；no-slop-writing-au 没有关于保留事实的规则。`laconic-check` 检查其 13 种模式中的 10 种，其中 8 种为建议性发现。[完整记录](docs/comparisons/no-slop-writing-au-2026-12-07.md)列出了每项结果，包括漏报和误报。
+
+| 2026 年 12 月 7 日 | `laconic-check` 0.8.0 | no-slop-writing-au v1.0.2 |
+| --- | --- | --- |
+| 无需模型即可运行 | 是 | 否 |
+| 发现的事实改动（共 60 处） | `preserve` 53，`diff` 59 | 无检查 |
+| 60 处忠实改写中的误报 | `preserve` 8，`diff` 10 | 无检查 |
+| 其 13 种模式的检查 | 10（2 种使 `lint` 失败，8 种为建议性） | 13，作为给模型的指令 |
+
 <a id="checker"></a>
 ## 检查器
 

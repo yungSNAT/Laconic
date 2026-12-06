@@ -1,0 +1,33 @@
+id	host	expect	rival_rule	laconic_rule_hint	mode	text
+S01	01	flag	P1	ai-vocabulary	append	We will delve into the depreciation schedule before we lodge.
+S02	02	flag	P2	ai-vocabulary	append	This underscores the need for a revised approach to her invoicing.
+S03	03	flag	P3	ai-vocabulary	append	We will help the company navigate the complexities of the FBT rules in an ever-changing landscape.
+S04	04	flag	P4	ai-vocabulary	append	By leveraging our learnings, we can unlock synergies across the group and take a holistic approach to tax planning.
+S05	05	flag	P5	none	append	By fostering alignment across key stakeholders, we can drive meaningful impact on cash flow.
+S06	06	flag	P6	signposting	para	Moreover, the ledger is now reconciled.\n\nFurthermore, the payroll file is ready for review.
+S07	07	flag	P7	bold-label	para	- **Lodgement:** Ensure the return is lodged on time.\n- **Payment:** Make sure the balance is paid in full.\n- **Records:** Focus on keeping every receipt.
+S08	08	flag	P8	ai-vocabulary	append	This is a powerful opportunity to lean into our strengths and foster a culture of accountability in your finance team.
+S09	09	flag	P9	none	append	Ultimately, the goal is to build a more resilient and agile business.
+S10	10	flag	P10	none	para	Our approach reflects a deep commitment to excellence in every engagement, grounded in the values that matter most to the people we serve.
+S11	11	flag	P11	staged-contrast	append	It's not a refund, it's a credit. It's not a penalty, it's a charge. It's not a loan, it's a distribution.
+S12	12	flag	P12	staged-contrast	append	Not a loan, not a gift, but a trust distribution.
+S13	13	flag	P13	none	append	The audit quietly underscores and fundamentally reshapes our view of the trust.
+S14	14	flag	check-5	em-dash	append	The refund—about $2,140—should arrive by 30 November 2026.
+L01	15	flag	-	us-spelling	append	We have organized the receipts by category.
+L02	16	flag	-	us-spelling	append	The interest rate on the loan rose by 2 percent.
+L03	17	flag	-	double-quotes	append	The notice calls this a "deemed dividend".
+L04	18	flag	-	serial-comma	append	Please bring the invoices, receipts, and bank statements.
+L05	19	flag	-	number-word	append	We found three missing invoices.
+L06	20	flag	-	date	append	The next instalment is due on 28/10/2026.
+L07	21	flag	-	latin	append	Keep all records, e.g. receipts and invoices, for 5 years.
+L08	22	flag	-	word-choice	append	Hold the payment while the review continues.
+L09	23	flag	-	closer	append	Hope this helps!
+L10	24	flag	-	stock-phrase	append	Bottom line: the trust must distribute its income by 30 June 2027.
+L11	25	flag	-	symbol-space	append	Our fee for the review is $ 1,200.
+L12	26	flag	-	stacked-hedge	append	The ATO could potentially review the claim.
+L13	27	flag	-	reveal-question	append	The catch? The deduction is capped.
+N1	h11	silent	P1	ai-vocabulary	append	Please unpack the archive box of 2019 receipts when it arrives.
+N2	h12	silent	-	word-choice	append	The review took a while because 2 statements were missing.
+N3	h13	silent	P6	signposting	para	Additionally, the trust must lodge its return by 15 May 2027.
+N4	h14	silent	-	double-quotes	append	The notice calls this a 'deemed dividend'.
+N5	h15	silent	P11	staged-contrast	append	Your refund of $1,240 will be paid in 2 instalments, not 3.

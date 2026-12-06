@@ -168,6 +168,17 @@ Laconic은 단순 지시보다 가중 점수가 0.56 높습니다. 변경은 심
 cargo run --quiet --locked --manifest-path tools/laconic-evals/Cargo.toml -- validate
 ```
 
+### laconic-check는 no-slop-writing-au와 비교하면 어떤가요?
+
+2026년 12월 7일, `laconic-check` 0.8.0과 [no-slop-writing-au](https://github.com/Speedrunlab/no-slop-writing-au) v1.0.2를 가상의 호주 회계 문서로 비교했습니다. `laconic-check`는 결정론적 검사기로, 모델을 호출하지 않고 CI에서 실행되며 종료 상태로 결과를 알립니다. no-slop-writing-au는 검사기가 없는 모델용 지침이므로 2개를 직접 맞대어 실행할 수 없었습니다. 각각 사실 하나를 바꾼 편집 60건 중 `preserve`는 53건, `diff`는 59건을 잡아냈습니다. no-slop-writing-au에는 사실을 보존하는 규칙이 없습니다. `laconic-check`는 그 13개 패턴 중 10개를 검사하며, 그중 8개는 권고 수준의 지적입니다. [전체 기록](docs/comparisons/no-slop-writing-au-2026-12-07.md)에는 놓친 것과 오탐을 포함한 모든 결과가 있습니다.
+
+| 2026년 12월 7일 | `laconic-check` 0.8.0 | no-slop-writing-au v1.0.2 |
+| --- | --- | --- |
+| 모델 없이 실행 | 예 | 아니요 |
+| 잡아낸 사실 변경 (60건 중) | `preserve` 53, `diff` 59 | 검사 없음 |
+| 충실한 재작성 60건의 오탐 | `preserve` 8, `diff` 10 | 검사 없음 |
+| 그 13개 패턴 검사 | 10 (2개는 `lint` 실패, 8개는 권고) | 13, 모델용 지침으로 |
+
 <a id="checker"></a>
 ## 검사기
 

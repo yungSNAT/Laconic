@@ -2,7 +2,7 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1` and `laconic-check-v0.7.0` are tagged; no plugin version has a tag or release.
+The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0` and `laconic-check-v0.8.0` are tagged; no plugin version has a tag or release.
 
 ## [Unreleased]
 
@@ -66,19 +66,21 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
-### laconic-check: added
+## [laconic-check 0.8.0] - 2026-12-07
+
+### Added
 
 - Advisory rule `ai-vocabulary` for stock vocabulary of machine prose where a plain word would do: 'delve', a figurative 'unpack', 'synergies', a 'holistic approach', 'navigate the complexities', an 'ever-changing landscape', 'this signals', 'underscores the need', 'leverage our', 'lean into our', 'foster a culture' and 'powerfully' before a verb such as 'illustrates'. The literal uses it recognises pass, such as 'unpack the boxes', 'cost synergies', synergies in a sentence about goodwill, a merger or an acquisition, borrowing that leverages a balance sheet, a real landscape, a process that signals a handler and 'Delve' capitalised after a sentence's first word, as a name; a literal use without one of the listed context words is still reported.
 - Advisory rule `signposting` for transitions ('Moreover,', 'Furthermore,', 'Additionally,', 'Notably,', 'Importantly,' and 'Let's take a look at') that open 2 or more paragraphs of one document, headings and list items included; each paragraph after the first is reported, and one alone passes.
 - 60 fabricated Australian accounting briefs in `tools/laconic-check/tests/` (40, and 20 held out), each with a meaning edit and a paraphrase, and a test that pins whether `preserve` and `diff` catch each edit and flag each paraphrase; `docs/brief-factcheck.md` gives the tables and explains each miss and unwanted flag (#266).
 - The `tests` workflow measures `laconic-check` line coverage and uploads it to Codecov, and fails when any line in the coverage file is unhit; tests now hit every line of the crate (#263).
+- `lint --sarif` gives each rule with a Style Manual basis a `sourceRelation` property, `direct` when the cited section states the rule and `derived` when the rule is house style with the section as background, and cites the page and section in the rule's help text (#254).
 
-### laconic-check: changed
+### Changed
 
 - `staged-contrast` also flags a sentence that opens with 'Not', lists a second negation ('Not a hobby, not a job, but a calling') or an alternative to a noun phrase opened by 'a', 'an', 'the', 'this', 'that', 'these' or 'those' ('Not a fee, or a levy, but a tax'), and turns with 'but'. 'Not only ... but' and a sentence with no 'but' still pass. This can fail a run that passed before: `--disable staged-contrast` or `<!-- laconic-check-disable-next-line staged-contrast -->` silences it.
 - `preserve` and `diff` fail on a party replaced in place, reported as `changed name`: a sentence that loses a clear name whilst the matching sentence of the edit gains a new one, or 2 clear names of a sentence given in the other order around the same words. A name is clear when it has a title (Mr, Ms, Mrs, Miss, Mx or Dr) or an entity's ending (Pty, Ltd, Limited, Inc, Proprietary, Trust, Nominees, Holdings, Partners or Super Fund), or is a run of 2 or more capitalised words inside a sentence that does not open it, follow a colon or sit in emphasis, on a line that is not a heading. Any other lost or added name still gets only a `check` line. An edit that passed 0.7.0 can now fail `preserve` and `diff`, and no option turns this off. It also fails a shortened or expanded term that is not a party, such as 'the Australian Taxation Office' to 'the Tax Office' (#266).
 - `preserve` and `diff` fail when 'each', 'every' or 'all' is narrowed to 'most', 'some' or 'many' in the matching sentence, reported as `changed quantifier`. An edit that passed 0.7.0 can now fail; with `--loose`, `preserve` lists it to check instead (#266).
-- A rule that counted 'not', 'no', 'never', 'none' and 'nothing' as one class in a reworded sentence, so that 'did not have tax withheld' to 'no tax was withheld' would pass, was tried in this change and withdrawn before release; a reworded negation still fails `preserve` and `diff`, as in 0.7.0. Reviews found rewordings it passed that hid another change in the sentence, such as 'never paid his invoice' to 'not ever paid an invoice', and a guard against them flagged a paraphrase again, giving back the rule's gain in unwanted flags on the 40 briefs (#266).
 
 ## [laconic-check 0.7.0] - 2026-12-06
 
@@ -286,6 +288,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 For versions before 0.5.0, see the history up to commit `0904dda`, which released i-have-adhd 0.4.1.
 
 [Unreleased]: https://github.com/yungSNAT/laconic/commits/main
+[laconic-check 0.8.0]: https://github.com/yungSNAT/laconic/releases/tag/laconic-check-v0.8.0
 [laconic-check 0.7.0]: https://github.com/yungSNAT/laconic/releases/tag/laconic-check-v0.7.0
 [laconic-check 0.6.1]: https://github.com/yungSNAT/laconic/releases/tag/laconic-check-v0.6.1
 [laconic-check 0.6.0]: https://github.com/yungSNAT/laconic/releases/tag/laconic-check-v0.6.0

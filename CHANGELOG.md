@@ -2,7 +2,7 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0` and `laconic-check-v0.8.0` are tagged; no plugin version has a tag or release.
+The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0` and `laconic-check-v0.9.0` are tagged; no plugin version has a tag or release.
 
 ## [Unreleased]
 
@@ -66,11 +66,13 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
-### laconic-check: fixed
+## [laconic-check 0.9.0] - 2026-12-07
 
-- `preserve` and `diff` now split a sentence-opening verb before a titled name (such as 'Pay Mr Smith' to 'Pay Mr Jones'), match on non-name words when a short sentence holds a clear name, and unwrap inline link, reference, footnote and HTML markup around name words.
-- `serial-comma` treats introductory prepositional phrases (such as 'Based on ...'), closed parenthetical titled appositives and trailing ', and not ...' contrast clauses as non-list punctuation instead of failing comma splices.
-- `date` in `laconic-check` flags all-numeric `d/m/yyyy` and `m/d/yyyy` calendar dates in prose paragraphs whilst skipping headings, pipe tables, paths, fractions and versions; `vale/Laconic/date.yml` flags the same numeric forms without Gregorian calendar or heading and table exclusions, and `vale/README.md` lists it.
+### Fixed
+
+- `preserve` and `diff` now split a sentence-opening verb before a titled name (such as 'Pay Mr Smith' to 'Pay Mr Jones'), match on non-name words when a short sentence holds a clear name, and unwrap inline link, reference, footnote and HTML markup around name words (#270).
+- `serial-comma` treats introductory prepositional phrases (such as 'Based on ...'), closed parenthetical titled appositives and trailing ', and not ...' contrast clauses as non-list punctuation instead of failing comma splices (#270).
+- `date` in `laconic-check` flags all-numeric `d/m/yyyy` and `m/d/yyyy` calendar dates in prose paragraphs whilst skipping headings, pipe tables, paths, fractions and versions; `vale/Laconic/date.yml` flags the same numeric forms without Gregorian calendar or heading and table exclusions, and `vale/README.md` lists it (#270).
 
 ## [laconic-check 0.8.0] - 2026-12-07
 

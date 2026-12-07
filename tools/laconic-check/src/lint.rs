@@ -1372,6 +1372,8 @@ fn scan(
         let setext_underline = !paragraph.lines.is_empty()
             && raw_html.is_none()
             && !code_line
+            && !left_of_item
+            && paragraph.in_alert == alert
             && columns >= item
             && columns < item + 4
             && is_setext_underline(trimmed);
@@ -1422,6 +1424,7 @@ fn scan(
             // list already open. Indented code defines nothing.
             let in_html = html_end.is_some() || html_to_blank;
             paragraph.can_define = !code_line && (fresh || (list_item && !in_html && opens));
+            paragraph.in_alert = alert;
         }
         paragraph.push(raw, line_no);
         paragraph.raw_html = paragraph.raw_html.or(raw_html);
@@ -1570,8 +1573,10 @@ fn is_break_line(trimmed: &str) -> bool {
         && marks.iter().all(|&c| c == marks[0])
 }
 
-/// A CommonMark setext heading underline: 1 or more `=` or `-` with no spaces between.
+/// A CommonMark setext heading underline: 1 or more `=` or `-` with no spaces between
+/// and optional trailing spaces or tabs.
 fn is_setext_underline(trimmed: &str) -> bool {
+    let trimmed = trimmed.trim_end_matches([' ', '\t']);
     !trimmed.is_empty()
         && (trimmed.bytes().all(|b| b == b'=') || trimmed.bytes().all(|b| b == b'-'))
 }
@@ -1899,6 +1904,8 @@ struct Paragraph {
     can_define: bool,
     /// Whether a setext underline closed this paragraph as a heading.
     heading: bool,
+    /// Whether this paragraph opened inside a GitHub alert.
+    in_alert: bool,
     /// Whether a line is raw HTML, so the paragraph holds no Markdown links, and if so which of
     /// its HTML tags render.
     raw_html: Option<Html>,
@@ -3067,10 +3074,17 @@ fn titled_appositive(chars: &[char], masked: &[char], from: usize, j: usize, to:
         &masked[close + 1..]
     };
     let after_text: String = after.iter().collect();
-    let mut after_words = after_text.split_whitespace();
+    let mut after_words = after_text.split_whitespace().peekable();
     if close == to {
         after_words.next();
     }
+    while after_words
+        .next_if(|w| {
+            let lower = w.to_lowercase();
+            DETERMINERS.contains(&lower.as_str()) || matches!(lower.as_str(), "another" | "other")
+        })
+        .is_some()
+    {}
     let next_titled = after_words
         .next()
         .is_some_and(|w| PERSON_TITLES.contains(&w.trim_end_matches('.').to_lowercase().as_str()))
@@ -4233,6 +4247,8 @@ mod tests {
             "This is from your brother, Mr Tobias Renshaw",
             "Given the evidence, the test passes, and the check stays green.",
             "We wrote to our client, Dr Smith, and the accountant.",
+            "We wrote to our client, Dr Smith, and the accountant. Later Dr Patel replied.",
+            "We wrote to our client, Dr Smith, and another accountant.",
             "I wrote to my client, 1) Dr Smith, and the team signed it.",
             "In 2026, the team met, and given names appeared on every form.",
             "In 2026, the team met, and given name appeared on the form.",
@@ -4244,6 +4260,9 @@ mod tests {
             "Invite Mr Smith, Ms Jones, and Dr Patel.",
             "Invite John, Ms Jones, and Dr Patel.",
             "Invite the children, Mr Smith, and Dr Patel.",
+            "Invite the children, Mr Smith, and another Dr Patel.",
+            "Invite the children, Mr Smith, and the other Dr. Patel.",
+            "Invite the children, Mr Smith, another Ms Jones, and Dr Patel.",
             "Invite the children, Mr Smith, Ms Jones, and Dr Patel.",
             "Given names of directors, job titles, and dates of birth.",
             "Given name of the director, job title, and date of birth.",
@@ -4674,6 +4693,9 @@ mod tests {
             "Meeting 28/10/2026\n***",
             "Meeting 28/10/2026\n- - -",
             "Meeting 28/10/2026\n    ===",
+            "- Meeting 28/10/2026\n---",
+            "- a\n  - Meeting 28/10/2026\n  ---",
+            "> [!NOTE]\n> Meeting 28/10/2026\n---",
         ] {
             assert_eq!(rules(text), vec!["date"], "should flag: {text}");
         }
@@ -4684,6 +4706,10 @@ mod tests {
             "Meeting 28/10/2026\n==================",
             "Meeting 28/10/2026\n------------------",
             "Meeting 28/10/2026\n==",
+            "Meeting 28/10/2026\n---   ",
+            "Meeting 28/10/2026\n===\t ",
+            "- Meeting 28/10/2026\n  ---",
+            "> [!NOTE]\n> Meeting 28/10/2026\n> ---",
             "Quarterly review\n28/10/2026\n==========",
             "Use `28/10/2026` in the CSV.",
             "See https://example.com/28/10/2026/report.",

@@ -373,7 +373,7 @@ fn action_rejects_non_text_format_prefers_laconic_toml_and_counts_chat_filler_as
     .unwrap();
     std::fs::write(dir.join("laconic.toml"), "max_findings = 1\n").unwrap();
     std::fs::write(dir.join(".laconic-check"), "max-findings = 99\n").unwrap();
-    let files = many(&dir, "a", "The color is red.\n", "\n");
+    let files = many_files(&dir, "a", "The color is red.\n", "\n");
 
     for bad_args in [
         "--format json",
@@ -413,7 +413,7 @@ fn action_rejects_non_text_format_prefers_laconic_toml_and_counts_chat_filler_as
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-fn many(dir: &Path, pad: &str, faulty_body: &str, line_end: &str) -> String {
+fn many_files(dir: &Path, pad: &str, faulty_body: &str, line_end: &str) -> String {
     std::fs::create_dir_all(dir.join("many")).unwrap();
     let mut files = String::new();
     let pad = pad.repeat(200);
@@ -451,7 +451,7 @@ fn warn_as_option_value_or_operand_still_enforces_max_findings() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("action-warn-arg-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let files = many(&dir, "a", "The color is red.\n", "\n");
+    let files = many_files(&dir, "a", "The color is red.\n", "\n");
     std::fs::write(dir.join("laconic.toml"), "max_findings = 1\n").unwrap();
     // A valid config file named `--warn` is also clean Markdown when treated as a file after `--`.
     std::fs::write(dir.join("--warn"), "max-findings = 1\n").unwrap();
@@ -477,7 +477,7 @@ fn crlf_inputs_and_multi_batch_project_rules_work() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("action-crlf-project-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let files = many(&dir, "p", "Teams utilise tools.\n", "\r\n");
+    let files = many_files(&dir, "p", "Teams utilise tools.\n", "\r\n");
     std::fs::write(
         dir.join("laconic.toml"),
         "max_findings = 1\n\n[rules]\nplain: utilise = use\n",

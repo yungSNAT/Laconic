@@ -1369,15 +1369,25 @@ fn scan(
         // breaks, setext underlines and indented code lines are one line each; a list item
         // opens a block that its wrapped lines continue.
         let indented_code = paragraph.lines.is_empty() && indent >= 4 && !in_list;
+        let setext_underline = !paragraph.lines.is_empty()
+            && raw_html.is_none()
+            && !code_line
+            && columns >= item
+            && columns < item + 4
+            && is_setext_underline(trimmed);
         let single_line = trimmed.starts_with('#')
             || trimmed.starts_with('|')
             || (trimmed.starts_with('<') && !awaits_target)
             || is_break_line(trimmed)
+            || setext_underline
             || indented_code;
         if code_line {
             code_lines.push(line_no);
         }
         if single_line || list_item {
+            if setext_underline {
+                paragraph.heading = true;
+            }
             paragraph.flush(
                 &mut findings,
                 &mut document,
@@ -1438,7 +1448,7 @@ fn scan(
         } else if is_break_line(trimmed) && trimmed.starts_with('=') {
             !fresh
         } else {
-            is_break_line(trimmed) || is_atx_heading(trimmed)
+            is_break_line(trimmed) || setext_underline || is_atx_heading(trimmed)
         };
         fresh = html_ended || (html_end.is_none() && block_end);
     }
@@ -1558,6 +1568,12 @@ fn is_break_line(trimmed: &str) -> bool {
     marks.len() >= 3
         && matches!(marks[0], '-' | '*' | '_' | '=')
         && marks.iter().all(|&c| c == marks[0])
+}
+
+/// A CommonMark setext heading underline: 1 or more `=` or `-` with no spaces between.
+fn is_setext_underline(trimmed: &str) -> bool {
+    !trimmed.is_empty()
+        && (trimmed.bytes().all(|b| b == b'=') || trimmed.bytes().all(|b| b == b'-'))
 }
 
 /// The rest of a quotation's first line after its `>`, when it marks a GitHub alert: `[!NOTE]`,
@@ -1881,6 +1897,8 @@ struct Paragraph {
     lines: Vec<(usize, Vec<char>)>,
     /// Whether a link reference definition may open the first line.
     can_define: bool,
+    /// Whether a setext underline closed this paragraph as a heading.
+    heading: bool,
     /// Whether a line is raw HTML, so the paragraph holds no Markdown links, and if so which of
     /// its HTML tags render.
     raw_html: Option<Html>,
@@ -1990,7 +2008,7 @@ impl Paragraph {
             check_residue(chars, *line, &mut found);
         }
         let mut joined = Vec::new();
-        check_line(&masked, 0, &mut joined);
+        check_line(&masked, 0, self.heading, &mut joined);
         if include_opt_in {
             substance::check(&masked, &self.chars, &lined, &mut joined);
             refs::check(&self.chars, &mut joined);
@@ -2620,7 +2638,7 @@ fn clause_dashes(chars: &[char]) -> Vec<usize> {
     found
 }
 
-fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
+fn check_line(masked: &[char], line: usize, heading: bool, findings: &mut Vec<Finding>) {
     for (k, &c) in masked.iter().enumerate() {
         if c == '\u{2014}' {
             findings.push(Finding {
@@ -2836,7 +2854,7 @@ fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
             _ => {}
         }
     }
-    check_style_manual_forms(&lower, &text, line, findings);
+    check_style_manual_forms(&lower, &text, line, heading, findings);
     // Serial comma candidates: ", and" or ", or" with another comma earlier in the same clause.
     for k in 0..lower_chars.len() {
         let tail = &lower_chars[k..];
@@ -2887,7 +2905,7 @@ fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
             .filter(|w| !w.is_empty());
         let first_word = earlier_words.next().unwrap_or("");
         let second_word = earlier_words.next().unwrap_or("");
-        let noun_given = first_word == "given" && matches!(second_word, "name" | "names");
+        let noun_given = noun_given(first_word, second_word);
         // So does 'In the original flow, the server sends a code, and the client...'.
         let words_before_first_comma = list_commas.first().map_or(0, |&c| {
             lower_chars[clause_start..c]
@@ -2962,7 +2980,8 @@ fn starts_clause(chars: &[char]) -> bool {
         return true;
     }
     if SUBORDINATORS.contains(&first)
-        || INTRO_PREPOSITIONS.contains(&first)
+        || (INTRO_PREPOSITIONS.contains(&first)
+            && !noun_given(first, words.get(1).copied().unwrap_or("")))
         || WH_OPENERS.contains(&first)
         || first == "as"
     {
@@ -3022,7 +3041,7 @@ fn titled_appositive(chars: &[char], masked: &[char], from: usize, j: usize, to:
     }
     let mut depth = 0i32;
     let mut close = None;
-    for m in j + 1..to {
+    for m in j + 1..=to {
         match chars[m] {
             '(' => depth += 1,
             ')' => depth -= 1,
@@ -3042,13 +3061,16 @@ fn titled_appositive(chars: &[char], masked: &[char], from: usize, j: usize, to:
     };
     let span: String = masked[j + 1..close].iter().collect();
     let words: Vec<&str> = span.split_whitespace().collect();
-    let mut after_words = masked[close + 1..to]
-        .iter()
-        .collect::<String>()
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect::<Vec<_>>()
-        .into_iter();
+    let after = if close < to {
+        &masked[close + 1..to]
+    } else {
+        &masked[close + 1..]
+    };
+    let after_text: String = after.iter().collect();
+    let mut after_words = after_text.split_whitespace();
+    if close == to {
+        after_words.next();
+    }
     let next_titled = after_words
         .next()
         .is_some_and(|w| PERSON_TITLES.contains(&w.trim_end_matches('.').to_lowercase().as_str()))
@@ -3061,6 +3083,12 @@ fn titled_appositive(chars: &[char], masked: &[char], from: usize, j: usize, to:
         && words
             .iter()
             .all(|w| w.chars().next().is_some_and(char::is_uppercase))
+}
+
+/// True when 'given' modifies 'name' or 'names' as a noun phrase rather than opening a
+/// prepositional phrase ('Given the evidence, ...').
+fn noun_given(first: &str, second: &str) -> bool {
+    first == "given" && matches!(second, "name" | "names")
 }
 
 /// Commas in `chars[from..to]` that could separate list items. Skips commas inside numbers
@@ -3261,7 +3289,13 @@ fn apostrophe_decade(word: &str) -> bool {
 }
 
 /// Dates, times, number symbols and Latin abbreviations that break the Style Manual forms.
-fn check_style_manual_forms(lower: &str, text: &str, line: usize, findings: &mut Vec<Finding>) {
+fn check_style_manual_forms(
+    lower: &str,
+    text: &str,
+    line: usize,
+    heading: bool,
+    findings: &mut Vec<Finding>,
+) {
     let tokens: Vec<(usize, &str)> = lower
         .split_whitespace()
         .map(|w| (w.as_ptr() as usize - lower.as_ptr() as usize, w))
@@ -3317,7 +3351,8 @@ fn check_style_manual_forms(lower: &str, text: &str, line: usize, findings: &mut
         })
     };
     let trimmed_text = text.trim_start();
-    let skip_numeric_date = trimmed_text.starts_with('#') || trimmed_text.starts_with('|');
+    let skip_numeric_date =
+        heading || trimmed_text.starts_with('#') || trimmed_text.starts_with('|');
     for (i, &(at, raw)) in tokens.iter().enumerate() {
         let word = core(raw);
         let bare = word.trim_end_matches(['.', ':']);
@@ -4197,6 +4232,9 @@ mod tests {
             "The deposit is from your brother, a sole trader, and not business income.",
             "This is from your brother, Mr Tobias Renshaw",
             "Given the evidence, the test passes, and the check stays green.",
+            "We wrote to our client, Dr Smith, and the accountant.",
+            "In 2026, the team met, and given names appeared on every form.",
+            "In 2026, the team met, and given name appeared on the form.",
         ];
         for sentence in not_lists {
             assert!(rules(sentence).is_empty(), "should not flag: {sentence}");
@@ -4204,6 +4242,7 @@ mod tests {
         for titled_list in [
             "Invite Mr Smith, Ms Jones, and Dr Patel.",
             "Invite John, Ms Jones, and Dr Patel.",
+            "Invite the children, Mr Smith, and Dr Patel.",
             "Invite the children, Mr Smith, Ms Jones, and Dr Patel.",
             "Given names of directors, job titles, and dates of birth.",
             "Given name of the director, job title, and date of birth.",
@@ -4630,6 +4669,10 @@ mod tests {
             "Due (28/10/2026).",
             "Due **28/10/2026**.",
             "US style 10/28/2026 in prose.",
+            "Meeting 28/10/2026\n\n---",
+            "Meeting 28/10/2026\n***",
+            "Meeting 28/10/2026\n- - -",
+            "Meeting 28/10/2026\n    ===",
         ] {
             assert_eq!(rules(text), vec!["date"], "should flag: {text}");
         }
@@ -4637,6 +4680,10 @@ mod tests {
             "| Due | 28/10/2026 |",
             "Due | 28/10/2026",
             "# Schedule 28/10/2026",
+            "Meeting 28/10/2026\n==================",
+            "Meeting 28/10/2026\n------------------",
+            "Meeting 28/10/2026\n==",
+            "Quarterly review\n28/10/2026\n==========",
             "Use `28/10/2026` in the CSV.",
             "See https://example.com/28/10/2026/report.",
             "See bgr.com/2015/09/09/post/ for details.",
@@ -4821,6 +4868,7 @@ mod tests {
             "Hope this\\\nhelps.",
             "Hope this\n***\nhelps.",
             "A heading\n=========\nhelps.",
+            "A heading\n==\nhelps.",
             "Prose.\n\n    Hope this\n    helps.",
         ] {
             assert!(rules(text).is_empty(), "{text}: {:?}", rules(text));

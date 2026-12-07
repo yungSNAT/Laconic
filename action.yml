@@ -4,7 +4,7 @@ inputs:
   version:
     description: The laconic-check release to download, 0.6.0 or later.
     required: false
-    default: 0.8.0
+    default: 0.9.0
   files:
     description: Markdown files to lint, one path a line. Defaults to every .md and .markdown file Git tracks.
     required: false

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use super::*;
-use crate::testing::{Recorder, done, no_run};
+use crate::testing::{Recorder, done};
 use serde_json::json;
 use std::sync::Mutex;
 
@@ -123,6 +123,10 @@ fn args(out: &Path) -> Vec<String> {
 
 fn no_session(_: &Path, _: &str, _: &Path) -> Result<Value, String> {
     panic!("no session expected")
+}
+
+fn no_run(_: &[String], _: &Input, _: &Path, _: Duration) -> Result<Output, Failure> {
+    panic!("no command expected")
 }
 
 #[test]

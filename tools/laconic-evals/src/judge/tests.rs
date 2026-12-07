@@ -4,7 +4,7 @@
 use super::*;
 use crate::cases::root;
 use crate::proc::{Failure, Output};
-use crate::testing::{Run, Runs, done, fails, no_pause};
+use crate::testing::{Run, Runs, done};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -13,6 +13,8 @@ mod calling;
 mod verdicts;
 
 const CASE_PROMPT: &str = "What is 17 multiplied by 6?";
+
+fn no_pause(_: Duration) {}
 
 fn labels(pairs: &[(&str, &str)]) -> Labels {
     pairs
@@ -42,6 +44,11 @@ fn fixture_verdict() -> Value {
 fn case() -> Value {
     json!({"id": "direct-answer", "prompt": CASE_PROMPT, "criteria": ["States 102."],
         "risk": "low"})
+}
+
+fn fails<T: std::fmt::Debug>(result: Result<T, String>, expected: &str) {
+    let error = result.unwrap_err();
+    assert!(error.contains(expected), "{error:?} lacks {expected:?}");
 }
 
 fn runner(command: &[&str], format: &str) -> Runner {

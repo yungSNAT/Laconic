@@ -171,3 +171,14 @@ pub fn valid_summary(cases: &Path) -> String {
         lines.len()
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[should_panic(expected = "no command expected")]
+    fn no_run_panics_when_called() {
+        let _ = no_run(&[], &Input::Null, Path::new("."), Duration::ZERO);
+    }
+}

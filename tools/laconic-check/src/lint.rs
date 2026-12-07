@@ -64,18 +64,6 @@ pub struct Rule {
     pub checks: &'static str,
 }
 
-impl Rule {
-    const fn advisory(mut self) -> Self {
-        self.advisory = true;
-        self
-    }
-
-    const fn opt_in(mut self) -> Self {
-        self.opt_in = true;
-        self
-    }
-}
-
 const fn rule(
     name: &'static str,
     confidence: Confidence,
@@ -86,6 +74,49 @@ const fn rule(
         name,
         advisory: false,
         opt_in: false,
+        confidence,
+        section,
+        checks,
+    }
+}
+
+const fn advisory(
+    name: &'static str,
+    confidence: Confidence,
+    section: Option<&'static str>,
+    checks: &'static str,
+) -> Rule {
+    Rule {
+        name,
+        advisory: true,
+        opt_in: false,
+        confidence,
+        section,
+        checks,
+    }
+}
+
+const fn opt_in(name: &'static str, confidence: Confidence, checks: &'static str) -> Rule {
+    Rule {
+        name,
+        advisory: false,
+        opt_in: true,
+        confidence,
+        section: None,
+        checks,
+    }
+}
+
+const fn opt_in_advisory(
+    name: &'static str,
+    confidence: Confidence,
+    section: Option<&'static str>,
+    checks: &'static str,
+) -> Rule {
+    Rule {
+        name,
+        advisory: true,
+        opt_in: true,
         confidence,
         section,
         checks,
@@ -146,26 +177,24 @@ rules! {
         "A possible comma before the final 'and' or 'or' in a list. Keep it only if it prevents a misreading.",
     ),
     EmDash = rule("em-dash", Confidence::High, DASHES, "Em dashes in original prose."),
-    ClauseDashes = rule(
+    ClauseDashes = advisory(
         "clause-dashes",
         Confidence::Medium,
         DASHES,
         "A paragraph with clause dashes (an em dash, or a spaced en dash, hyphen or double hyphen) in 2 or more sentences, where a pair around one aside counts once.",
-    )
-    .advisory(),
+    ),
     Hyphen = rule(
         "hyphen",
         Confidence::High,
         Some("Hyphens"),
         "Unnecessary hyphens in open set phrases and closed compounds, such as 'open-source' and 'e-mail'.",
     ),
-    HyphenConsistency = rule(
+    HyphenConsistency = advisory(
         "hyphen-consistency",
         Confidence::Medium,
         Some("Hyphens"),
         "A compound written both closed and hyphenated in one document, such as 'healthcare' and 'health-care'. Some such pairs are different words, such as 'resign' and 're-sign'.",
-    )
-    .advisory(),
+    ),
     NumberWord = rule(
         "number-word",
         Confidence::Medium,
@@ -196,21 +225,18 @@ rules! {
         Some("Shortened forms"),
         "The Latin abbreviations 'e.g.' and 'i.e.', with or without full stops, where 'for example' and 'that is' are preferred.",
     ),
-    AcronymBeforeDefinition = rule(
+    AcronymBeforeDefinition = advisory(
         "acronym-before-definition",
         Confidence::Medium,
         Some("Shortened forms"),
         "An acronym of 2 to 6 capitals used before the parenthesised definition that introduces it later in the document, as in 'The BOM said ... the Bureau of Meteorology (BOM)'.",
-    )
-    .advisory(),
-    UnglossedTerm = rule(
+    ),
+    UnglossedTerm = opt_in_advisory(
         "unglossed-term",
         Confidence::Medium,
         Some("Shortened forms"),
         "An unfamiliar uppercase acronym of 3 to 8 capitals used without an earlier gloss such as 'Full Name (ACR)', 'ACR (Full Name)' or a naming phrase ('is called SLSA', 'known as SLSA', 'SLSA stands for'). The Style Manual's examples (ACT, BHP, DNA), other widely known forms, Roman numerals, words in capitals for emphasis ('NOTE', 'FAILED') and runs of capitals pass. Enabled by --only, a project file or the email, report and essay profiles.",
-    )
-    .opt_in()
-    .advisory(),
+    ),
     Closer = rule(
         "closer",
         Confidence::High,
@@ -223,34 +249,30 @@ rules! {
         None,
         "Stock phrases that rarely carry meaning, such as 'Bottom line:', 'circle back' and 'it's worth noting', and timeless openers such as 'since the dawn of time'.",
     ),
-    StackedHedge = rule(
+    StackedHedge = advisory(
         "stacked-hedge",
         Confidence::Medium,
         None,
         "Stacked hedges such as 'could potentially' and 'may possibly'.",
-    )
-    .advisory(),
-    BoldLabel = rule(
+    ),
+    BoldLabel = advisory(
         "bold-label",
         Confidence::Medium,
         None,
         "3 or more bullets in a row that open with a bold label, such as '**Cause:**'.",
-    )
-    .advisory(),
-    AiVocabulary = rule(
+    ),
+    AiVocabulary = advisory(
         "ai-vocabulary",
         Confidence::Medium,
         None,
         "Stock vocabulary of machine prose where a plain word would do: 'delve', a figurative 'unpack' ('unpack why fees rose'), 'synergies', a 'holistic approach', 'navigate the complexities', an 'ever-changing landscape', 'this signals', 'underscores the need', 'leverage our', 'lean into our', 'foster a culture' and 'powerfully' before a verb such as 'illustrates'. The literal uses it recognises pass: 'unpack the boxes', 'cost synergies', synergies in a merger, 'leverage our balance sheet with a loan', dunes that form an ever-changing landscape, a process that signals a handler and 'Delve' capitalised after a sentence's first word, as a name.",
-    )
-    .advisory(),
-    Signposting = rule(
+    ),
+    Signposting = advisory(
         "signposting",
         Confidence::Medium,
         None,
         "2 or more paragraphs in one document that open with a transition: 'Moreover,', 'Furthermore,', 'Additionally,', 'Notably,', 'Importantly,' or 'Let's take a look at'. Headings and list items count as paragraphs. Each paragraph after the first is reported; one alone passes.",
-    )
-    .advisory(),
+    ),
     StagedContrast = rule(
         "staged-contrast",
         Confidence::Medium,
@@ -269,75 +291,58 @@ rules! {
         None,
         "Chat-tool residue: 4 known ChatGPT citation and tracking markers (`oaicite`, `contentReference`, `utm_source=chatgpt` and `utm_source=openai`), including inside links, and selected invisible characters that can hide or reorder text: zero-width characters, bidirectional controls and runs of Unicode tag characters (except the England, Scotland and Wales flags).",
     ),
-    UnanchoredMagnitude = rule(
+    UnanchoredMagnitude = opt_in_advisory(
         "unanchored-magnitude",
         Confidence::Low,
         None,
         "Vague or dramatic magnitudes ('thousands of hours', '10x faster', '90% reduction') with no nearby citation, denominator, baseline, link or period in the sentence. Enabled by --only, a project file or the report and essay profiles.",
-    )
-    .opt_in()
-    .advisory(),
-    UnattributedSuperlative = rule(
+    ),
+    UnattributedSuperlative = opt_in_advisory(
         "unattributed-superlative",
         Confidence::Medium,
         None,
         "Unattributed superlatives and comparative performance claims ('best-in-class', 'significantly outperforms') with no baseline or source in the sentence. Enabled by --only, a project file or the report, docs and essay profiles.",
-    )
-    .opt_in()
-    .advisory(),
-    UnnamedEvidence = rule(
+    ),
+    UnnamedEvidence = opt_in_advisory(
         "unnamed-evidence",
         Confidence::Medium,
         None,
         "Appeals to unnamed evidence or authority ('studies show', 'experts agree', 'research proves', 'vast datasets') without a named source or citation in the sentence. Enabled by --only, a project file or the report and essay profiles.",
-    )
-    .opt_in()
-    .advisory(),
-    AiPlaceholder = rule(
+    ),
+    AiPlaceholder = opt_in_advisory(
         "ai-placeholder",
         Confidence::High,
         None,
         "AI self-reference residue ('As an AI', 'based on my training data') and leftover placeholders ('[insert ...]', 'TBD', 'TODO') in finished prose. Enabled by --only, a project file or any register profile.",
-    )
-    .opt_in()
-    .advisory(),
-    ChatFiller = rule(
+    ),
+    ChatFiller = opt_in_advisory(
         "chat-filler",
         Confidence::Medium,
         None,
         "Architectural riddle filler in chat plans ('gates and seams', 'natural seam', 'verification gate', 'load-bearing', 'moving pieces'). Enabled and tightened by the chat profile, or via --only and project files.",
-    )
-    .opt_in()
-    .advisory(),
-    BrokenAnchor = rule(
+    ),
+    BrokenAnchor = opt_in(
         "broken-anchor",
         Confidence::High,
-        None,
         "A link to '#fragment' that matches no heading or HTML id in the same file (headings take GitHub's anchors), and a full or collapsed reference link (`[text][label]`, `[text][]`) with no `[label]: target` definition. It needs only the text, so it also runs on standard input and in the MCP server. Enabled by --only, a project file or the docs profile.",
-    )
-    .opt_in(),
-    BrokenLink = rule(
+    ),
+    BrokenLink = opt_in(
         "broken-link",
         Confidence::High,
-        None,
         "A relative link, image, reference definition, or HTML href or src target that names no file or folder, or names one only in another letter case, which a case-sensitive host such as GitHub will not find; and a 'file.md#fragment' whose file has no such heading. Targets resolve from the linted file's folder and are checked only inside the folder lint runs in (the workspace folder for the language server, the repository for the Stop hook); URLs with a scheme and root-relative targets are not checked, and nothing goes over the network. Enabled by --only, a project file or the docs profile.",
-    )
-    .opt_in(),
-    ReferenceShape = rule(
+    ),
+    ReferenceShape = opt_in_advisory(
         "reference-shape",
         Confidence::High,
         None,
         "Labelled ISBNs with an invalid length, prefix or checksum (ISBN-10 and ISBN-13), and labelled modern arXiv identifiers with an invalid YYMM prefix, month, pre-0704 epoch, sequence digit count or version. Skips inline code, fenced code and HTML comments; checks offline without fetching. Enabled by --only, a project file or the report, essay and docs profiles.",
-    )
-    .opt_in()
-    .advisory(),
-    UnusedSuppression = rule(
+    ),
+    UnusedSuppression = advisory(
         "unused-suppression",
         Confidence::High,
         None,
         "A suppression comment, `<!-- laconic-check-disable-next-line rule -->` on its own line, that silences nothing: it names no rule or an unknown one, or the next non-blank line has no finding of the rule it names. A suppression silences the named rules (comma or space separated) on that line only.",
-    )
-    .advisory(),
+    ),
 }
 
 impl RuleId {
@@ -1025,13 +1030,19 @@ fn ize_is_part_of_word(word: &str) -> bool {
 
 /// Candidate findings in `text`, less those its suppression comments silence.
 pub fn lint(text: &str) -> Vec<Finding> {
-    lint_in(text, &[], false, None).0
+    lint_counting(text, &[]).0
 }
 
 /// Candidate findings in `text`, including opt-in rules such as `unglossed-term`, less those
 /// its suppression comments silence.
 pub fn lint_all(text: &str) -> Vec<Finding> {
-    lint_in(text, &[], true, None).0
+    lint_counting_with(text, &[], true).0
+}
+
+/// `lint`'s findings, with those of a project file's own rules, and how many findings
+/// suppression comments silenced.
+pub fn lint_counting(text: &str, project: &[Rc<ProjectRule>]) -> (Vec<Finding>, usize) {
+    lint_counting_with(text, project, false)
 }
 
 /// Masked original prose paragraphs of `text`, using the same Markdown exclusions as `lint`.
@@ -1042,8 +1053,17 @@ pub(crate) fn prose_paragraphs(text: &str) -> Vec<String> {
 }
 
 /// `lint`'s findings, with those of a project file's own rules and optional opt-in rules, and
-/// how many findings suppression comments silenced. When `place` gives the file's workspace and
-/// folder (see [`Workspace::folder_of`]), `broken-link` also checks its relative targets.
+/// how many findings suppression comments silenced.
+pub fn lint_counting_with(
+    text: &str,
+    project: &[Rc<ProjectRule>],
+    include_opt_in: bool,
+) -> (Vec<Finding>, usize) {
+    scan(text, project, include_opt_in, None, None)
+}
+
+/// `lint_counting_with` for the text of a file in `folder`, a folder inside `workspace` (see
+/// [`Workspace::folder_of`]), so `broken-link` can check its relative targets.
 pub fn lint_in(
     text: &str,
     project: &[Rc<ProjectRule>],
@@ -1064,17 +1084,6 @@ fn scan(
     let mut suppressions: Vec<Suppression> = Vec::new();
     let mut paragraph = Paragraph::default();
     let mut document = Document::default();
-    macro_rules! flush {
-        () => {
-            paragraph.flush(
-                &mut findings,
-                &mut document,
-                project,
-                include_opt_in,
-                prose.as_deref_mut(),
-            );
-        };
-    }
     let mut code_lines = Vec::new();
     let mut fence: Option<&str> = None;
     // Whether a definition may open the next paragraph. None can interrupt a paragraph, so
@@ -1147,7 +1156,13 @@ fn scan(
         {
             (html_end, html_to_blank) = (None, false);
             items.truncate(depth);
-            flush!();
+            paragraph.flush(
+                &mut findings,
+                &mut document,
+                project,
+                include_opt_in,
+                prose.as_deref_mut(),
+            );
             fresh = true;
         }
         if paragraph.lines.is_empty() && !trimmed.is_empty() && fence.is_none() {
@@ -1272,7 +1287,13 @@ fn scan(
         };
         // A fence line inside the block, or the one that closes it, is raw HTML too.
         if raw_html.is_none() && (trimmed.starts_with("```") || trimmed.starts_with("~~~")) {
-            flush!();
+            paragraph.flush(
+                &mut findings,
+                &mut document,
+                project,
+                include_opt_in,
+                prose.as_deref_mut(),
+            );
             fence = Some(if trimmed.starts_with("```") {
                 "```"
             } else {
@@ -1326,7 +1347,13 @@ fn scan(
                         .collect(),
                 });
             }
-            flush!();
+            paragraph.flush(
+                &mut findings,
+                &mut document,
+                project,
+                include_opt_in,
+                prose.as_deref_mut(),
+            );
             // A quotation's next line may continue it lazily, and an HTML block of types 6
             // and 7 runs to a blank line.
             fresh = html_ended || (html_end.is_none() && (trimmed.is_empty() || code_line));
@@ -1363,7 +1390,13 @@ fn scan(
             if setext_underline {
                 paragraph.heading = true;
             }
-            flush!();
+            paragraph.flush(
+                &mut findings,
+                &mut document,
+                project,
+                include_opt_in,
+                prose.as_deref_mut(),
+            );
         }
         // Bullets nested under a run leave it open; a sibling without a label ends it.
         if list_item && (labels.1 == 0 || indent <= labels.0) {
@@ -1402,7 +1435,13 @@ fn scan(
             || raw.ends_with("  ")
             || raw.trim_end().ends_with('\\')
         {
-            flush!();
+            paragraph.flush(
+                &mut findings,
+                &mut document,
+                project,
+                include_opt_in,
+                prose.as_deref_mut(),
+            );
         }
         // A heading, thematic break, setext underline, indented code or a closed HTML block
         // ends here; a table row or paragraph line, hard break included, runs on. Indented
@@ -1416,7 +1455,13 @@ fn scan(
         };
         fresh = html_ended || (html_end.is_none() && block_end);
     }
-    flush!();
+    paragraph.flush(
+        &mut findings,
+        &mut document,
+        project,
+        include_opt_in,
+        prose.as_deref_mut(),
+    );
     if prose.is_some() {
         return (Vec::new(), 0);
     }
@@ -4455,12 +4500,12 @@ mod tests {
         let text = "<!-- laconic-check-disable-next-line us-spelling, em-dash -->\n\n\
                     The color changed \u{2014} slowly, e.g. today.\n\nThe color stayed.";
         assert_eq!(rules(text), ["latin", "us-spelling"]);
-        assert_eq!(lint_in(text, &[], false, None).1, 2);
+        assert_eq!(lint_counting(text, &[]).1, 2);
         // Stacked suppressions share the next line; space-separated names work too.
         let stacked = "<!-- laconic-check-disable-next-line us-spelling -->\n\
                        <!--laconic-check-disable-next-line latin em-dash-->\n\
                        The color changed \u{2014} slowly, e.g. today.";
-        assert_eq!(lint_in(stacked, &[], false, None), (Vec::new(), 3));
+        assert_eq!(lint_counting(stacked, &[]), (Vec::new(), 3));
         // Paragraph and document findings are silenced on the line they are reported on.
         let later = "The BOM met.\n\n\
                      <!-- laconic-check-disable-next-line acronym-before-definition -->\n\
@@ -4483,7 +4528,7 @@ mod tests {
             let text = format!(
                 "{indent}<!-- laconic-check-disable-next-line us-spelling -->\n\nThe color is red."
             );
-            let (findings, suppressed) = lint_in(&text, &[], false, None);
+            let (findings, suppressed) = lint_counting(&text, &[]);
             assert_eq!(suppressed, 0, "{indent:?}");
             assert_eq!(findings.len(), 1, "{indent:?}: {findings:?}");
             assert_eq!(findings[0].rule, RuleId::UsSpelling);
@@ -4491,17 +4536,17 @@ mod tests {
         }
         // Up to 3 spaces leave a comment outside a code block.
         let text = "   <!-- laconic-check-disable-next-line us-spelling -->\nThe color is red.";
-        assert_eq!(lint_in(text, &[], false, None), (Vec::new(), 1));
+        assert_eq!(lint_counting(text, &[]), (Vec::new(), 1));
         // An indented comment within a list remains a suppression.
         let text = "- The colour is red.\n\n    <!-- laconic-check-disable-next-line us-spelling -->\n    The color is red.";
-        assert_eq!(lint_in(text, &[], false, None), (Vec::new(), 1));
+        assert_eq!(lint_counting(text, &[]), (Vec::new(), 1));
         for (item, content_indent) in [("- ", 2), ("12. ", 4)] {
             let code = " ".repeat(content_indent + 4);
             let prose = " ".repeat(content_indent);
             let text = format!(
                 "{item}The colour is red.\n\n{code}<!-- laconic-check-disable-next-line us-spelling -->\n\n{prose}The color is red."
             );
-            let (findings, suppressed) = lint_in(&text, &[], false, None);
+            let (findings, suppressed) = lint_counting(&text, &[]);
             assert_eq!(suppressed, 0, "{item:?}");
             assert_eq!(findings.len(), 1, "{item:?}: {findings:?}");
             assert_eq!(findings[0].rule, RuleId::UsSpelling);
@@ -4897,11 +4942,9 @@ mod tests {
     fn each_rule_constructor_sets_its_kind() {
         let made = [
             rule("a", Confidence::High, SPELLING, "a"),
-            rule("b", Confidence::Medium, SPELLING, "b").advisory(),
-            rule("c", Confidence::Low, None, "c").opt_in(),
-            rule("d", Confidence::High, SPELLING, "d")
-                .opt_in()
-                .advisory(),
+            advisory("b", Confidence::Medium, SPELLING, "b"),
+            opt_in("c", Confidence::Low, "c"),
+            opt_in_advisory("d", Confidence::High, SPELLING, "d"),
         ];
         let kinds: Vec<_> = made
             .iter()

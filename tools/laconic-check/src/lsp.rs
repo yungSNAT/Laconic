@@ -439,13 +439,10 @@ impl Server {
     /// The settings of the project file in the deepest workspace folder holding the document;
     /// the defaults when no folder holds it or the folder has no project file.
     fn settings(&self, uri: &str) -> Result<Settings, String> {
-        let Some(path) = file_path(uri, cfg!(windows)) else {
+        let Some(folder) = file_path(uri, cfg!(windows)).and_then(|p| self.folder_of(&p)) else {
             return Ok(Settings::default());
         };
-        match self.folder_of(&path) {
-            Some(folder) => Settings::in_dir(folder),
-            None => Ok(Settings::default()),
-        }
+        Settings::in_dir(folder)
     }
 }
 

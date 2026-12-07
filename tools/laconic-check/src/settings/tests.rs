@@ -144,7 +144,7 @@ fn accepted_words_pass_us_spelling_as_written_and_whole() {
 fn disable_and_only_drop_findings_and_disable_wins() {
     let text = "The color \u{2014} red; we utilise it.";
     let settings = Settings::parse("f", "[rules]\nplain: utilise = use\n").unwrap();
-    let found = lint::lint_counting(text, &settings.rules).0;
+    let found = lint::lint_in(text, &settings.rules, false, None).0;
     let names = |extra: &str| -> Vec<&str> {
         let settings =
             Settings::parse("f", &format!("{extra}\n[rules]\nplain: utilise = use")).unwrap();
@@ -511,7 +511,7 @@ moving pieces # style = personal
     )
     .unwrap();
     let text = "We utilise it.\n";
-    let found = lint::lint_counting(text, &project.rules).0;
+    let found = lint::lint_in(text, &project.rules, false, None).0;
     assert_eq!(found.len(), 1);
     assert_eq!(
         project.format_message(&found[0].rule, &found[0].message),

@@ -10,41 +10,31 @@ use laconic_check::mcp::{Json, parse};
 
 const BINARY: &str = env!("CARGO_BIN_EXE_laconic-check");
 
-/// The server's command; a list, so each test reads one reply list per server.
-fn servers() -> Vec<Command> {
-    let mut binary = Command::new(BINARY);
-    binary.arg("mcp");
-    vec![binary]
-}
-
-/// Sends the requests, one a line, to each server and returns each server's replies in order.
-fn exchange(requests: &[&str]) -> Vec<Vec<Json>> {
+/// Sends the requests, one a line, to the server and returns its replies in order.
+fn exchange(requests: &[&str]) -> Vec<Json> {
     let input: String = requests.iter().map(|r| format!("{r}\n")).collect();
-    servers()
-        .into_iter()
-        .map(|mut server| {
-            let mut child = server
-                .env("LACONIC_CHECK", BINARY)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()
-                .unwrap();
-            child
-                .stdin
-                .take()
-                .unwrap()
-                .write_all(input.as_bytes())
-                .unwrap();
-            let out = child.wait_with_output().unwrap();
-            let stderr = String::from_utf8_lossy(&out.stderr);
-            assert!(out.status.success(), "{server:?}: {stderr}");
-            let stdout = String::from_utf8(out.stdout).unwrap();
-            stdout
-                .lines()
-                .map(|line| parse(line).unwrap_or_else(|| panic!("not JSON: {line}")))
-                .collect()
-        })
+    let mut server = Command::new(BINARY);
+    server.arg("mcp");
+    let mut child = server
+        .env("LACONIC_CHECK", BINARY)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{server:?}: {stderr}");
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    stdout
+        .lines()
+        .map(|line| parse(line).unwrap_or_else(|| panic!("not JSON: {line}")))
         .collect()
 }
 
@@ -75,19 +65,14 @@ fn items(value: &Json) -> &[Json] {
     }
 }
 
-/// Each server's result for one `tools/call`, which must not be a JSON-RPC error.
-fn call(name: &str, arguments: &str) -> Vec<Json> {
+/// The server's result for one `tools/call`, which must not be a JSON-RPC error.
+fn call(name: &str, arguments: &str) -> Json {
     let request = format!(
         r#"{{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {{"name": "{name}", "arguments": {arguments}}}}}"#
     );
-    exchange(&[&request])
-        .into_iter()
-        .map(|replies| {
-            let [reply] = <[Json; 1]>::try_from(replies).unwrap();
-            assert!(member(&reply, "error").is_none(), "{reply:?}");
-            at(&reply, &["result"]).clone()
-        })
-        .collect()
+    let [reply] = <[Json; 1]>::try_from(exchange(&[&request])).unwrap();
+    assert!(member(&reply, "error").is_none(), "{reply:?}");
+    at(&reply, &["result"]).clone()
 }
 
 /// The text of a result's first content item.
@@ -97,36 +82,35 @@ fn text(result: &Json) -> &str {
 
 #[test]
 fn initialise_then_list_tools() {
-    for replies in exchange(&[
+    let replies = exchange(&[
         r#"{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}"#,
         r#"{"jsonrpc": "2.0", "method": "notifications/initialized"}"#,
         r#"{"jsonrpc": "2.0", "id": 2, "method": "tools/list"}"#,
-    ]) {
-        let ids: Vec<&Json> = replies.iter().map(|reply| at(reply, &["id"])).collect();
-        let want = [Json::Number("1".into()), Json::Number("2".into())];
-        assert_eq!(
-            ids,
-            want.iter().collect::<Vec<_>>(),
-            "a notification must get no reply"
-        );
-        let init = at(&replies[0], &["result"]);
-        assert_eq!(string(at(init, &["serverInfo", "name"])), "laconic-check");
-        assert_eq!(string(at(init, &["protocolVersion"])), "2025-06-18");
-        let tools = items(at(&replies[1], &["result", "tools"]));
-        let required = |name: &str| -> Vec<&str> {
-            let tool = tools
-                .iter()
-                .find(|tool| string(at(tool, &["name"])) == name)
-                .unwrap_or_else(|| panic!("no tool {name}"));
-            items(at(tool, &["inputSchema", "required"]))
-                .iter()
-                .map(string)
-                .collect()
-        };
-        assert_eq!(tools.len(), 2, "{tools:?}");
-        assert_eq!(required("lint"), ["text"]);
-        assert_eq!(required("preserve"), ["original", "edited"]);
-    }
+    ]);
+    let ids: Vec<&Json> = replies.iter().map(|reply| at(reply, &["id"])).collect();
+    let want = [Json::Number("1".into()), Json::Number("2".into())];
+    assert_eq!(
+        ids,
+        want.iter().collect::<Vec<_>>(),
+        "a notification must get no reply"
+    );
+    let init = at(&replies[0], &["result"]);
+    assert_eq!(string(at(init, &["serverInfo", "name"])), "laconic-check");
+    assert_eq!(string(at(init, &["protocolVersion"])), "2025-06-18");
+    let tools = items(at(&replies[1], &["result", "tools"]));
+    let required = |name: &str| -> Vec<&str> {
+        let tool = tools
+            .iter()
+            .find(|tool| string(at(tool, &["name"])) == name)
+            .unwrap_or_else(|| panic!("no tool {name}"));
+        items(at(tool, &["inputSchema", "required"]))
+            .iter()
+            .map(string)
+            .collect()
+    };
+    assert_eq!(tools.len(), 2, "{tools:?}");
+    assert_eq!(required("lint"), ["text"]);
+    assert_eq!(required("preserve"), ["original", "edited"]);
 }
 
 /// MCP 2026-07-28: no handshake; each request names its version in `_meta`.
@@ -143,61 +127,61 @@ fn stateless_discover_list_and_call() {
     );
     let unsupported = r#"{"jsonrpc": "2.0", "id": 4, "method": "tools/list", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "1900-01-01", "io.modelcontextprotocol/clientCapabilities": {}}}}"#;
     let no_capabilities = r#"{"jsonrpc": "2.0", "id": 5, "method": "tools/list", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"}}}"#;
-    for replies in exchange(&[&discover, &list, &call, unsupported, no_capabilities]) {
-        let [discovered, listed, called, unsupported, no_capabilities] =
-            <[Json; 5]>::try_from(replies).unwrap();
-        let discovered = at(&discovered, &["result"]);
-        assert_eq!(string(at(discovered, &["resultType"])), "complete");
-        let versions: Vec<&str> = items(at(discovered, &["supportedVersions"]))
-            .iter()
-            .map(string)
-            .collect();
-        assert_eq!(versions, ["2026-07-28"]);
-        assert_eq!(
-            string(at(
-                discovered,
-                &["_meta", "io.modelcontextprotocol/serverInfo", "name"]
-            )),
-            "laconic-check"
-        );
-        assert_eq!(string(at(discovered, &["cacheScope"])), "public");
-        let listed = at(&listed, &["result"]);
-        assert_eq!(string(at(listed, &["resultType"])), "complete");
-        assert_eq!(items(at(listed, &["tools"])).len(), 2);
-        assert!(matches!(at(listed, &["ttlMs"]), Json::Number(_)));
-        let called = at(&called, &["result"]);
-        assert_eq!(string(at(called, &["resultType"])), "complete");
-        assert_eq!(text(called), "No findings.");
-        assert_eq!(
-            at(&unsupported, &["error", "code"]),
-            &Json::Number("-32022".into())
-        );
-        assert_eq!(
-            string(at(&unsupported, &["error", "data", "requested"])),
-            "1900-01-01"
-        );
-        assert_eq!(
-            at(&no_capabilities, &["error", "code"]),
-            &Json::Number("-32602".into())
-        );
-    }
+    let [discovered, listed, called, unsupported, no_capabilities] =
+        <[Json; 5]>::try_from(exchange(&[
+            &discover,
+            &list,
+            &call,
+            unsupported,
+            no_capabilities,
+        ]))
+        .unwrap();
+    let discovered = at(&discovered, &["result"]);
+    assert_eq!(string(at(discovered, &["resultType"])), "complete");
+    let versions: Vec<&str> = items(at(discovered, &["supportedVersions"]))
+        .iter()
+        .map(string)
+        .collect();
+    assert_eq!(versions, ["2026-07-28"]);
+    assert_eq!(
+        string(at(
+            discovered,
+            &["_meta", "io.modelcontextprotocol/serverInfo", "name"]
+        )),
+        "laconic-check"
+    );
+    assert_eq!(string(at(discovered, &["cacheScope"])), "public");
+    let listed = at(&listed, &["result"]);
+    assert_eq!(string(at(listed, &["resultType"])), "complete");
+    assert_eq!(items(at(listed, &["tools"])).len(), 2);
+    assert!(matches!(at(listed, &["ttlMs"]), Json::Number(_)));
+    let called = at(&called, &["result"]);
+    assert_eq!(string(at(called, &["resultType"])), "complete");
+    assert_eq!(text(called), "No findings.");
+    assert_eq!(
+        at(&unsupported, &["error", "code"]),
+        &Json::Number("-32022".into())
+    );
+    assert_eq!(
+        string(at(&unsupported, &["error", "data", "requested"])),
+        "1900-01-01"
+    );
+    assert_eq!(
+        at(&no_capabilities, &["error", "code"]),
+        &Json::Number("-32602".into())
+    );
 }
 
 /// Each request's error code from the server, or `None` for a result.
-fn error_codes(requests: &[&str]) -> Vec<Vec<Option<String>>> {
+fn error_codes(requests: &[&str]) -> Vec<Option<String>> {
     exchange(requests)
-        .into_iter()
-        .map(|replies| {
-            replies
-                .iter()
-                .map(|reply| match member(reply, "error") {
-                    Some(error) => match at(error, &["code"]) {
-                        Json::Number(code) => Some(code.clone()),
-                        code => panic!("code {code:?}"),
-                    },
-                    None => None,
-                })
-                .collect()
+        .iter()
+        .map(|reply| match member(reply, "error") {
+            Some(error) => match at(error, &["code"]) {
+                Json::Number(code) => Some(code.clone()),
+                code => panic!("code {code:?}"),
+            },
+            None => None,
         })
         .collect()
 }
@@ -238,57 +222,50 @@ fn stateless_requests_the_version_does_not_allow_are_errors() {
         related_task,
         discover,
     ];
-    for codes in error_codes(&requests) {
-        assert_eq!(codes, want);
+    assert_eq!(error_codes(&requests), want);
+    let replies = exchange(&[progress, related_task, discover]);
+    for reply in &replies[..2] {
+        let result = at(reply, &["result"]);
+        assert!(member(result, "resultType").is_none(), "{result:?}");
+        assert_eq!(items(at(result, &["tools"])).len(), 2);
     }
-    for replies in exchange(&[progress, related_task, discover]) {
-        for reply in &replies[..2] {
-            let result = at(reply, &["result"]);
-            assert!(member(result, "resultType").is_none(), "{result:?}");
-            assert_eq!(items(at(result, &["tools"])).len(), 2);
-        }
-        assert_eq!(
-            string(at(&replies[2], &["result", "resultType"])),
-            "complete"
-        );
-    }
+    assert_eq!(
+        string(at(&replies[2], &["result", "resultType"])),
+        "complete"
+    );
 }
 
 #[test]
 fn lint_reports_a_finding_by_line() {
-    for result in call(
+    let result = call(
         "lint",
         r#"{"text": "Clean line.\n\nIt worked — mostly.\n"}"#,
-    ) {
-        assert!(member(&result, "isError").is_none(), "{result:?}");
-        assert!(
-            text(&result)
-                .lines()
-                .any(|line| line.starts_with("line 3:")),
-            "{result:?}"
-        );
-    }
+    );
+    assert!(member(&result, "isError").is_none(), "{result:?}");
+    assert!(
+        text(&result)
+            .lines()
+            .any(|line| line.starts_with("line 3:")),
+        "{result:?}"
+    );
 }
 
 #[test]
 fn lint_reports_clean_text() {
-    for result in call("lint", r#"{"text": "It worked.\n"}"#) {
-        assert_eq!(text(&result), "No findings.");
-    }
+    let result = call("lint", r#"{"text": "It worked.\n"}"#);
+    assert_eq!(text(&result), "No findings.");
 }
 
 #[test]
 fn preserve_reports_a_dropped_number() {
     let arguments = r#"{"original": "Keep 42 items.\n", "edited": "Keep items.\n"}"#;
-    for result in call("preserve", arguments) {
-        assert!(member(&result, "isError").is_none(), "{result:?}");
-        assert!(text(&result).contains("42"), "{result:?}");
-    }
+    let result = call("preserve", arguments);
+    assert!(member(&result, "isError").is_none(), "{result:?}");
+    assert!(text(&result).contains("42"), "{result:?}");
 }
 
 #[test]
 fn tool_errors_are_reported_in_the_result() {
-    for result in call("lint", r#"{"text": 1}"#) {
-        assert_eq!(member(&result, "isError"), Some(&Json::Bool(true)));
-    }
+    let result = call("lint", r#"{"text": 1}"#);
+    assert_eq!(member(&result, "isError"), Some(&Json::Bool(true)));
 }

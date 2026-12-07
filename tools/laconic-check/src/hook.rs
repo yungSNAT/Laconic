@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 
 use crate::lint::{self, RuleId, Workspace};
 use crate::mcp::{self, Json};
-use crate::settings::{self, LineProtectCache, Settings};
+use crate::settings::{LineProtectCache, Settings};
 
 /// The findings a block decision lists; it gives the number of the rest.
 const LISTED: usize = 50;
@@ -37,7 +37,7 @@ pub fn stop(input: &str) -> Result<Option<String>, String> {
     };
     // Git ends the line with one newline; a directory's own name may end in another.
     let root = path(top.strip_suffix(b"\n").unwrap_or(&top))?;
-    let settings = settings(&root)?;
+    let settings = Settings::in_dir(&root)?;
     let status = git(
         &root,
         &[
@@ -160,16 +160,6 @@ fn path(bytes: &[u8]) -> Result<PathBuf, String> {
             )
         })
     }
-}
-
-/// The project file at the repository's top level, or the default settings without one.
-fn settings(root: &Path) -> Result<Settings, String> {
-    let Some(file) = settings::find_in(root) else {
-        return Ok(Settings::default());
-    };
-    let shown = file.display().to_string();
-    let body = fs::read_to_string(&file).map_err(|e| format!("{shown}: {e}"))?;
-    Settings::parse(&shown, &body)
 }
 
 /// The Markdown paths, relative to the top level, that `git status --porcelain=v1 -z` lists as

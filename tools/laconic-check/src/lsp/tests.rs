@@ -1,6 +1,8 @@
 // Copyright 2026 Ryan Duguid
 // SPDX-License-Identifier: Apache-2.0
 
+use std::fs;
+
 use super::*;
 use crate::settings::PROJECT_FILE;
 

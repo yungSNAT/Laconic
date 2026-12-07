@@ -373,36 +373,7 @@ fn action_rejects_non_text_format_prefers_laconic_toml_and_counts_chat_filler_as
     .unwrap();
     std::fs::write(dir.join("laconic.toml"), "max_findings = 1\n").unwrap();
     std::fs::write(dir.join(".laconic-check"), "max-findings = 99\n").unwrap();
-    let sub = dir.join("many");
-    std::fs::create_dir_all(&sub).unwrap();
-    let mut files = String::new();
-    let pad = "a".repeat(200);
-    for i in 0..130 {
-        let name = format!("many/{pad}-{i:03}.md");
-        let body = if i == 0 || i == 129 {
-            "The color is red.\n"
-        } else {
-            CLEAN
-        };
-        std::fs::write(dir.join(&name), body).unwrap();
-        files.push_str(&name);
-        files.push('\n');
-    }
-
-    let run_action = |files_in: &str, args_in: &str| -> (String, i32) {
-        let out = Command::new(exe())
-            .arg("action-lint")
-            .current_dir(&dir)
-            .env("LACONIC_CHECK", exe())
-            .env("LACONIC_FILES", files_in)
-            .env("LACONIC_ARGS", args_in)
-            .output()
-            .unwrap();
-        (
-            String::from_utf8(out.stdout).unwrap(),
-            out.status.code().unwrap(),
-        )
-    };
+    let files = many_files(&dir, "a", "The color is red.\n", "\n");
 
     for bad_args in [
         "--format json",
@@ -414,7 +385,7 @@ fn action_rejects_non_text_format_prefers_laconic_toml_and_counts_chat_filler_as
         "--config -- --json",
         "--profile -- --format sarif",
     ] {
-        let (stdout, code) = run_action("clean.md", bad_args);
+        let (stdout, code) = run_action(&dir, "clean.md", bad_args);
         assert_eq!(code, 2, "{bad_args}: {stdout}");
         assert!(
             stdout.contains("::error::the Action reads lint's text output"),
@@ -422,16 +393,16 @@ fn action_rejects_non_text_format_prefers_laconic_toml_and_counts_chat_filler_as
         );
     }
     for ok_args in ["--format text", "--format=text", "--warn --"] {
-        let (stdout, code) = run_action("clean.md", ok_args);
+        let (stdout, code) = run_action(&dir, "clean.md", ok_args);
         assert_eq!(code, 0, "{ok_args}: {stdout}");
     }
 
-    let (stdout, code) = run_action("chat.md", "--profile chat --max-findings 0");
+    let (stdout, code) = run_action(&dir, "chat.md", "--profile chat --max-findings 0");
     assert_eq!(code, 1, "{stdout}");
     assert!(stdout.contains("::error file=chat.md"), "{stdout}");
     assert!(!stdout.contains("::warning file=chat.md"), "{stdout}");
 
-    let (stdout, code) = run_action(&files, "");
+    let (stdout, code) = run_action(&dir, &files, "");
     assert_eq!(code, 1, "{stdout}");
     assert!(
         stdout.contains(
@@ -442,46 +413,51 @@ fn action_rejects_non_text_format_prefers_laconic_toml_and_counts_chat_filler_as
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn warn_as_option_value_or_operand_still_enforces_max_findings() {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("action-warn-arg-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+fn many_files(dir: &Path, pad: &str, faulty_body: &str, line_end: &str) -> String {
     std::fs::create_dir_all(dir.join("many")).unwrap();
-    std::fs::write(dir.join("laconic.toml"), "max_findings = 1\n").unwrap();
-    // A valid config file named `--warn` is also clean Markdown when treated as a file after `--`.
-    std::fs::write(dir.join("--warn"), "max-findings = 1\n").unwrap();
     let mut files = String::new();
-    let pad = "a".repeat(200);
+    let pad = pad.repeat(200);
     for i in 0..130 {
         let name = format!("many/{pad}-{i:03}.md");
         let body = if i == 0 || i == 129 {
-            "The color is red.\n"
+            faulty_body
         } else {
             CLEAN
         };
         std::fs::write(dir.join(&name), body).unwrap();
         files.push_str(&name);
-        files.push('\n');
+        files.push_str(line_end);
     }
+    files
+}
 
-    let run_action = |args_in: &str| -> (String, i32) {
-        let out = Command::new(exe())
-            .arg("action-lint")
-            .current_dir(&dir)
-            .env("LACONIC_CHECK", exe())
-            .env("LACONIC_FILES", &files)
-            .env("LACONIC_ARGS", args_in)
-            .output()
-            .unwrap();
-        (
-            String::from_utf8(out.stdout).unwrap(),
-            out.status.code().unwrap(),
-        )
-    };
+fn run_action(dir: &Path, files: &str, args: &str) -> (String, i32) {
+    let out = Command::new(exe())
+        .arg("action-lint")
+        .current_dir(dir)
+        .env("LACONIC_CHECK", exe())
+        .env("LACONIC_FILES", files)
+        .env("LACONIC_ARGS", args)
+        .output()
+        .unwrap();
+    (
+        String::from_utf8(out.stdout).unwrap(),
+        out.status.code().unwrap(),
+    )
+}
+
+#[test]
+fn warn_as_option_value_or_operand_still_enforces_max_findings() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("action-warn-arg-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let files = many_files(&dir, "a", "The color is red.\n", "\n");
+    std::fs::write(dir.join("laconic.toml"), "max_findings = 1\n").unwrap();
+    // A valid config file named `--warn` is also clean Markdown when treated as a file after `--`.
+    std::fs::write(dir.join("--warn"), "max-findings = 1\n").unwrap();
 
     for args_in in ["--config --warn", "-- --warn"] {
-        let (stdout, code) = run_action(args_in);
+        let (stdout, code) = run_action(&dir, &files, args_in);
         assert_eq!(code, 1, "{args_in}: {stdout}");
         assert!(
             stdout.contains(
@@ -491,7 +467,7 @@ fn warn_as_option_value_or_operand_still_enforces_max_findings() {
         );
     }
 
-    let (stdout, code) = run_action("--warn");
+    let (stdout, code) = run_action(&dir, &files, "--warn");
     assert_eq!(code, 0, "--warn: {stdout}");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -501,36 +477,15 @@ fn crlf_inputs_and_multi_batch_project_rules_work() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("action-crlf-project-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("many")).unwrap();
+    let files = many_files(&dir, "p", "Teams utilise tools.\n", "\r\n");
     std::fs::write(
         dir.join("laconic.toml"),
         "max_findings = 1\n\n[rules]\nplain: utilise = use\n",
     )
     .unwrap();
-    let mut files = String::new();
-    let pad = "p".repeat(200);
-    for i in 0..130 {
-        let name = format!("many/{pad}-{i:03}.md");
-        let body = if i == 0 || i == 129 {
-            "Teams utilise tools.\n"
-        } else {
-            CLEAN
-        };
-        std::fs::write(dir.join(&name), body).unwrap();
-        files.push_str(&name);
-        files.push_str("\r\n");
-    }
 
-    let out = Command::new(exe())
-        .arg("action-lint")
-        .current_dir(&dir)
-        .env("LACONIC_CHECK", exe())
-        .env("LACONIC_FILES", &files)
-        .env("LACONIC_ARGS", "--only\r\nproject/plain\r\n")
-        .output()
-        .unwrap();
-    let stdout = String::from_utf8(out.stdout).unwrap();
-    assert_eq!(out.status.code(), Some(1), "{stdout}");
+    let (stdout, code) = run_action(&dir, &files, "--only\r\nproject/plain\r\n");
+    assert_eq!(code, 1, "{stdout}");
     assert_eq!(
         stdout
             .matches("title=laconic-check project/plain::")

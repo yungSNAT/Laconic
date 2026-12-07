@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use super::*;
-use crate::lint::{RuleId, lint_counting};
+use crate::lint::{RuleId, lint_in};
 
 fn rule(name: &str, phrases: &[(&str, Option<&str>)]) -> Rc<ProjectRule> {
     Rc::new(ProjectRule {
@@ -19,7 +19,7 @@ fn rule(name: &str, phrases: &[(&str, Option<&str>)]) -> Rc<ProjectRule> {
 
 /// Each project finding as (line, column, rule, message).
 fn found(text: &str, rules: &[Rc<ProjectRule>]) -> Vec<(usize, usize, String, String)> {
-    lint_counting(text, rules)
+    lint_in(text, rules, false, None)
         .0
         .into_iter()
         .filter(|f| matches!(f.rule, RuleRef::Project(_)))
@@ -139,7 +139,7 @@ fn a_suppression_names_a_project_rule_and_an_unknown_one_is_reported() {
     let rules = [rule("plain", &[("utilise", Some("use"))])];
     let text = "<!-- laconic-check-disable-next-line project/plain -->\nWe utilise it.\n\n\
                 <!-- laconic-check-disable-next-line project/other -->\nWe utilise it.\n";
-    let (findings, suppressed) = lint_counting(text, &rules);
+    let (findings, suppressed) = lint_in(text, &rules, false, None);
     assert_eq!(suppressed, 1);
     let named: Vec<(usize, &str)> = findings.iter().map(|f| (f.line, f.rule.name())).collect();
     assert_eq!(
@@ -160,8 +160,14 @@ fn a_suppression_names_a_project_rule_and_an_unknown_one_is_reported() {
 #[test]
 fn without_project_rules_the_house_rules_are_unchanged() {
     let text = "We utilise the color.";
-    assert_eq!(lint_counting(text, &[]).0, crate::lint::lint(text));
-    let with = lint_counting(text, &[rule("plain", &[("utilise", Some("use"))])]).0;
+    assert_eq!(lint_in(text, &[], false, None).0, crate::lint::lint(text));
+    let with = lint_in(
+        text,
+        &[rule("plain", &[("utilise", Some("use"))])],
+        false,
+        None,
+    )
+    .0;
     assert_eq!(with.len(), 2);
     assert_eq!(with[0].rule, RuleId::UsSpelling);
     assert_eq!(with[1].rule.name(), "project/plain");

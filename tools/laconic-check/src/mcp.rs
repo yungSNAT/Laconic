@@ -503,7 +503,7 @@ fn call_tool(params: Option<&Json>) -> Result<String, String> {
             let source: Vec<&str> = text.lines().collect();
             let mut protect_cache = LineProtectCache::default();
             let lines: Vec<String> =
-                lint::lint_counting_with(text, &settings.rules, settings.needs_opt_in())
+                lint::lint_in(text, &settings.rules, settings.needs_opt_in(), None)
                     .0
                     .iter()
                     .filter(|f| {
@@ -676,7 +676,7 @@ pub fn handle_line(line: &str) -> Option<String> {
 fn server_info() -> Json {
     object(vec![
         ("name", text("laconic-check")),
-        ("version", text(env!("CARGO_PKG_VERSION"))),
+        ("version", text(crate::VERSION)),
     ])
 }
 

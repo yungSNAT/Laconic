@@ -88,21 +88,11 @@ fn head(name: &str, extends: &str, message: &str) -> String {
          message: {}\n\
          link: {}\n\
          level: {level}\n",
-        laconic_check_version(),
+        laconic_check::VERSION,
         rule.checks,
         quote(message),
         quote(&format!("{RULES_URL}#{name}")),
     )
-}
-
-/// laconic-check's version, from its manifest, so the header names the rules it copied.
-fn laconic_check_version() -> &'static str {
-    const MANIFEST: &str = include_str!("../../laconic-check/Cargo.toml");
-    MANIFEST
-        .lines()
-        .find_map(|l| l.strip_prefix("version = \""))
-        .and_then(|v| v.strip_suffix('"'))
-        .unwrap_or("unknown")
 }
 
 /// An existence rule over `raw`, one pattern a line.

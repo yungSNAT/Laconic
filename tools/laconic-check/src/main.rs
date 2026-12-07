@@ -19,7 +19,7 @@ use laconic_check::mcp::Json;
 use laconic_check::metrics::ProseMetrics;
 use laconic_check::settings::{self, LineProtectCache, Settings};
 use laconic_check::{
-    action, completions, diff, hook, instructions, lint, lsp, mcp, preserve, sarif,
+    VERSION, action, completions, diff, hook, instructions, lint, lsp, mcp, preserve, sarif,
 };
 
 fn usage_text() -> String {
@@ -91,6 +91,18 @@ fn read(path: &str) -> Result<String, ExitCode> {
         eprintln!("{path}: {e}");
         ExitCode::from(2)
     })
+}
+
+/// Reads a pair of files for `preserve` or `diff`, refusing `-` twice since standard input
+/// can be read once.
+fn read_pair(original: &str, edited: &str) -> Result<(String, String), ExitCode> {
+    if original == "-" && edited == "-" {
+        return Err(usage());
+    }
+    match (read(original), read(edited)) {
+        (Ok(o), Ok(e)) => Ok((o, e)),
+        (Err(code), _) | (_, Err(code)) => Err(code),
+    }
 }
 
 /// `lint`'s options: the project file's settings, then the command line's.
@@ -374,16 +386,12 @@ fn main() -> ExitCode {
                     _ => files.push(arg),
                 }
             }
-            // Standard input can be read once, so only one of the 2 can be `-`.
             let [original, edited] = files[..] else {
                 return usage();
             };
-            if original == "-" && edited == "-" {
-                return usage();
-            }
-            let (original, edited) = match (read(original), read(edited)) {
-                (Ok(o), Ok(e)) => (o, e),
-                (Err(code), _) | (_, Err(code)) => return code,
+            let (original, edited) = match read_pair(original, edited) {
+                Ok(pair) => pair,
+                Err(code) => return code,
             };
             let report = preserve::report(&original, &edited, loose);
             for line in &report.lines {
@@ -399,12 +407,9 @@ fn main() -> ExitCode {
             let [original, edited] = &args[1..] else {
                 return usage();
             };
-            if original == "-" && edited == "-" {
-                return usage();
-            }
-            let (original, edited) = match (read(original), read(edited)) {
-                (Ok(o), Ok(e)) => (o, e),
-                (Err(code), _) | (_, Err(code)) => return code,
+            let (original, edited) = match read_pair(original, edited) {
+                Ok(pair) => pair,
+                Err(code) => return code,
             };
             let report = diff::report(&original, &edited);
             for line in &report.lines {
@@ -418,7 +423,7 @@ fn main() -> ExitCode {
         }
         Some("mcp") if args.len() == 1 => serve(),
         Some("--version") if args.len() == 1 => {
-            println!("laconic-check {}", env!("CARGO_PKG_VERSION"));
+            println!("laconic-check {VERSION}");
             ExitCode::SUCCESS
         }
         Some("lsp") if args.len() == 1 => {

@@ -4,6 +4,8 @@
 //! laconic-check's rules as a library, so the fuzz targets in `fuzz/` can call them. The
 //! `laconic-check` binary is the supported interface.
 
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 pub mod action;
 pub mod completions;
 pub mod diff;

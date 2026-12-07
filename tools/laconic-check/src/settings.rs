@@ -228,13 +228,21 @@ impl Settings {
         Settings::parse(path, &text)
     }
 
+    /// The project file in `dir` (`laconic.toml` or `.laconic-check`),
+    /// or the defaults when neither is present.
+    pub fn in_dir(dir: &Path) -> Result<Settings, String> {
+        let Some(path) = find_in(dir) else {
+            return Ok(Settings::default());
+        };
+        let shown = path.display().to_string();
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("{shown}: {e}"))?;
+        Settings::parse(&shown, &text)
+    }
+
     /// The project file in the current directory (`laconic.toml` or `.laconic-check`),
     /// or the defaults when neither is present.
     pub fn current_dir() -> Result<Settings, String> {
-        match find_in(Path::new(".")) {
-            Some(path) => Settings::read(&path.to_string_lossy()),
-            None => Ok(Settings::default()),
-        }
+        Settings::in_dir(Path::new("."))
     }
 
     /// An error unless `name` is a house rule or one of this file's project rules.
@@ -342,14 +350,8 @@ impl Settings {
             if !listed(&self.only) {
                 return false;
             }
-        } else if let Some(id) = finding.rule.house() {
-            if id.rule().opt_in {
-                if !self.profile.is_some_and(|p| p.enables(id)) {
-                    return false;
-                }
-            } else if self.profile.is_some_and(|p| p.disables(id)) {
-                return false;
-            }
+        } else if finding.rule.house().is_some_and(|id| !self.enables(id)) {
+            return false;
         }
         if !self.protect.is_empty() {
             let protected = match cache {

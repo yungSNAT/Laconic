@@ -4233,6 +4233,7 @@ mod tests {
             "This is from your brother, Mr Tobias Renshaw",
             "Given the evidence, the test passes, and the check stays green.",
             "We wrote to our client, Dr Smith, and the accountant.",
+            "I wrote to my client, 1) Dr Smith, and the team signed it.",
             "In 2026, the team met, and given names appeared on every form.",
             "In 2026, the team met, and given name appeared on the form.",
         ];

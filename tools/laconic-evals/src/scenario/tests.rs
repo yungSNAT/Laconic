@@ -8,7 +8,7 @@ use crate::judge::{
 };
 use crate::proc::Output;
 use crate::run_evals::summarize_scores;
-use crate::testing::{Runs, done};
+use crate::testing::{Runs, done, fails};
 
 mod calls;
 
@@ -40,11 +40,6 @@ fn capture(args: &ScenarioArgs, exec: Exec) -> Result<Value, String> {
     let printed = String::from_utf8(out).unwrap();
     assert!(printed.ends_with(". Not graded.\n"), "{printed}");
     Ok(read_jsonl(&args.output).unwrap().remove(0))
-}
-
-fn fails<T: std::fmt::Debug>(result: Result<T, String>, expected: &str) {
-    let error = result.unwrap_err();
-    assert!(error.contains(expected), "{error:?} lacks {expected:?}");
 }
 
 fn ok(cost: f64) -> Result<Output, Failure> {

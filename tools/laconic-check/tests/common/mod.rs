@@ -1,12 +1,24 @@
 // Copyright 2026 Ryan Duguid
 // SPDX-License-Identifier: Apache-2.0
 
-//! Helpers the `lint` CLI test files share.
+//! Helpers the CLI test files share.
+
+#![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use laconic_check::mcp::Json;
+
+/// A fresh directory for one test holding `original.md` and `edited.md`.
+pub fn files(prefix: &str, name: &str, original: &str, edited: &str) -> (PathBuf, PathBuf) {
+    let dir = std::env::temp_dir().join(format!("{prefix}-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (o, e) = (dir.join("original.md"), dir.join("edited.md"));
+    std::fs::write(&o, original).unwrap();
+    std::fs::write(&e, edited).unwrap();
+    (o, e)
+}
 
 /// A fresh directory for one test, holding the given files.
 pub fn folder(name: &str, files: &[(&str, &str)]) -> PathBuf {

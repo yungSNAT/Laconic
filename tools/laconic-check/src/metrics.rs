@@ -8,7 +8,7 @@
 //! rewrite objectively.
 
 use crate::lint;
-use crate::mcp::Json;
+use crate::mcp::{Json, object, text};
 
 /// Nominalisation suffixes matched case-insensitively when a word has at least a 3-letter stem.
 const NOMINALISATION_SUFFIXES: &[&str] = &[
@@ -54,10 +54,6 @@ impl ProseMetrics {
         self.sentence_lengths.extend(&other.sentence_lengths);
     }
 
-    pub fn words(&self) -> usize {
-        self.words
-    }
-
     pub fn sentences(&self) -> usize {
         self.sentence_lengths.len()
     }
@@ -66,24 +62,12 @@ impl ProseMetrics {
         ratio(self.word_chars, self.words)
     }
 
-    pub fn long_words(&self) -> usize {
-        self.long_words
-    }
-
     pub fn long_word_share(&self) -> f64 {
         ratio(self.long_words, self.words)
     }
 
-    pub fn nominalisations(&self) -> usize {
-        self.nominalisations
-    }
-
     pub fn nominalisation_density(&self) -> f64 {
         ratio(self.nominalisations, self.words)
-    }
-
-    pub fn triads(&self) -> usize {
-        self.triads
     }
 
     pub fn sentence_length_mean(&self) -> f64 {
@@ -110,12 +94,12 @@ impl ProseMetrics {
         format!(
             "metrics: {label}: words={} sentences={} mean_word_len={:.2} long_words={:.1}% \
              nominalisations={:.1}% triads={} sentence_len=mean {:.1} / median {:.1}",
-            self.words(),
+            self.words,
             self.sentences(),
             self.mean_word_length(),
             self.long_word_share() * 100.0,
             self.nominalisation_density() * 100.0,
-            self.triads(),
+            self.triads,
             self.sentence_length_mean(),
             self.sentence_length_median(),
         )
@@ -123,45 +107,40 @@ impl ProseMetrics {
 
     /// JSON object representation for `lint --json --metrics`.
     pub fn to_json(&self, file: Option<&str>) -> Json {
-        let mut fields = Vec::with_capacity(11);
+        let mut fields = vec![
+            ("words", Json::Number(self.words.to_string())),
+            ("sentences", Json::Number(self.sentences().to_string())),
+            (
+                "mean_word_length",
+                Json::Number(format!("{:.2}", self.mean_word_length())),
+            ),
+            ("long_words", Json::Number(self.long_words.to_string())),
+            (
+                "long_word_share",
+                Json::Number(format!("{:.4}", self.long_word_share())),
+            ),
+            (
+                "nominalisations",
+                Json::Number(self.nominalisations.to_string()),
+            ),
+            (
+                "nominalisation_density",
+                Json::Number(format!("{:.4}", self.nominalisation_density())),
+            ),
+            ("triads", Json::Number(self.triads.to_string())),
+            (
+                "sentence_length_mean",
+                Json::Number(format!("{:.2}", self.sentence_length_mean())),
+            ),
+            (
+                "sentence_length_median",
+                Json::Number(format!("{:.2}", self.sentence_length_median())),
+            ),
+        ];
         if let Some(name) = file {
-            fields.push(("file".into(), Json::String(name.to_owned())));
+            fields.insert(0, ("file", text(name)));
         }
-        fields.push(("words".into(), Json::Number(self.words().to_string())));
-        fields.push((
-            "sentences".into(),
-            Json::Number(self.sentences().to_string()),
-        ));
-        fields.push((
-            "mean_word_length".into(),
-            Json::Number(format!("{:.2}", self.mean_word_length())),
-        ));
-        fields.push((
-            "long_words".into(),
-            Json::Number(self.long_words().to_string()),
-        ));
-        fields.push((
-            "long_word_share".into(),
-            Json::Number(format!("{:.4}", self.long_word_share())),
-        ));
-        fields.push((
-            "nominalisations".into(),
-            Json::Number(self.nominalisations().to_string()),
-        ));
-        fields.push((
-            "nominalisation_density".into(),
-            Json::Number(format!("{:.4}", self.nominalisation_density())),
-        ));
-        fields.push(("triads".into(), Json::Number(self.triads().to_string())));
-        fields.push((
-            "sentence_length_mean".into(),
-            Json::Number(format!("{:.2}", self.sentence_length_mean())),
-        ));
-        fields.push((
-            "sentence_length_median".into(),
-            Json::Number(format!("{:.2}", self.sentence_length_median())),
-        ));
-        Json::Object(fields)
+        object(fields)
     }
 
     fn add_paragraph(&mut self, paragraph: &str) {
@@ -335,14 +314,14 @@ mod tests {
     #[test]
     fn empty_and_code_only_text_report_zero_metrics() {
         let m = ProseMetrics::measure("```rust\nlet implementation = 1;\n```\n");
-        assert_eq!(m.words(), 0);
+        assert_eq!(m.words, 0);
         assert_eq!(m.sentences(), 0);
         assert_eq!(m.mean_word_length(), 0.0);
-        assert_eq!(m.long_words(), 0);
+        assert_eq!(m.long_words, 0);
         assert_eq!(m.long_word_share(), 0.0);
-        assert_eq!(m.nominalisations(), 0);
+        assert_eq!(m.nominalisations, 0);
         assert_eq!(m.nominalisation_density(), 0.0);
-        assert_eq!(m.triads(), 0);
+        assert_eq!(m.triads, 0);
         assert_eq!(m.sentence_length_mean(), 0.0);
         assert_eq!(m.sentence_length_median(), 0.0);
     }
@@ -351,14 +330,14 @@ mod tests {
     fn measures_words_long_words_nominalisations_triads_and_sentences() {
         let text = "Bring logs, metrics and traces. The implementation improves reliability, clarity, and performance.\n";
         let m = ProseMetrics::measure(text);
-        assert_eq!(m.words(), 12);
+        assert_eq!(m.words, 12);
         assert_eq!(m.sentences(), 2);
-        assert_eq!(m.triads(), 2);
+        assert_eq!(m.triads, 2);
         // Long words (>=7): metrics(7), implementation(14), improves(8), reliability(11), clarity(7), performance(11) = 6
-        assert_eq!(m.long_words(), 6);
+        assert_eq!(m.long_words, 6);
         assert!((m.long_word_share() - 0.5).abs() < 1e-9);
         // Nominalisations: implementation, reliability, clarity, performance = 4
-        assert_eq!(m.nominalisations(), 4);
+        assert_eq!(m.nominalisations, 4);
         assert!((m.nominalisation_density() - (4.0 / 12.0)).abs() < 1e-9);
         // Sentence lengths: 5 and 7 -> mean 6.0, median 6.0
         assert!((m.sentence_length_mean() - 6.0).abs() < 1e-9);
@@ -378,7 +357,7 @@ mod tests {
         a.merge(&b);
         // Lengths: [2, 4, 6] -> mean 4.0, median 4.0
         assert_eq!(a.sentences(), 3);
-        assert_eq!(a.words(), 12);
+        assert_eq!(a.words, 12);
         assert!((a.sentence_length_mean() - 4.0).abs() < 1e-9);
         assert!((a.sentence_length_median() - 4.0).abs() < 1e-9);
     }
@@ -386,24 +365,18 @@ mod tests {
     #[test]
     fn triads_skip_four_item_lists_and_subordinate_clauses() {
         assert_eq!(
-            ProseMetrics::measure("Fast, reliable, scalable and secure.").triads(),
+            ProseMetrics::measure("Fast, reliable, scalable and secure.").triads,
             0
         );
         assert_eq!(
-            ProseMetrics::measure("If the build fails, rerun it and report the error.").triads(),
+            ProseMetrics::measure("If the build fails, rerun it and report the error.").triads,
             0
         );
-        assert_eq!(
-            ProseMetrics::measure("Pick red, blue or green.").triads(),
-            1
-        );
-        assert_eq!(
-            ProseMetrics::measure("Pick red, blue, or green.").triads(),
-            1
-        );
-        assert_eq!(ProseMetrics::measure("Red and blue.").triads(), 0);
-        assert_eq!(ProseMetrics::measure("Red, blue, green.").triads(), 0);
-        assert_eq!(ProseMetrics::measure("   ").triads(), 0);
+        assert_eq!(ProseMetrics::measure("Pick red, blue or green.").triads, 1);
+        assert_eq!(ProseMetrics::measure("Pick red, blue, or green.").triads, 1);
+        assert_eq!(ProseMetrics::measure("Red and blue.").triads, 0);
+        assert_eq!(ProseMetrics::measure("Red, blue, green.").triads, 0);
+        assert_eq!(ProseMetrics::measure("   ").triads, 0);
     }
 
     #[test]
@@ -447,9 +420,9 @@ mod tests {
     #[test]
     fn skips_punctuation_only_sentences_and_handles_empty_clause() {
         let m = ProseMetrics::measure("...   It's well-being. `code`");
-        assert_eq!(m.words(), 2);
+        assert_eq!(m.words, 2);
         assert_eq!(m.sentences(), 1);
-        assert_eq!(m.long_words(), 1);
+        assert_eq!(m.long_words, 1);
         assert!(!is_triad_clause(""));
         assert!(!is_triad_clause(", a and b"));
         assert!(!is_triad_clause("a, b"));

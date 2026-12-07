@@ -157,7 +157,7 @@ pub fn log(results: Vec<Json>, complete: bool, project: &[Rc<ProjectRule>]) -> J
                         "driver",
                         object(vec![
                             ("name", text("laconic-check")),
-                            ("version", text(env!("CARGO_PKG_VERSION"))),
+                            ("version", text(crate::VERSION)),
                             (
                                 "informationUri",
                                 text("https://github.com/yungSNAT/Laconic"),

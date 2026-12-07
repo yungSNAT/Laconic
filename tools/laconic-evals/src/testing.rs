@@ -7,6 +7,26 @@ use crate::proc::{Failure, Input, Output};
 use std::fs;
 use std::path::Path;
 use std::sync::Mutex;
+use std::time::Duration;
+
+/// Fixed date for tests that stamp output files.
+pub fn today() -> String {
+    "2026-11-16".into()
+}
+
+/// No-op sleep stand-in for retry tests.
+pub fn no_pause(_: Duration) {}
+
+/// Asserts that `result` is `Err` containing `expected`.
+pub fn fails<T: std::fmt::Debug>(result: Result<T, String>, expected: &str) {
+    let error = result.unwrap_err();
+    assert!(error.contains(expected), "{error:?} lacks {expected:?}");
+}
+
+/// Stand-in runner for tests that must not execute an external command.
+pub fn no_run(_: &[String], _: &Input, _: &Path, _: Duration) -> Result<Output, Failure> {
+    panic!("no command expected")
+}
 
 /// A finished stand-in call.
 pub fn done(code: i32, stdout: &str, stderr: &str) -> Result<Output, Failure> {

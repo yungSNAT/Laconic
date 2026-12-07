@@ -2,15 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use super::*;
+use crate::testing::today;
 
 #[test]
 fn stops_convert_from_messages() {
     assert_eq!(Stop::from("x"), Stop::Failed("x".into()));
     assert_eq!(Stop::from(String::from("y")), Stop::Failed("y".into()));
-}
-
-fn today_stub() -> String {
-    "2026-11-16".into()
 }
 
 fn session_stub() -> String {
@@ -229,7 +226,7 @@ fn run_retries_with_the_remaining_budget_and_records_one_response() {
     let tools = Tools {
         runner: &|c, i, d, t| runs.exec(c, i, d, t),
         sleep: &sleep,
-        today: &today_stub,
+        today: &today,
         ..NONE
     };
     let (cases_arg, config_arg, output_arg) = (arg(&cases), arg(&config), arg(&output));

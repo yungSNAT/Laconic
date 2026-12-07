@@ -3,16 +3,13 @@
 
 //! `preserve` exit statuses: a drop fails, an addition fails only with `--strict`.
 
+mod common;
+
 use std::path::PathBuf;
 use std::process::Command;
 
 fn files(name: &str, original: &str, edited: &str) -> (PathBuf, PathBuf) {
-    let dir = std::env::temp_dir().join(format!("laconic-check-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let (o, e) = (dir.join("original.md"), dir.join("edited.md"));
-    std::fs::write(&o, original).unwrap();
-    std::fs::write(&e, edited).unwrap();
-    (o, e)
+    common::files("laconic-check", name, original, edited)
 }
 
 fn preserve(args: &[&str], (o, e): &(PathBuf, PathBuf)) -> (i32, String) {

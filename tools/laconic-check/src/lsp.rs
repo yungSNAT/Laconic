@@ -8,14 +8,13 @@
 //! offers each fix `lint` knows as a quick fix.
 
 use std::collections::HashMap;
-use std::fs;
 use std::io::{self, BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 
 use crate::lint::{self, Finding, RuleId, Workspace};
 use crate::mcp::{self, Json, object, text};
 use crate::sarif;
-use crate::settings::{self, LineProtectCache, Settings};
+use crate::settings::{LineProtectCache, Settings};
 
 mod protocol;
 use protocol::{diagnostic, file_path, notify, number, position, publish, to_diagnostic};
@@ -221,7 +220,7 @@ impl Server {
                 "serverInfo",
                 object(vec![
                     ("name", text("laconic-check")),
-                    ("version", text(env!("CARGO_PKG_VERSION"))),
+                    ("version", text(crate::VERSION)),
                 ]),
             ),
         ])
@@ -443,12 +442,10 @@ impl Server {
         let Some(path) = file_path(uri, cfg!(windows)) else {
             return Ok(Settings::default());
         };
-        let Some(file) = self.folder_of(&path).and_then(settings::find_in) else {
-            return Ok(Settings::default());
-        };
-        let shown = file.display().to_string();
-        let body = fs::read_to_string(&file).map_err(|e| format!("{shown}: {e}"))?;
-        Settings::parse(&shown, &body)
+        match self.folder_of(&path) {
+            Some(folder) => Settings::in_dir(folder),
+            None => Ok(Settings::default()),
+        }
     }
 }
 

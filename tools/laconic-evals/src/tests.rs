@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::proc::{Failure, Input, Output};
-use crate::testing::{done, write_rows};
+use crate::testing::{done, no_run, write_rows};
 use serde_json::{Value, json};
 use std::fs;
 use std::sync::Mutex;
@@ -30,10 +30,6 @@ fn no_git(_: &[String]) -> Result<(), String> {
 
 fn no_claude(_: &[String], _: &Input, _: Duration) -> Result<Output, Failure> {
     panic!("no claude call expected")
-}
-
-fn no_run(_: &[String], _: &Input, _: &Path, _: Duration) -> Result<Output, Failure> {
-    panic!("no command expected")
 }
 
 fn found(name: &str) -> Option<PathBuf> {

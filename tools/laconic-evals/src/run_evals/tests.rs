@@ -3,15 +3,9 @@
 
 use super::*;
 use crate::cases::root;
-use crate::testing::{Run, Runs, done};
+use crate::testing::{Run, Runs, done, fails, no_pause, today};
 use sha2::{Digest, Sha256};
 use std::sync::Mutex;
-
-fn today() -> String {
-    "2026-11-16".into()
-}
-
-fn no_pause(_: Duration) {}
 
 /// The world of a run whose runner calls go to `runs`.
 macro_rules! world {
@@ -102,11 +96,6 @@ fn usage_row(case_id: &str, condition: &str, response: &str, cost: Value, usage:
 fn near(expected: f64, actual: &Value) {
     let actual = actual.as_f64().unwrap();
     assert!((expected - actual).abs() < 1e-7, "{expected} != {actual}");
-}
-
-fn fails<T: std::fmt::Debug>(result: Result<T, String>, expected: &str) {
-    let error = result.unwrap_err();
-    assert!(error.contains(expected), "{error:?} lacks {expected:?}");
 }
 
 #[test]

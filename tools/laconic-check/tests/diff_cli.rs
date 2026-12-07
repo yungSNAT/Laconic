@@ -4,23 +4,14 @@
 //! `diff` shows the edit hunks and marks each that holds an item `preserve` reports dropped or
 //! added; it exits 1 when it marks one or finds an item no single hunk holds.
 
+mod common;
+
 use std::collections::BTreeSet;
 use std::io::Write;
-use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-fn files(name: &str, original: &str, edited: &str) -> (PathBuf, PathBuf) {
-    let dir =
-        std::env::temp_dir().join(format!("laconic-check-diff-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let (o, e) = (dir.join("original.md"), dir.join("edited.md"));
-    std::fs::write(&o, original).unwrap();
-    std::fs::write(&e, edited).unwrap();
-    (o, e)
-}
-
 fn run(command: &str, name: &str, original: &str, edited: &str) -> (i32, String) {
-    let (o, e) = files(name, original, edited);
+    let (o, e) = common::files("laconic-check-diff", name, original, edited);
     let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
         .arg(command)
         .arg(o)
@@ -294,7 +285,7 @@ fn a_file_changed_beyond_the_edit_limit_is_one_hunk() {
 
 #[test]
 fn a_dash_reads_one_text_from_standard_input() {
-    let (_, e) = files("stdin", "", "It is safe.\n");
+    let (_, e) = common::files("laconic-check-diff", "stdin", "", "It is safe.\n");
     let mut child = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
         .args(["diff", "-"])
         .arg(e)

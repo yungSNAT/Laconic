@@ -205,7 +205,7 @@ rules! {
         "date",
         Confidence::High,
         DATES,
-        "Dates not written as day month year: an ordinal ('19th October'), the month first ('October 19'), a comma before the year and an apostrophe in a decade ('1980's').",
+        "Dates not written as day month year: an ordinal ('19th October'), the month first ('October 19'), a comma before the year, an all-numeric date in body text ('28/10/2026') and an apostrophe in a decade ('1980's').",
     ),
     Weekday = rule(
         "weekday",
@@ -833,8 +833,42 @@ const SUBORDINATORS: &[&str] = &[
 
 /// Prepositions that open an introductory phrase ('In the original flow, the server...').
 const INTRO_PREPOSITIONS: &[&str] = &[
-    "in", "on", "at", "for", "with", "without", "from", "by", "during", "under", "after", "before",
-    "within", "across", "through", "outside", "inside",
+    "in",
+    "on",
+    "at",
+    "for",
+    "with",
+    "without",
+    "from",
+    "by",
+    "during",
+    "under",
+    "after",
+    "before",
+    "within",
+    "across",
+    "through",
+    "outside",
+    "inside",
+    "despite",
+    "given",
+    "following",
+    "regarding",
+    "considering",
+];
+
+/// Multi-word prepositional phrases that open an introductory phrase ('Based on the car logbook, ...').
+const INTRO_OPENER_PHRASES: &[&str] = &[
+    "based on",
+    "according to",
+    "due to",
+    "owing to",
+    "subject to",
+];
+
+/// Words that open a non-independent wh-clause ('what result it produces', 'who it's for').
+const WH_OPENERS: &[&str] = &[
+    "what", "who", "whom", "whose", "which", "where", "why", "how",
 ];
 
 /// Subject pronouns that open an independent clause after 'and' or 'or'.
@@ -845,6 +879,104 @@ const FINITE_VERBS: &[&str] = &[
     "is", "are", "was", "were", "has", "have", "had", "can", "could", "will", "would", "should",
     "must", "may", "might", "do", "does", "did",
 ];
+
+/// Unambiguous irregular past-tense verbs that mark a finite clause ('our review found').
+const IRREGULAR_PAST_VERBS: &[&str] = &[
+    "began",
+    "broke",
+    "brought",
+    "built",
+    "bought",
+    "came",
+    "caught",
+    "chose",
+    "drew",
+    "drove",
+    "fell",
+    "flew",
+    "forgot",
+    "forgave",
+    "fought",
+    "found",
+    "froze",
+    "gave",
+    "got",
+    "grew",
+    "held",
+    "kept",
+    "knew",
+    "led",
+    "lost",
+    "made",
+    "met",
+    "paid",
+    "ran",
+    "rode",
+    "said",
+    "sent",
+    "shook",
+    "sold",
+    "sought",
+    "spoke",
+    "spent",
+    "stood",
+    "stole",
+    "swore",
+    "taught",
+    "thought",
+    "threw",
+    "told",
+    "took",
+    "tore",
+    "understood",
+    "went",
+    "woke",
+    "won",
+    "wore",
+    "wrote",
+];
+
+/// Unambiguous third-person singular present verbs ('the FBT rate of 47% applies').
+const SINGULAR_PRESENT_VERBS: &[&str] = &[
+    "applies",
+    "becomes",
+    "begins",
+    "belongs",
+    "complies",
+    "confirms",
+    "contains",
+    "continues",
+    "depends",
+    "describes",
+    "enables",
+    "ensures",
+    "exceeds",
+    "exists",
+    "explains",
+    "happens",
+    "identifies",
+    "implies",
+    "includes",
+    "indicates",
+    "notifies",
+    "occurs",
+    "prevents",
+    "provides",
+    "qualifies",
+    "receives",
+    "relates",
+    "relies",
+    "remains",
+    "requires",
+    "satisfies",
+    "specifies",
+    "suggests",
+    "varies",
+    "verifies",
+];
+
+/// Titles that can open a parenthetical appositive between commas (', Mr Tobias Renshaw,').
+const PERSON_TITLES: &[&str] = &["mr", "ms", "mrs", "miss", "mx", "dr"];
 
 /// Determiners after which a verb-like word is a noun or adjective ('the signed token',
 /// 'a can of soup'), not a verb. An '-ed' word after 'not' is also not a verb ('sales not
@@ -1237,15 +1369,27 @@ fn scan(
         // breaks, setext underlines and indented code lines are one line each; a list item
         // opens a block that its wrapped lines continue.
         let indented_code = paragraph.lines.is_empty() && indent >= 4 && !in_list;
+        let setext_underline = !paragraph.lines.is_empty()
+            && raw_html.is_none()
+            && !code_line
+            && !left_of_item
+            && paragraph.in_alert == alert
+            && columns >= item
+            && columns < item + 4
+            && is_setext_underline(trimmed);
         let single_line = trimmed.starts_with('#')
             || trimmed.starts_with('|')
             || (trimmed.starts_with('<') && !awaits_target)
             || is_break_line(trimmed)
+            || setext_underline
             || indented_code;
         if code_line {
             code_lines.push(line_no);
         }
         if single_line || list_item {
+            if setext_underline {
+                paragraph.heading = true;
+            }
             paragraph.flush(
                 &mut findings,
                 &mut document,
@@ -1280,6 +1424,7 @@ fn scan(
             // list already open. Indented code defines nothing.
             let in_html = html_end.is_some() || html_to_blank;
             paragraph.can_define = !code_line && (fresh || (list_item && !in_html && opens));
+            paragraph.in_alert = alert;
         }
         paragraph.push(raw, line_no);
         paragraph.raw_html = paragraph.raw_html.or(raw_html);
@@ -1306,7 +1451,7 @@ fn scan(
         } else if is_break_line(trimmed) && trimmed.starts_with('=') {
             !fresh
         } else {
-            is_break_line(trimmed) || is_atx_heading(trimmed)
+            is_break_line(trimmed) || setext_underline || is_atx_heading(trimmed)
         };
         fresh = html_ended || (html_end.is_none() && block_end);
     }
@@ -1426,6 +1571,14 @@ fn is_break_line(trimmed: &str) -> bool {
     marks.len() >= 3
         && matches!(marks[0], '-' | '*' | '_' | '=')
         && marks.iter().all(|&c| c == marks[0])
+}
+
+/// A CommonMark setext heading underline: 1 or more `=` or `-` with no spaces between
+/// and optional trailing spaces or tabs.
+fn is_setext_underline(trimmed: &str) -> bool {
+    let trimmed = trimmed.trim_end_matches([' ', '\t']);
+    !trimmed.is_empty()
+        && (trimmed.bytes().all(|b| b == b'=') || trimmed.bytes().all(|b| b == b'-'))
 }
 
 /// The rest of a quotation's first line after its `>`, when it marks a GitHub alert: `[!NOTE]`,
@@ -1749,6 +1902,10 @@ struct Paragraph {
     lines: Vec<(usize, Vec<char>)>,
     /// Whether a link reference definition may open the first line.
     can_define: bool,
+    /// Whether a setext underline closed this paragraph as a heading.
+    heading: bool,
+    /// Whether this paragraph opened inside a GitHub alert.
+    in_alert: bool,
     /// Whether a line is raw HTML, so the paragraph holds no Markdown links, and if so which of
     /// its HTML tags render.
     raw_html: Option<Html>,
@@ -1858,7 +2015,7 @@ impl Paragraph {
             check_residue(chars, *line, &mut found);
         }
         let mut joined = Vec::new();
-        check_line(&masked, 0, &mut joined);
+        check_line(&masked, 0, self.heading, &mut joined);
         if include_opt_in {
             substance::check(&masked, &self.chars, &lined, &mut joined);
             refs::check(&self.chars, &mut joined);
@@ -2488,7 +2645,7 @@ fn clause_dashes(chars: &[char]) -> Vec<usize> {
     found
 }
 
-fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
+fn check_line(masked: &[char], line: usize, heading: bool, findings: &mut Vec<Finding>) {
     for (k, &c) in masked.iter().enumerate() {
         if c == '\u{2014}' {
             findings.push(Finding {
@@ -2704,7 +2861,7 @@ fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
             _ => {}
         }
     }
-    check_style_manual_forms(&lower, &text, line, findings);
+    check_style_manual_forms(&lower, &text, line, heading, findings);
     // Serial comma candidates: ", and" or ", or" with another comma earlier in the same clause.
     for k in 0..lower_chars.len() {
         let tail = &lower_chars[k..];
@@ -2736,7 +2893,7 @@ fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
                 _ => {}
             }
         }
-        let list_commas = list_commas(&lower_chars, clause_start, k);
+        let list_commas = list_commas(&lower_chars, masked, clause_start, k);
         // A final item that itself contains 'and' or 'or' may need the comma.
         let item_start = k + if is_and { 6 } else { 5 };
         let item_end = (item_start..lower_chars.len())
@@ -2744,14 +2901,18 @@ fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
             .unwrap_or(lower_chars.len());
         let final_item: String = lower_chars[item_start..item_end].iter().collect();
         let compound_final = final_item.contains(" and ") || final_item.contains(" or ");
+        // Contrastive ', and not ...' ('a loan from your brother, and not business income') is no list.
+        let not_contrast = is_and && (final_item == "not" || final_item.starts_with("not "));
         // So may a list whose earlier items contain 'and' or 'or'.
         let earlier: String = lower_chars[clause_start..k].iter().collect();
         let compound_earlier = earlier.contains(" and ") || earlier.contains(" or ");
         // 'If it fails, rerun it, and report' joins 2 clauses after an introductory clause.
-        let first_word = earlier
+        let mut earlier_words = earlier
             .split(|c: char| !c.is_alphabetic())
-            .find(|w| !w.is_empty())
-            .unwrap_or("");
+            .filter(|w| !w.is_empty());
+        let first_word = earlier_words.next().unwrap_or("");
+        let second_word = earlier_words.next().unwrap_or("");
+        let noun_given = noun_given(first_word, second_word);
         // So does 'In the original flow, the server sends a code, and the client...'.
         let words_before_first_comma = list_commas.first().map_or(0, |&c| {
             lower_chars[clause_start..c]
@@ -2760,9 +2921,15 @@ fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
                 .split_whitespace()
                 .count()
         });
+        let trimmed_earlier = earlier.trim_start();
+        let intro_phrase = INTRO_OPENER_PHRASES.iter().any(|p| {
+            trimmed_earlier
+                .strip_prefix(p)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
+        });
         let introductory = list_commas.len() == 1
             && (SUBORDINATORS.contains(&first_word)
-                || (INTRO_PREPOSITIONS.contains(&first_word)
+                || (((INTRO_PREPOSITIONS.contains(&first_word) && !noun_given) || intro_phrase)
                     && words_before_first_comma >= 3
                     && starts_sentence_at(&lower_chars, clause_start)));
         // 'We fixed it, as you suggested, and we reran it' joins a clause to a clause. A list
@@ -2783,6 +2950,7 @@ fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
             && item_clauses.contains(&false);
         if !list_commas.is_empty()
             && !compound_final
+            && !not_contrast
             && !compound_earlier
             && !introductory
             && !clause_join
@@ -2793,9 +2961,7 @@ fn check_line(masked: &[char], line: usize, findings: &mut Vec<Finding>) {
 }
 
 /// True when `chars` opens an independent clause: a subject pronoun, or a finite verb after
-/// a subject of up to 4 words ('the build now passes', 'recovery couldn't confirm').
-// shortcut: irregular past tenses ('it broke') and present tenses without an adverb before
-// them ('the build passes') go unrecognised, so those clause joins are still flagged.
+/// a subject of up to 7 words ('the build now passes', 'the FBT rate of 47% applies').
 fn starts_clause(chars: &[char]) -> bool {
     let text: String = chars
         .iter()
@@ -2803,8 +2969,12 @@ fn starts_clause(chars: &[char]) -> bool {
         .collect();
     // The words up to the first one that ends the item ('audio descriptions*, WebAIM').
     let mut words = Vec::new();
-    for raw in text.split_whitespace().take(5) {
-        words.push(raw.trim_matches(|c: char| !c.is_alphanumeric()));
+    for raw in text.split_whitespace().take(8) {
+        let word = raw.trim_matches(|c: char| !c.is_alphanumeric());
+        if !words.is_empty() && SUBORDINATORS.contains(&word) {
+            break;
+        }
+        words.push(word);
         let closed = raw.trim_end_matches(['*', '_', ')', '\'', '"']);
         if closed.ends_with([',', ';', ':', '.', '!', '?']) {
             break;
@@ -2816,7 +2986,12 @@ fn starts_clause(chars: &[char]) -> bool {
     if SUBJECT_PRONOUNS.contains(&first) {
         return true;
     }
-    if SUBORDINATORS.contains(&first) || INTRO_PREPOSITIONS.contains(&first) || first == "as" {
+    if SUBORDINATORS.contains(&first)
+        || (INTRO_PREPOSITIONS.contains(&first)
+            && !noun_given(first, words.get(1).copied().unwrap_or("")))
+        || WH_OPENERS.contains(&first)
+        || first == "as"
+    {
         return false;
     }
     // Drop a relative pronoun and the verb group after it ('that has failed'), so only a
@@ -2828,7 +3003,11 @@ fn starts_clause(chars: &[char]) -> bool {
     while let Some(word) = rest.next() {
         if RELATIVE_PRONOUNS.contains(&word) {
             while rest.next_if(|w| is_auxiliary(w)).is_some() {}
-            rest.next_if(|w| is_participle(w));
+            rest.next_if(|w| {
+                is_participle(w)
+                    || IRREGULAR_PAST_VERBS.contains(w)
+                    || SINGULAR_PRESENT_VERBS.contains(w)
+            });
         } else {
             main.push(word);
         }
@@ -2842,18 +3021,94 @@ fn starts_clause(chars: &[char]) -> bool {
         let auxiliary = word.strip_suffix("n't").unwrap_or(word);
         !noun && (FINITE_VERBS.contains(&auxiliary) || matches!(word, "can't" | "won't" | "cannot"))
             || (j > 1 && ["now", "still", "also", "never", "already"].contains(&previous))
-            || word.len() > 3
-                && word.ends_with("ed")
-                && !word.ends_with("eed")
+            || (is_participle(word)
+                || IRREGULAR_PAST_VERBS.contains(&word)
+                || SINGULAR_PRESENT_VERBS.contains(&word))
                 && !DETERMINERS.contains(&previous)
                 && previous != "not"
     })
 }
 
+/// True when comma `j` opens a parenthetical titled appositive after a lower-case word, such
+/// as ', Mr Tobias Renshaw,' after 'brother' or ', Mr Lindqvist,' after 'subcontractor'.
+fn titled_appositive(chars: &[char], masked: &[char], from: usize, j: usize, to: usize) -> bool {
+    let mut end = j;
+    while end > from && chars[end - 1].is_whitespace() {
+        end -= 1;
+    }
+    if end == from || !masked[end - 1].is_alphabetic() {
+        return false;
+    }
+    let mut start = end;
+    while start > from && masked[start - 1].is_alphabetic() {
+        start -= 1;
+    }
+    if !masked[start].is_lowercase() {
+        return false;
+    }
+    let mut depth = 0i32;
+    let mut close = None;
+    for m in j + 1..=to {
+        match chars[m] {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            ',' if depth == 0 => {
+                let in_number = chars[m - 1].is_ascii_digit()
+                    && chars.get(m + 1).is_some_and(|c| c.is_ascii_digit());
+                if !in_number {
+                    close = Some(m);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let Some(close) = close else {
+        return false;
+    };
+    let span: String = masked[j + 1..close].iter().collect();
+    let words: Vec<&str> = span.split_whitespace().collect();
+    let after = if close < to {
+        &masked[close + 1..to]
+    } else {
+        &masked[close + 1..]
+    };
+    let after_text: String = after.iter().collect();
+    let mut after_words = after_text.split_whitespace().peekable();
+    if close == to {
+        after_words.next();
+    }
+    while after_words
+        .next_if(|w| {
+            let lower = w.to_lowercase();
+            DETERMINERS.contains(&lower.as_str()) || matches!(lower.as_str(), "another" | "other")
+        })
+        .is_some()
+    {}
+    let next_titled = after_words
+        .next()
+        .is_some_and(|w| PERSON_TITLES.contains(&w.trim_end_matches('.').to_lowercase().as_str()))
+        && after_words
+            .next()
+            .is_some_and(|w| w.chars().next().is_some_and(char::is_uppercase));
+    !next_titled
+        && (2..=4).contains(&words.len())
+        && PERSON_TITLES.contains(&words[0].trim_end_matches('.').to_lowercase().as_str())
+        && words
+            .iter()
+            .all(|w| w.chars().next().is_some_and(char::is_uppercase))
+}
+
+/// True when 'given' modifies 'name' or 'names' as a noun phrase rather than opening a
+/// prepositional phrase ('Given the evidence, ...').
+fn noun_given(first: &str, second: &str) -> bool {
+    first == "given" && matches!(second, "name" | "names")
+}
+
 /// Commas in `chars[from..to]` that could separate list items. Skips commas inside numbers
 /// (75,000), inside a bracket pair, after markers such as 'for example', and the pair of
-/// commas around a 'which' or 'not' segment.
-fn list_commas(chars: &[char], from: usize, to: usize) -> Vec<usize> {
+/// commas around a 'which', 'not' or titled appositive segment.
+fn list_commas(chars: &[char], masked: &[char], from: usize, to: usize) -> Vec<usize> {
     let mut found = Vec::new();
     let mut depth = 0i32;
     let mut closes_parenthetical = false;
@@ -2872,7 +3127,8 @@ fn list_commas(chars: &[char], from: usize, to: usize) -> Vec<usize> {
                 let after_marker = MARKERS_BEFORE_COMMA
                     .iter()
                     .any(|m| before.trim_end().ends_with(m));
-                let opens = PARENTHETICAL_OPENERS.contains(&word_after(chars, j + 1).as_str());
+                let opens = PARENTHETICAL_OPENERS.contains(&word_after(chars, j + 1).as_str())
+                    || titled_appositive(chars, masked, from, j, to);
                 if closes_parenthetical {
                     closes_parenthetical = false;
                 } else if opens {
@@ -3047,7 +3303,13 @@ fn apostrophe_decade(word: &str) -> bool {
 }
 
 /// Dates, times, number symbols and Latin abbreviations that break the Style Manual forms.
-fn check_style_manual_forms(lower: &str, text: &str, line: usize, findings: &mut Vec<Finding>) {
+fn check_style_manual_forms(
+    lower: &str,
+    text: &str,
+    line: usize,
+    heading: bool,
+    findings: &mut Vec<Finding>,
+) {
     let tokens: Vec<(usize, &str)> = lower
         .split_whitespace()
         .map(|w| (w.as_ptr() as usize - lower.as_ptr() as usize, w))
@@ -3102,11 +3364,27 @@ fn check_style_manual_forms(lower: &str, text: &str, line: usize, findings: &mut
             fix,
         })
     };
+    let trimmed_text = text.trim_start();
+    let skip_numeric_date =
+        heading || trimmed_text.starts_with('#') || trimmed_text.starts_with('|');
     for (i, &(at, raw)) in tokens.iter().enumerate() {
         let word = core(raw);
         let bare = word.trim_end_matches(['.', ':']);
         let prev = i.checked_sub(1).map(|j| core(tokens[j].1));
         let next = tokens.get(i + 1).map(|t| core(t.1));
+        if !skip_numeric_date
+            && !raw.contains('|')
+            && prev.as_deref() != Some("|")
+            && next.as_deref() != Some("|")
+            && numeric_date(&word)
+        {
+            push(
+                core_at(i),
+                RuleId::Date,
+                "no all-numeric dates in body text: write 19 October 2026",
+                None,
+            );
+        }
         if word.starts_with("e.g.") || word.starts_with("i.e.") || bare == "eg" || bare == "ie" {
             // 'e.g.' or 'eg', with the full stop after 'eg' when there is one.
             let len = if word.starts_with("e.g.") || word.starts_with("i.e.") {
@@ -3353,6 +3631,37 @@ const WEEKDAYS: [&str; 7] = [
     "friday",
     "saturday",
 ];
+
+/// True for an all-numeric slash date (`d/m/yyyy` or `m/d/yyyy`) that matches the Gregorian
+/// calendar, excluding paths (`dir/28/10/2026`), fractions (`3/4`), versions (`1.2.3`) and ISO
+/// dates (`2026/10/28`).
+fn numeric_date(word: &str) -> bool {
+    let clean = word
+        .trim_end_matches(['.', '!', '?', ':'])
+        .trim_matches(|c: char| matches!(c, ',' | ';' | '(' | ')' | '*' | '_'));
+    let mut parts = clean.split('/');
+    let (Some(a), Some(b), Some(c), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+    let is_digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if !(is_digits(a)
+        && is_digits(b)
+        && is_digits(c)
+        && a.len() <= 2
+        && b.len() <= 2
+        && c.len() == 4)
+    {
+        return false;
+    }
+    let (va, vb, vy) = (
+        a.parse::<u32>().unwrap_or(0),
+        b.parse::<u32>().unwrap_or(0),
+        c.parse::<i32>().unwrap_or(0),
+    );
+    (1000..=2999).contains(&vy) && (weekday(vy, vb, va).is_some() || weekday(vy, va, vb).is_some())
+}
 
 /// Day of the week (0 is Sunday) for a Gregorian date, or None if the date does not exist.
 fn weekday(year: i32, month: u32, day: u32) -> Option<usize> {
@@ -3929,9 +4238,44 @@ mod tests {
             "Check for standard base64 (`+`, `/`, `=`) instead of base64url, or hashing a hex string.",
             "The threshold is $75,000 ($150,000 for non-profit organisations), and $68,000 is below it.",
             "For public clients, the code itself was the only credential, and it travels through the browser.",
+            // Accounting brief regressions (R7425): clauses and titled appositives.
+            "The FBT year for Corbel Street Bakery Pty Ltd ends on 31 March 2027. Based on the car logbook, we estimate the taxable value of Ms Ngata's car benefit at $6,418, and the FBT rate of 47% applies to the grossed-up value.",
+            "The $2,400 Aurelio Plastering paid to its subcontractor, Mr Lindqvist, in October 2026 did not have PAYG withheld from it, and our review found the invoice quoted his ABN, 12 345 678 901.",
+            "The deposit of $6,000 from Coraki Smallgoods on 2 October 2026 is a loan from your brother, Mr Tobias Renshaw, and not business income; please send us the loan note so we can record it correctly.",
+            "In 2026, Mr Lindqvist paid $2,400, and our review found his ABN.",
+            "The deposit is from your brother, a sole trader, and not business income.",
+            "This is from your brother, Mr Tobias Renshaw",
+            "Given the evidence, the test passes, and the check stays green.",
+            "We wrote to our client, Dr Smith, and the accountant.",
+            "We wrote to our client, Dr Smith, and the accountant. Later Dr Patel replied.",
+            "We wrote to our client, Dr Smith, and another accountant.",
+            "I wrote to my client, 1) Dr Smith, and the team signed it.",
+            "In 2026, the team met, and given names appeared on every form.",
+            "In 2026, the team met, and given name appeared on the form.",
         ];
         for sentence in not_lists {
             assert!(rules(sentence).is_empty(), "should not flag: {sentence}");
+        }
+        for titled_list in [
+            "Invite Mr Smith, Ms Jones, and Dr Patel.",
+            "Invite John, Ms Jones, and Dr Patel.",
+            "Invite the children, Mr Smith, and Dr Patel.",
+            "Invite the children, Mr Smith, and another Dr Patel.",
+            "Invite the children, Mr Smith, and the other Dr. Patel.",
+            "Invite the children, Mr Smith, another Ms Jones, and Dr Patel.",
+            "Invite the children, Mr Smith, Ms Jones, and Dr Patel.",
+            "Given names of directors, job titles, and dates of birth.",
+            "Given name of the director, job title, and date of birth.",
+            "I told your brother, Mr Tobias Renshaw, to bring logs, metrics, and traces.",
+            "The team reviewed the budget, Mr Smith wrote the notes, and Ms Jones checked the total.",
+            "Reveal the secret, check the hash when it is redeemed, and log it.",
+            "Wait until the gate passes, the build fails, and the test runs.",
+        ] {
+            assert_eq!(
+                rules(titled_list),
+                vec!["serial-comma"],
+                "should flag: {titled_list}"
+            );
         }
     }
 
@@ -4338,6 +4682,54 @@ mod tests {
     }
 
     #[test]
+    fn flags_all_numeric_dates_in_body_prose_only() {
+        for text in [
+            "The next instalment is due on 28/10/2026.",
+            "Start on 1/7/2020.",
+            "Due (28/10/2026).",
+            "Due **28/10/2026**.",
+            "US style 10/28/2026 in prose.",
+            "Meeting 28/10/2026\n\n---",
+            "Meeting 28/10/2026\n***",
+            "Meeting 28/10/2026\n- - -",
+            "Meeting 28/10/2026\n    ===",
+            "- Meeting 28/10/2026\n---",
+            "- a\n  - Meeting 28/10/2026\n  ---",
+            "> [!NOTE]\n> Meeting 28/10/2026\n---",
+        ] {
+            assert_eq!(rules(text), vec!["date"], "should flag: {text}");
+        }
+        for clean in [
+            "| Due | 28/10/2026 |",
+            "Due | 28/10/2026",
+            "# Schedule 28/10/2026",
+            "Meeting 28/10/2026\n==================",
+            "Meeting 28/10/2026\n------------------",
+            "Meeting 28/10/2026\n==",
+            "Meeting 28/10/2026\n---   ",
+            "Meeting 28/10/2026\n===\t ",
+            "- Meeting 28/10/2026\n  ---",
+            "> [!NOTE]\n> Meeting 28/10/2026\n> ---",
+            "Quarterly review\n28/10/2026\n==========",
+            "Use `28/10/2026` in the CSV.",
+            "See https://example.com/28/10/2026/report.",
+            "See bgr.com/2015/09/09/post/ for details.",
+            "Read docs/28/10/2026/note.md or /28/10/2026.",
+            "See docs/archive-28/10/2026 and version 28/10/2026.1.",
+            "About 3/4 of the total, v1/2/3 and version 1.2.3.",
+            "The path 2026/10/28 and date 31/02/2026.",
+            "The field says '28/10/2026' on the form.",
+            "Year 0999 is out: 28/10/0999.",
+        ] {
+            assert!(
+                !rules(clean).contains(&"date"),
+                "should not flag date: {clean}: {:?}",
+                rules(clean)
+            );
+        }
+    }
+
+    #[test]
     fn weekday_follows_the_gregorian_calendar() {
         assert_eq!(weekday(2026, 10, 19), Some(1));
         assert_eq!(weekday(2000, 1, 1), Some(6));
@@ -4503,6 +4895,7 @@ mod tests {
             "Hope this\\\nhelps.",
             "Hope this\n***\nhelps.",
             "A heading\n=========\nhelps.",
+            "A heading\n==\nhelps.",
             "Prose.\n\n    Hope this\n    helps.",
         ] {
             assert!(rules(text).is_empty(), "{text}: {:?}", rules(text));

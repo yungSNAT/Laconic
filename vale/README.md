@@ -33,7 +33,7 @@ Generated, each with the `lint` rule it follows:
 | `em-dash` | Em dashes | |
 | `hyphen` | Hyphenated forms the house style writes open or closed | |
 | `number-word` | Numbers 2 to 20 written as words | A word at a line start, after '.', '!', '?' or ':', or in a compound such as 'forty-five' is skipped |
-| `date` | Ordinals, a comma before the year, the month before the day and a decade with an apostrophe | |
+| `date` | Ordinals, a comma before the year, the month before the day, all-numeric dates (d/m/yyyy and m/d/yyyy) and a decade with an apostrophe | Table rows and headings are also matched, and calendar day counts (such as 31/02/2026) are not checked |
 | `time` | Times not written as 9:30 am or 9 am | |
 | `latin` | `e.g.`, `i.e.`, `eg` and `ie` | |
 | `closer` | Chat closers such as 'hope this helps' | |

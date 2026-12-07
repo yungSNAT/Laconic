@@ -18,7 +18,7 @@ In the Style Manual page column, direct means the cited section states the rule,
 | [`word-choice`](#word-choice) | yes | No Style Manual basis | 1.45 | 44 of 75 |
 | [`double-quotes`](#double-quotes) | yes | direct: [Quotation marks: Quote direct speech in single quote marks](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/quotation-marks) | 0.01 | 74 of 75 |
 | [`symbol-space`](#symbol-space) | yes | direct: [Percentages: Use numerals with the percentage sign](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/percentages); [Currency: Quantify an amount of money with a symbol and numeral](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/currency) | 0.00 | 0 of 75 |
-| [`serial-comma`](#serial-comma) | yes | direct: [Commas: Separate items in lists of nouns or adjectives with commas](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/commas); [Commas: Restrict the use of the Oxford comma](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/commas) | 0.81 | 31 of 75 |
+| [`serial-comma`](#serial-comma) | yes | direct: [Commas: Separate items in lists of nouns or adjectives with commas](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/commas); [Commas: Restrict the use of the Oxford comma](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/commas) | 0.75 | 30 of 75 |
 | [`em-dash`](#em-dash) | yes | derived: [Dashes: Em dash](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/dashes) | 6.89 | 58 of 75 |
 | [`clause-dashes`](#clause-dashes) | no (advisory) | derived: [Dashes: Space en dashes in sentences to set off non-essential information](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/dashes) | 0.20 | 16 of 75 |
 | [`hyphen`](#hyphen) | yes | direct: [Hyphens: Hyphenate some but not all compound words](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/hyphens) | under 0.01 | 0 of 75 |
@@ -121,7 +121,7 @@ Passes: `the rate to 5%`.
 
 A possible comma before the final 'and' or 'or' in a list. Keep it only if it prevents a misreading.
 
-Fails `lint`: yes. Style Manual (direct: the section states the rule): [Commas: Separate items in lists of nouns or adjectives with commas](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/commas); [Commas: Restrict the use of the Oxford comma](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/commas). Human prose: 166 findings, 0.81 per 1,000 words. Outside articles: flags 31 of 75 held out (69 findings) and 32 of 75 for calibration.
+Fails `lint`: yes. Style Manual (direct: the section states the rule): [Commas: Separate items in lists of nouns or adjectives with commas](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/commas); [Commas: Restrict the use of the Oxford comma](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/punctuation/commas). Human prose: 153 findings, 0.75 per 1,000 words. Outside articles: flags 30 of 75 held out (66 findings) and 31 of 75 for calibration.
 
 Example: `logs, metrics, and traces`.
 
@@ -191,11 +191,11 @@ The `docs` profile makes it advisory. `--disable number-word` turns it off, and 
 
 ### date
 
-Dates not written as day month year: an ordinal ('19th October'), the month first ('October 19'), a comma before the year and an apostrophe in a decade ('1980's').
+Dates not written as day month year: an ordinal ('19th October'), the month first ('October 19'), a comma before the year, an all-numeric date in body text ('28/10/2026') and an apostrophe in a decade ('1980's').
 
 Fails `lint`: yes. Style Manual (direct: the section states the rule): [Dates and time: Combine numerals and words for dates in body text](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/dates-and-time); [Dates and time: Don’t use an apostrophe for decades](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/dates-and-time). Human prose: 3 findings, 0.01 per 1,000 words. Outside articles: flags 6 of 75 held out (10 findings) and 7 of 75 for calibration.
 
-Examples: `on 19th October 2026`, `on 19 October, 2026`, `on October 19`, `from the 21st of September`, `in the 1980's`.
+Examples: `on 19th October 2026`, `on 19 October, 2026`, `on October 19`, `on 19/10/2026`, `from the 21st of September`, `in the 1980's`.
 
 Passes: `on 19 October 2026`.
 

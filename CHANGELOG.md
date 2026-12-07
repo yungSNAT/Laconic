@@ -66,6 +66,12 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
+### laconic-check: fixed
+
+- `preserve` and `diff` now split a sentence-opening verb before a titled name (such as 'Pay Mr Smith' to 'Pay Mr Jones'), match on non-name words when a short sentence holds a clear name, and unwrap inline link, reference, footnote and HTML markup around name words.
+- `serial-comma` treats introductory prepositional phrases (such as 'Based on ...'), closed parenthetical titled appositives and trailing ', and not ...' contrast clauses as non-list punctuation instead of failing comma splices.
+- `date` in `laconic-check` flags all-numeric `d/m/yyyy` and `m/d/yyyy` calendar dates in prose paragraphs whilst skipping headings, pipe tables, paths, fractions and versions; `vale/Laconic/date.yml` flags the same numeric forms without Gregorian calendar or heading and table exclusions, and `vale/README.md` lists it.
+
 ## [laconic-check 0.8.0] - 2026-12-07
 
 ### Added

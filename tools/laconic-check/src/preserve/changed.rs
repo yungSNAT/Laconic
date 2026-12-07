@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
-use super::reversal::{QUOTED, content, sentences, words};
+use super::reversal::{QUOTED, SKIP, content, sentences, words};
 use super::{MONTHS, NOT_NAME_WORDS, WEEKDAYS, is_number, meaning_tokens, split_code};
 
 /// Universal quantifiers, and the narrower ones that replace them in a narrowed claim.
@@ -120,11 +120,173 @@ fn heading(line: &str) -> bool {
         || !line.contains(char::is_lowercase)
 }
 
-/// The names in a sentence: runs of capitalised words that are not month or day names or in
-/// `NOT_NAME_WORDS`, ended by a possessive or a mark after a word or before one. None is clear
-/// in a `heading` line, and a run in a label, after a colon or in emphasis such as a bold
-/// '**Easy Setup, Instant Results:**', is clear only by a title or an entity's ending.
+/// Unwraps inline links, reference links, footnote marks and inline HTML tags so a link or
+/// mark inside or around a multi-word name (`[Kauri](url) Lane`, `[Kauri][1] Lane`,
+/// `Kauri[^1] Lane`, `Kauri<sup>1</sup> Lane`) stays one name, whilst keeping literal bracketed
+/// placeholders such as `[Company Name]` and non-link parentheticals such as `Kauri Lane(NSW)`.
+fn unwrap_markup(sentence: &str) -> String {
+    let chars: Vec<char> = sentence.chars().collect();
+    let mut out: Vec<char> = Vec::with_capacity(chars.len());
+    let mut brackets: Vec<usize> = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '<'
+            && let Some(end) = html_markup_end(&chars, i)
+        {
+            i = end;
+            continue;
+        }
+        if chars[i] == '[' {
+            brackets.push(out.len());
+            out.push('[');
+            i += 1;
+            continue;
+        }
+        if chars[i] == ']'
+            && let Some(open) = brackets.pop()
+        {
+            if out[open..].starts_with(&['[', '^']) && chars.get(i + 1) != Some(&':') {
+                out.truncate(open);
+                i += 1;
+                continue;
+            }
+            if chars.get(i + 1) == Some(&'(')
+                && let Some(end) = paren_end(&chars, i + 1)
+            {
+                out.remove(open);
+                i = end;
+                continue;
+            }
+            if chars.get(i + 1) == Some(&'[')
+                && let Some(end) = ref_end(&chars, i + 1)
+            {
+                out.remove(open);
+                i = end;
+                continue;
+            }
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out.into_iter().collect()
+}
+
+fn paren_end(chars: &[char], open: usize) -> Option<usize> {
+    let mut depth = 1usize;
+    let mut j = open + 1;
+    while j < chars.len() {
+        match chars[j] {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(j + 1);
+                }
+            }
+            _ => {}
+        }
+        j += 1;
+    }
+    None
+}
+
+fn ref_end(chars: &[char], open: usize) -> Option<usize> {
+    let mut j = open + 1;
+    while j < chars.len() {
+        if chars[j] == '[' {
+            return None;
+        }
+        if chars[j] == ']' {
+            return Some(j + 1);
+        }
+        j += 1;
+    }
+    None
+}
+
+fn is_footnote_marker(inner: &str) -> bool {
+    let mut text = String::new();
+    let mut in_tag = false;
+    for c in inner.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => text.push(c),
+            _ => {}
+        }
+    }
+    let bare = text
+        .trim()
+        .trim_matches(|c| matches!(c, '[' | ']' | '(' | ')'));
+    !bare.is_empty()
+        && (bare.chars().all(|c| c.is_ascii_digit())
+            || bare
+                .chars()
+                .all(|c| matches!(c, '*' | '\u{2020}' | '\u{2021}' | '\u{00a7}' | '\u{00b6}')))
+}
+
+fn html_markup_end(chars: &[char], i: usize) -> Option<usize> {
+    let closing = chars.get(i + 1) == Some(&'/');
+    let mut j = i + 1 + usize::from(closing);
+    if !chars.get(j).is_some_and(char::is_ascii_alphabetic) {
+        return None;
+    }
+    let name_start = j;
+    while chars
+        .get(j)
+        .is_some_and(|c| c.is_ascii_alphanumeric() || *c == '-')
+    {
+        j += 1;
+    }
+    let name: String = chars[name_start..j]
+        .iter()
+        .collect::<String>()
+        .to_ascii_lowercase();
+    // An autolink (`<https://...>`, `<a@b>`) follows the label with `:` or `@`, not whitespace,
+    // `/` or `>`.
+    if !chars
+        .get(j)
+        .is_some_and(|c| c.is_whitespace() || matches!(c, '>' | '/'))
+    {
+        return None;
+    }
+    let mut quote = None;
+    while j < chars.len() {
+        match (quote, chars[j]) {
+            (None, q @ ('"' | '\'')) => quote = Some(q),
+            (Some(q), c) if c == q => quote = None,
+            (None, '<') => return None,
+            (None, '>') => {
+                let tag_end = j + 1;
+                if !closing && name == "sup" {
+                    let rest: String = chars[tag_end..].iter().collect();
+                    if let Some(pos) = rest.to_ascii_lowercase().find("</sup>")
+                        && is_footnote_marker(&rest[..pos])
+                    {
+                        return Some(tag_end + rest[..pos].chars().count() + "</sup>".len());
+                    }
+                }
+                return Some(tag_end);
+            }
+            _ => {}
+        }
+        j += 1;
+    }
+    None
+}
+
+/// The names in a sentence, after unwrapping links, footnote marks and inline tags.
+#[cfg(test)]
 fn names(sentence: &str, heading: bool) -> Vec<Name> {
+    names_in(&unwrap_markup(sentence), heading)
+}
+
+/// The names in a plain (markup-unwrapped) sentence: runs of capitalised words that are not
+/// month or day names or in `NOT_NAME_WORDS`, ended by a possessive or a mark after a word
+/// or before one. None is clear in a `heading` line, and a run in a label, after a colon or in
+/// emphasis such as a bold '**Easy Setup, Instant Results:**', is clear only by a title or an
+/// entity's ending.
+fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
     let tokens: Vec<&str> = sentence.split_whitespace().collect();
     let first = tokens.iter().position(|t| t.contains(char::is_alphabetic));
     let mut out = Vec::new();
@@ -156,8 +318,8 @@ fn names(sentence: &str, heading: bool) -> Vec<Name> {
         }
         emphasis |= token.starts_with(['*', '_']);
         let trimmed = token.trim_matches(|c: char| !c.is_alphanumeric());
-        // A word ends at its first bracket, so a link target, footnote mark or tag is no part
-        // of a name: '[Kauri Lane](https://...)', 'Kauri Lane[^1]', 'Kauri Lane<sup>1</sup>'.
+        // A word ends at its first bracket, so a non-link suffix such as 'Kauri Lane(NSW)' is no
+        // part of a name.
         let word = trimmed[..trimmed
             .find(['[', ']', '(', ')', '<', '>'])
             .unwrap_or(trimmed.len())]
@@ -175,7 +337,11 @@ fn names(sentence: &str, heading: bool) -> Vec<Name> {
                 .iter()
                 .any(|(spellings, _)| spellings.contains(&word));
         if capital {
-            run.push(bare.unwrap_or(word).to_string());
+            let part = bare.unwrap_or(word);
+            if TITLES.contains(&part) {
+                close(&mut run, i, after_colon || emphasis);
+            }
+            run.push(part.to_string());
         } else {
             close(&mut run, i, after_colon || emphasis);
         }
@@ -195,6 +361,10 @@ struct Sentence {
     /// Lower-case words without their marks, for the words between 2 names.
     tokens: Vec<String>,
     content: HashSet<String>,
+    /// Lower-case tokens and content words outside parsed names, for pairing short sentences
+    /// whose replaced party dominates `content`.
+    non_name_tokens: HashSet<String>,
+    non_name_content: HashSet<String>,
     universal: usize,
     narrow: usize,
     names: Vec<Name>,
@@ -222,21 +392,45 @@ fn parse(text: &str) -> Vec<Sentence> {
                     })
                     .count()
             };
+            let plain = unwrap_markup(&text);
+            let names = names_in(&plain, heading);
+            let tokens: Vec<String> = plain
+                .split_whitespace()
+                .map(|t| {
+                    t.trim_matches(|c: char| !c.is_alphanumeric())
+                        .to_lowercase()
+                })
+                .collect();
+            let mut in_name = vec![false; tokens.len()];
+            for n in &names {
+                in_name[n.start..n.end].fill(true);
+            }
+            let non_name_tokens: HashSet<String> = tokens
+                .iter()
+                .zip(in_name)
+                .filter(|(t, inside)| !inside && !t.is_empty())
+                .map(|(t, _)| t.clone())
+                .collect();
+            let non_name_content: HashSet<String> = non_name_tokens
+                .iter()
+                .filter(|w| {
+                    !SKIP.contains(&w.as_str())
+                        && w.chars().count() > 2
+                        && w.chars().any(char::is_alphabetic)
+                })
+                .cloned()
+                .collect();
             Sentence {
-                tokens: text
-                    .split_whitespace()
-                    .map(|t| {
-                        t.trim_matches(|c: char| !c.is_alphanumeric())
-                            .to_lowercase()
-                    })
-                    .collect(),
-                content: content(&words(&text))
+                tokens,
+                content: content(&words(&plain))
                     .into_iter()
                     .map(str::to_owned)
                     .collect(),
+                non_name_tokens,
+                non_name_content,
                 universal: count(UNIVERSAL),
                 narrow: count(NARROW),
-                names: names(&text, heading),
+                names,
                 text,
             }
         })
@@ -271,7 +465,30 @@ impl Pairing {
                     .map(|(i, o)| (o.content.intersection(&e.content).count(), i))
                     .max_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)))?;
                 let shorter = e.content.len().min(original[i].content.len());
-                (shared > 0 && shared * 2 >= shorter).then_some(i)
+                if shared > 0 && shared * 2 >= shorter {
+                    return Some(i);
+                }
+                if !e.names.iter().any(|n| n.clear) {
+                    return None;
+                }
+                let (shared_tokens, shared_content, j) = original
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, o)| o.names.iter().any(|n| n.clear))
+                    .map(|(j, o)| {
+                        (
+                            o.non_name_tokens.intersection(&e.non_name_tokens).count(),
+                            o.non_name_content.intersection(&e.non_name_content).count(),
+                            j,
+                        )
+                    })
+                    .max_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)).then(b.2.cmp(&a.2)))?;
+                let longer = e
+                    .non_name_tokens
+                    .len()
+                    .max(original[j].non_name_tokens.len());
+                (shared_content > 0 && shared_tokens > 0 && shared_tokens * 2 >= longer)
+                    .then_some(j)
             })
             .collect();
         Pairing {
@@ -475,6 +692,153 @@ mod tests {
         assert_eq!(
             quote(&"word ".repeat(30)),
             format!("{:?}", "word ".repeat(16) + "...")
+        );
+    }
+
+    #[test]
+    fn a_title_after_an_opening_word_starts_a_clear_name() {
+        assert_eq!(
+            changed(
+                "Pay Mr Smith $30 each month.",
+                "Pay Mr Jones $30 each month."
+            )["name"],
+            ["'Mr Smith' to 'Mr Jones'"]
+        );
+        assert_eq!(
+            changed("Pay Mr Smith.", "Pay Mr Jones.")["name"],
+            ["'Mr Smith' to 'Mr Jones'"]
+        );
+        assert!(changed("Pay Mr Smith", "Pay Mr Jones").is_empty());
+        assert!(changed("Pay Mr Smith $30.", "Pay Mr Smith $30.").is_empty());
+    }
+
+    #[test]
+    fn a_replaced_party_in_a_short_sentence_is_reported() {
+        assert_eq!(
+            changed(
+                "We paid Kauri Lane on 3 May.",
+                "We paid Totara Row on 3 May."
+            )["name"],
+            ["'Kauri Lane' to 'Totara Row'"]
+        );
+        assert_eq!(
+            changed("Mr Tane Hika paid $500.", "Ms Aroha Patel paid $500.")["name"],
+            ["'Mr Tane Hika' to 'Ms Aroha Patel'"]
+        );
+        assert!(
+            changed(
+                "We paid Kauri Lane.",
+                "Totara Row paid the ATO a large penalty in June."
+            )
+            .is_empty()
+        );
+        assert!(changed("Mr Smith paid.", "Mr Jones left.").is_empty());
+        assert!(changed("We paid Kauri Lane.", "We sent a receipt.").is_empty());
+        assert!(
+            changed(
+                "The invoice was sent today.",
+                "We paid Kauri Lane on 3 May."
+            )
+            .is_empty()
+        );
+        assert_eq!(
+            changed(
+                "We invoiced Pohutukawa Street on 1 May. We paid Kauri Lane on 3 May.",
+                "We paid Totara Row on 3 May."
+            )["name"],
+            ["'Kauri Lane' to 'Totara Row'"]
+        );
+    }
+
+    #[test]
+    fn a_link_or_mark_inside_a_multi_word_name_keeps_one_name() {
+        let shown = |s: &str| names(s, false).iter().map(Name::shown).collect::<Vec<_>>();
+        for s in [
+            "We paid [Kauri](https://example.com) Lane on 3 May.",
+            "We paid Kauri [Lane](https://example.com) on 3 May.",
+            "We paid [Kauri](https://a.example/x_(y)) [Lane](https://b.example) on 3 May.",
+            "We paid [Kauri][1] Lane on 3 May.",
+            "We paid Kauri[^1] Lane on 3 May.",
+            "We paid Kauri [^1] Lane on 3 May.",
+            "We paid Kauri<sup>1</sup> Lane on 3 May.",
+            "We paid <a href=\"https://example.com\">Kauri</a> Lane on 3 May.",
+        ] {
+            assert_eq!(shown(s), ["Kauri Lane"], "{s}");
+        }
+        assert!(
+            changed(
+                "We paid [Kauri](https://example.com) Lane on 3 May.",
+                "We paid Kauri Lane on 3 May."
+            )
+            .is_empty()
+        );
+        assert_eq!(
+            changed(
+                "We paid [Kauri](https://a.example) Lane on 3 May.",
+                "We paid [Totara](https://b.example) Row on 3 May."
+            )["name"],
+            ["'Kauri Lane' to 'Totara Row'"]
+        );
+        // Non-link brackets, autolinks, unclosed markup, footnotes before ':', and comma-split links stay distinct.
+        assert_eq!(
+            shown("Thanks to [Company Name]'s [Kauri](https://a.example) Lane."),
+            ["Company Name", "Kauri Lane"]
+        );
+        assert_eq!(
+            shown("See <https://example.com> and [Kauri](https://a.example), Lane."),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            unwrap_markup(
+                "Kauri[^1]: note. Use [a][b[c] and Kauri<sup>1 Lane, <1>, [d](e and <x and <a b='c'>y</a>."
+            ),
+            "Kauri[^1]: note. Use [a][b[c] and Kauri1 Lane, <1>, [d](e and <x and y."
+        );
+        assert_eq!(
+            unwrap_markup("[a][unclosed <span title"),
+            "[a][unclosed <span title"
+        );
+        // S1: only footnote markers inside <sup>/<sub> are stripped; party names stay visible.
+        assert_eq!(
+            changed(
+                "We paid Mr <sup>Smith</sup> $30 on 3 May.",
+                "We paid Mr <sup>Jones</sup> $30 on 3 May."
+            )["name"],
+            ["'Mr Smith' to 'Mr Jones'"]
+        );
+        assert_eq!(
+            changed(
+                "We paid Mr <sub>Smith</sub> $30 on 3 May.",
+                "We paid Mr <sub>Jones</sub> $30 on 3 May."
+            )["name"],
+            ["'Mr Smith' to 'Mr Jones'"]
+        );
+        assert!(
+            changed(
+                "We paid Kauri<sup>[1]</sup> Lane on 3 May.",
+                "We paid Kauri<sup><a href=\"#fn1\">2</a></sup> Lane on 3 May."
+            )
+            .is_empty()
+        );
+        assert_eq!(
+            shown("We paid Kauri<sup>*</sup> Lane on 3 May."),
+            ["Kauri Lane"]
+        );
+        // Numeric <sub> content belongs to the name rather than footnote markup.
+        assert_eq!(
+            changed(
+                "We paid A<sub>1</sub> Group $30 on 3 May.",
+                "We paid A<sub>2</sub> Group $30 on 3 May."
+            )["name"],
+            ["'A1 Group' to 'A2 Group'"]
+        );
+        // I1: Unicode names nested inside Markdown/HTML markup stay whole across boundaries.
+        assert_eq!(
+            changed(
+                "We paid [T\u{0101}ne](https://a.example) [<a href=\"https://b.example\">H\u{012b}ka</a>][1] on 3 May.",
+                "We paid [Aroha](https://c.example) [<span>Pat\u{0113}l</span>](https://d.example) on 3 May."
+            )["name"],
+            ["'T\u{0101}ne H\u{012b}ka' to 'Aroha Pat\u{0113}l'"]
         );
     }
 }

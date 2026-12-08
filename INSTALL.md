@@ -482,6 +482,25 @@ Before sending original prose, check:
 This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill if installed. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
 ```
 
+#### Standalone `sessionStart` hook (Copilot CLI)
+
+If you wire `hooks/always-on.mjs` directly into a Copilot CLI `sessionStart` hook, set `LACONIC_CLIENT=copilot` in the hook environment so it emits `{ "additionalContext": "..." }` JSON instead of plain stdout:
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "command": "node /path/to/laconic/hooks/always-on.mjs",
+        "env": { "LACONIC_CLIENT": "copilot" }
+      }
+    ]
+  }
+}
+```
+
 </details>
 
 
@@ -495,7 +514,13 @@ hermes skills install yungSNAT/laconic/skills/laconic
 hermes skills install yungSNAT/laconic/skills/laconic-prose
 ```
 
-Type `/laconic`. The skill installs into `~/.hermes/skills/` and is exposed as a slash command at the next session start.
+The skills install into `~/.hermes/skills/`.
+
+To activate it explicitly, ask Hermes to use the `laconic` skill, for example:
+
+> Use the laconic skill for this session.
+
+Hermes may also load the skill automatically when the conversation matches its description.
 
 Prefer to browse first? Add this repo as a skill source (a 'tap'), then search and install:
 
@@ -572,6 +597,58 @@ Use slash command `/skill:laconic` to invoke the skill explicitly.
 
 `/plugins` in Kimi Code session, cursor to **Laconic**, press `D`.
 
+
+</details>
+
+<details>
+<summary><strong>Kiro CLI</strong></summary>
+
+Kiro CLI discovers skills from `~/.kiro/skills/*/SKILL.md` (global) and `.kiro/skills/*/SKILL.md` (workspace). Clone the repo once, outside your projects, then copy the skill folders to either location.
+
+### Install
+
+```bash
+git clone https://github.com/yungSNAT/laconic ~/laconic
+```
+
+Global (every project):
+
+```bash
+mkdir -p ~/.kiro/skills
+cp -R ~/laconic/skills/laconic ~/.kiro/skills/
+cp -R ~/laconic/skills/laconic-prose ~/.kiro/skills/
+```
+
+Workspace (this project only), from the project root:
+
+```bash
+mkdir -p .kiro/skills
+cp -R ~/laconic/skills/laconic .kiro/skills/
+cp -R ~/laconic/skills/laconic-prose .kiro/skills/
+```
+
+### Verify
+
+Start a Kiro session and type `/laconic`. The ruleset applies for the rest of that session. Say 'stop laconic' or 'normal mode' to turn it off.
+
+### Update
+
+Pull, then re-run the copy commands that match your install:
+
+```bash
+git -C ~/laconic pull --ff-only
+cp -R ~/laconic/skills/laconic ~/.kiro/skills/         # global
+cp -R ~/laconic/skills/laconic-prose ~/.kiro/skills/   # global
+cp -R ~/laconic/skills/laconic .kiro/skills/           # workspace, from the project root
+cp -R ~/laconic/skills/laconic-prose .kiro/skills/     # workspace, from the project root
+```
+
+### Uninstall
+
+```bash
+rm -rf ~/.kiro/skills/laconic ~/.kiro/skills/laconic-prose   # global
+rm -rf .kiro/skills/laconic .kiro/skills/laconic-prose       # workspace
+```
 
 </details>
 

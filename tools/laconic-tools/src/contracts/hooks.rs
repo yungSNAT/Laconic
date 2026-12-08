@@ -334,3 +334,93 @@ fn hook_uses_a_shared_claude_and_codex_launcher() {
     }
     assert!(!command.contains("${CLAUDE_PLUGIN_ROOT}"));
 }
+
+#[test]
+fn node_hook_emits_copilot_additional_context_json_only_for_copilot() {
+    let fixture = Fixture::new();
+    let node = require("node");
+    fixture.opt_in();
+    let script = fixture.plugin_root.join("hooks/always-on.mjs");
+
+    let unset = run(
+        Command::new(&node)
+            .arg(&script)
+            .env("CLAUDE_CONFIG_DIR", &fixture.config_dir)
+            .env_remove("LACONIC_CLIENT"),
+        None,
+        Some(Duration::from_secs(5)),
+    );
+    unset.assert_success();
+    assert_eq!(unset.err(), "");
+    assert!(!unset.out().starts_with('{'));
+    assert!(unset.out().contains("LACONIC MODE ACTIVE (always-on)"));
+
+    let copilot = run(
+        Command::new(&node)
+            .arg(&script)
+            .env("CLAUDE_CONFIG_DIR", &fixture.config_dir)
+            .env("LACONIC_CLIENT", "copilot"),
+        None,
+        Some(Duration::from_secs(5)),
+    );
+    copilot.assert_success();
+    assert_eq!(copilot.err(), "");
+    let payload: Value = serde_json::from_str(&copilot.out()).expect("copilot JSON output");
+    let obj = payload.as_object().expect("JSON object");
+    assert_eq!(obj.len(), 1);
+    let context = obj["additionalContext"]
+        .as_str()
+        .expect("additionalContext string");
+    assert_eq!(normalize(context), normalize(&unset.out()));
+    assert!(!context.contains("\nname:"));
+
+    let plain = run(
+        Command::new(&node)
+            .arg(&script)
+            .env("CLAUDE_CONFIG_DIR", &fixture.config_dir)
+            .env("LACONIC_CLIENT", "claude"),
+        None,
+        Some(Duration::from_secs(5)),
+    );
+    plain.assert_success();
+    assert_eq!(normalize(&plain.out()), normalize(&unset.out()));
+}
+
+#[test]
+fn runtimes_preserve_utf8_non_ascii_characters() {
+    let fixture = Fixture::new();
+    let body = "Café — naïve — ‘single’ — £100 — résumé";
+    write_text(
+        &fixture.skill(),
+        &format!("---\nname: laconic\n---\n{body}\n"),
+    );
+    fixture.opt_in();
+    let mut outputs = fixture.run_all();
+    // Exercise Windows PowerShell 5.1 independently when both pwsh and powershell exist,
+    // since Fixture::runtimes() prefers pwsh and legacy Windows PowerShell defaults to IBM437.
+    if let Some(win_ps) = which("powershell") {
+        let script = fixture.plugin_root.join("hooks/always-on.ps1");
+        let result = fixture.run_hook(
+            &[
+                win_ps,
+                PathBuf::from("-NoProfile"),
+                PathBuf::from("-ExecutionPolicy"),
+                PathBuf::from("Bypass"),
+                PathBuf::from("-File"),
+                script,
+            ],
+            Some(Duration::from_secs(10)),
+        );
+        result.assert_success();
+        assert_eq!(result.err(), "");
+        outputs.insert("windows-powershell", normalize(&result.out()));
+    }
+    assert!(!outputs.is_empty());
+    for (name, output) in &outputs {
+        assert!(
+            output.contains(body),
+            "{name} corrupted UTF-8 output: {output:?}"
+        );
+    }
+    assert_one_output(&outputs);
+}

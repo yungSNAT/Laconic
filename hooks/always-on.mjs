@@ -39,10 +39,18 @@ try {
   }
   body = body.slice(0, end);
 
-  process.stdout.write(
+  const text =
     "LACONIC MODE ACTIVE (always-on). The ruleset below applies to every response. " +
-      "'stop laconic' or 'normal mode' turns it off for this session; " +
-      `delete ${flagPath} to turn always-on off for good.\n\n${body}\n`,
+    "'stop laconic' or 'normal mode' turns it off for this session; " +
+    `delete ${flagPath} to turn always-on off for good.\n\n${body}\n`;
+
+  // Copilot only consumes a JSON object with additionalContext from a
+  // sessionStart hook and ignores plain stdout; Claude Code and Codex take
+  // plain text as context.
+  process.stdout.write(
+    process.env.LACONIC_CLIENT === "copilot"
+      ? `${JSON.stringify({ additionalContext: text })}\n`
+      : text,
   );
 } catch {
   // Never block session start.

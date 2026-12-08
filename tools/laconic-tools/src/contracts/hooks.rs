@@ -401,16 +401,28 @@ fn node_hook_emits_copilot_additional_context_json_only_for_copilot() {
 }
 
 #[test]
-fn copilot_standalone_command_smoke_in_spaced_profile_respects_default_marker() {
+fn copilot_standalone_hook_smoke_in_spaced_profile_respects_default_marker() {
     let fixture = Fixture::new();
-    let _node = require("node");
+    let node = require("node");
     let profile = fixture.temp.0.join("User Profile With Spaces");
     let claude_dir = profile.join(".claude");
     fs::create_dir_all(&claude_dir).unwrap();
     let script = fixture.plugin_root.join("hooks/always-on.mjs");
     let command = format!("node \"{}\"", script.display());
 
-    let run_configured = || {
+    // Direct exec + args invocation (matches Copilot CLI exec + args without shell interpolation).
+    let run_direct = || {
+        let mut cmd = Command::new(&node);
+        cmd.arg(&script)
+            .env_remove("CLAUDE_CONFIG_DIR")
+            .env("HOME", &profile)
+            .env("USERPROFILE", &profile)
+            .env("LACONIC_CLIENT", "copilot");
+        run(&mut cmd, None, Some(Duration::from_secs(5)))
+    };
+
+    // Shell-level invocation (matches Copilot CLI command fallback).
+    let run_shell = || {
         let mut sh = shell(&command);
         sh.env_remove("CLAUDE_CONFIG_DIR")
             .env("HOME", &profile)
@@ -419,22 +431,24 @@ fn copilot_standalone_command_smoke_in_spaced_profile_respects_default_marker() 
         run(&mut sh, None, Some(Duration::from_secs(5)))
     };
 
-    let absent = run_configured();
-    absent.assert_success();
-    assert_eq!(absent.out(), "");
-    assert_eq!(absent.err(), "");
+    for absent in [run_direct(), run_shell()] {
+        absent.assert_success();
+        assert_eq!(absent.out(), "");
+        assert_eq!(absent.err(), "");
+    }
 
     touch(&claude_dir.join(".laconic-always"));
 
-    let present = run_configured();
-    present.assert_success();
-    assert_eq!(present.err(), "");
-    let payload: Value = serde_json::from_str(&present.out()).expect("copilot JSON output");
-    let context = payload["additionalContext"]
-        .as_str()
-        .expect("additionalContext string");
-    assert!(context.contains("LACONIC MODE ACTIVE (always-on)"));
-    assert!(normalize(context).contains("User Profile With Spaces/.claude/.laconic-always"));
+    for present in [run_direct(), run_shell()] {
+        present.assert_success();
+        assert_eq!(present.err(), "");
+        let payload: Value = serde_json::from_str(&present.out()).expect("copilot JSON output");
+        let context = payload["additionalContext"]
+            .as_str()
+            .expect("additionalContext string");
+        assert!(context.contains("LACONIC MODE ACTIVE (always-on)"));
+        assert!(normalize(context).contains("User Profile With Spaces/.claude/.laconic-always"));
+    }
 }
 
 #[test]

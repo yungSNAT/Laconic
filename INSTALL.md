@@ -497,7 +497,7 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 New-Item -ItemType File -Force -Path (Join-Path $dir '.laconic-always') | Out-Null
 ```
 
-Then wire `hooks/always-on.mjs` into a Copilot CLI `sessionStart` hook with `LACONIC_CLIENT=copilot` so it emits `{ "additionalContext": "..." }` JSON instead of plain stdout. `command` works as a fallback across versions; on supported Copilot CLI versions, `exec` with `args` avoids shell quoting for paths containing spaces:
+Then wire `hooks/always-on.mjs` into a Copilot CLI `sessionStart` hook with `LACONIC_CLIENT=copilot` so it emits `{ "additionalContext": "..." }` JSON instead of plain stdout. Prefer `exec` with `args` on supported Copilot CLI versions so paths containing spaces, `$` or backticks are passed directly without shell interpretation:
 
 ```json
 {
@@ -506,13 +506,16 @@ Then wire `hooks/always-on.mjs` into a Copilot CLI `sessionStart` hook with `LAC
     "sessionStart": [
       {
         "type": "command",
-        "command": "node \"/path/to/laconic/hooks/always-on.mjs\"",
+        "exec": "node",
+        "args": ["/path/to/laconic/hooks/always-on.mjs"],
         "env": { "LACONIC_CLIENT": "copilot" }
       }
     ]
   }
 }
 ```
+
+On older Copilot CLI versions that only accept `command`, use `"command": "node \"/path/to/laconic/hooks/always-on.mjs\""` as a fallback; note that double quotes protect spaces but do not stop shell expansion of characters such as `$` or backticks in a directory name.
 
 Delete the `.laconic-always` marker file to turn always-on injection off again.
 

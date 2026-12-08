@@ -342,6 +342,19 @@ fn node_hook_emits_copilot_additional_context_json_only_for_copilot() {
     fixture.opt_in();
     let script = fixture.plugin_root.join("hooks/always-on.mjs");
 
+    let unset = run(
+        Command::new(&node)
+            .arg(&script)
+            .env("CLAUDE_CONFIG_DIR", &fixture.config_dir)
+            .env_remove("LACONIC_CLIENT"),
+        None,
+        Some(Duration::from_secs(5)),
+    );
+    unset.assert_success();
+    assert_eq!(unset.err(), "");
+    assert!(!unset.out().starts_with('{'));
+    assert!(unset.out().contains("LACONIC MODE ACTIVE (always-on)"));
+
     let copilot = run(
         Command::new(&node)
             .arg(&script)
@@ -358,7 +371,7 @@ fn node_hook_emits_copilot_additional_context_json_only_for_copilot() {
     let context = obj["additionalContext"]
         .as_str()
         .expect("additionalContext string");
-    assert!(context.contains("LACONIC MODE ACTIVE (always-on)"));
+    assert_eq!(normalize(context), normalize(&unset.out()));
     assert!(!context.contains("\nname:"));
 
     let plain = run(
@@ -370,8 +383,7 @@ fn node_hook_emits_copilot_additional_context_json_only_for_copilot() {
         Some(Duration::from_secs(5)),
     );
     plain.assert_success();
-    assert!(!plain.out().starts_with('{'));
-    assert!(plain.out().contains("LACONIC MODE ACTIVE (always-on)"));
+    assert_eq!(normalize(&plain.out()), normalize(&unset.out()));
 }
 
 #[test]
@@ -383,7 +395,26 @@ fn runtimes_preserve_utf8_non_ascii_characters() {
         &format!("---\nname: laconic\n---\n{body}\n"),
     );
     fixture.opt_in();
-    let outputs = fixture.run_all();
+    let mut outputs = fixture.run_all();
+    // Exercise Windows PowerShell 5.1 independently when both pwsh and powershell exist,
+    // since Fixture::runtimes() prefers pwsh and legacy Windows PowerShell defaults to IBM437.
+    if let Some(win_ps) = which("powershell") {
+        let script = fixture.plugin_root.join("hooks/always-on.ps1");
+        let result = fixture.run_hook(
+            &[
+                win_ps,
+                PathBuf::from("-NoProfile"),
+                PathBuf::from("-ExecutionPolicy"),
+                PathBuf::from("Bypass"),
+                PathBuf::from("-File"),
+                script,
+            ],
+            Some(Duration::from_secs(10)),
+        );
+        result.assert_success();
+        assert_eq!(result.err(), "");
+        outputs.insert("windows-powershell", normalize(&result.out()));
+    }
     assert!(!outputs.is_empty());
     for (name, output) in &outputs {
         assert!(

@@ -482,6 +482,25 @@ Before sending original prose, check:
 This is enough for routine chat, comments, handoffs, emails, short repository prose and small edits. For substantial drafting or editing, or a requested prose audit, load the `laconic-prose` skill if installed. Reuse loaded guidance and consult its references only as needed. This routing overrides broader default reading requirements. Report an editorial score only when asked.
 ```
 
+#### Standalone `sessionStart` hook (Copilot CLI)
+
+If you wire `hooks/always-on.mjs` directly into a Copilot CLI `sessionStart` hook, set `LACONIC_CLIENT=copilot` in the hook environment so it emits `{ "additionalContext": "..." }` JSON instead of plain stdout:
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "command": "node /path/to/laconic/hooks/always-on.mjs",
+        "env": { "LACONIC_CLIENT": "copilot" }
+      }
+    ]
+  }
+}
+```
+
 </details>
 
 

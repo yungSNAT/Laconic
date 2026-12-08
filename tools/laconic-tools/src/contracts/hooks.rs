@@ -339,8 +339,22 @@ fn hook_uses_a_shared_claude_and_codex_launcher() {
 fn node_hook_emits_copilot_additional_context_json_only_for_copilot() {
     let fixture = Fixture::new();
     let node = require("node");
-    fixture.opt_in();
     let script = fixture.plugin_root.join("hooks/always-on.mjs");
+
+    // Opt-in is preserved for Copilot too: without the marker, stdout and stderr stay empty.
+    let opted_out = run(
+        Command::new(&node)
+            .arg(&script)
+            .env("CLAUDE_CONFIG_DIR", &fixture.config_dir)
+            .env("LACONIC_CLIENT", "copilot"),
+        None,
+        Some(Duration::from_secs(5)),
+    );
+    opted_out.assert_success();
+    assert_eq!(opted_out.out(), "");
+    assert_eq!(opted_out.err(), "");
+
+    fixture.opt_in();
 
     let unset = run(
         Command::new(&node)
@@ -384,6 +398,57 @@ fn node_hook_emits_copilot_additional_context_json_only_for_copilot() {
     );
     plain.assert_success();
     assert_eq!(normalize(&plain.out()), normalize(&unset.out()));
+}
+
+#[test]
+fn copilot_standalone_hook_smoke_in_spaced_profile_respects_default_marker() {
+    let fixture = Fixture::new();
+    let node = require("node");
+    let profile = fixture.temp.0.join("User Profile With Spaces");
+    let claude_dir = profile.join(".claude");
+    fs::create_dir_all(&claude_dir).unwrap();
+    let script = fixture.plugin_root.join("hooks/always-on.mjs");
+    let command = format!("node \"{}\"", script.display());
+
+    // Direct exec + args invocation (matches Copilot CLI exec + args without shell interpolation).
+    let run_direct = || {
+        let mut cmd = Command::new(&node);
+        cmd.arg(&script)
+            .env_remove("CLAUDE_CONFIG_DIR")
+            .env("HOME", &profile)
+            .env("USERPROFILE", &profile)
+            .env("LACONIC_CLIENT", "copilot");
+        run(&mut cmd, None, Some(Duration::from_secs(5)))
+    };
+
+    // Shell-level invocation (matches Copilot CLI command fallback).
+    let run_shell = || {
+        let mut sh = shell(&command);
+        sh.env_remove("CLAUDE_CONFIG_DIR")
+            .env("HOME", &profile)
+            .env("USERPROFILE", &profile)
+            .env("LACONIC_CLIENT", "copilot");
+        run(&mut sh, None, Some(Duration::from_secs(5)))
+    };
+
+    for absent in [run_direct(), run_shell()] {
+        absent.assert_success();
+        assert_eq!(absent.out(), "");
+        assert_eq!(absent.err(), "");
+    }
+
+    touch(&claude_dir.join(".laconic-always"));
+
+    for present in [run_direct(), run_shell()] {
+        present.assert_success();
+        assert_eq!(present.err(), "");
+        let payload: Value = serde_json::from_str(&present.out()).expect("copilot JSON output");
+        let context = payload["additionalContext"]
+            .as_str()
+            .expect("additionalContext string");
+        assert!(context.contains("LACONIC MODE ACTIVE (always-on)"));
+        assert!(normalize(context).contains("User Profile With Spaces/.claude/.laconic-always"));
+    }
 }
 
 #[test]

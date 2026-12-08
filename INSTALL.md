@@ -484,7 +484,20 @@ This is enough for routine chat, comments, handoffs, emails, short repository pr
 
 #### Standalone `sessionStart` hook (Copilot CLI)
 
-If you wire `hooks/always-on.mjs` directly into a Copilot CLI `sessionStart` hook, set `LACONIC_CLIENT=copilot` in the hook environment so it emits `{ "additionalContext": "..." }` JSON instead of plain stdout:
+`hooks/always-on.mjs` is opt-in: it exits cleanly with no output until the marker file `$CLAUDE_CONFIG_DIR/.laconic-always` exists (default `~/.claude/.laconic-always`). Create that marker first:
+
+```bash
+mkdir -p "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+touch "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.laconic-always"
+```
+
+```powershell
+$dir = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $HOME '.claude' }
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+New-Item -ItemType File -Force -Path (Join-Path $dir '.laconic-always') | Out-Null
+```
+
+Then wire `hooks/always-on.mjs` into a Copilot CLI `sessionStart` hook with `LACONIC_CLIENT=copilot` so it emits `{ "additionalContext": "..." }` JSON instead of plain stdout. Prefer `exec` with `args` on supported Copilot CLI versions so paths containing spaces, `$` or backticks are passed directly without shell interpretation:
 
 ```json
 {
@@ -493,13 +506,18 @@ If you wire `hooks/always-on.mjs` directly into a Copilot CLI `sessionStart` hoo
     "sessionStart": [
       {
         "type": "command",
-        "command": "node /path/to/laconic/hooks/always-on.mjs",
+        "exec": "node",
+        "args": ["/path/to/laconic/hooks/always-on.mjs"],
         "env": { "LACONIC_CLIENT": "copilot" }
       }
     ]
   }
 }
 ```
+
+On older Copilot CLI versions that only accept `command`, use `"command": "node \"/path/to/laconic/hooks/always-on.mjs\""` as a fallback; note that double quotes protect spaces but do not stop shell expansion of characters such as `$` or backticks in a directory name.
+
+Delete the `.laconic-always` marker file to turn always-on injection off again.
 
 </details>
 

@@ -101,9 +101,10 @@ const MEANING_PHRASES: &[&str] = &[
 ];
 
 /// Attached or following words that give a number its size or unit, with the form a
-/// quantity reports. Upper-case `M` is million and lower-case `m` is metres, `Mb` is
-/// bits where `MB` is bytes, and `g` and `L` stand alone only in those cases, so these
-/// match case-sensitively; every other spelling matches in any case.
+/// quantity reports. Upper-case `M` is million and lower-case `m` is metres, SI prefixes
+/// (`mHz`/`MHz`, `mW`/`MW`, `mWh`/`MWh`, `mV`, `mA`), bit-vs-byte symbols (`Kb`/`KB`..`Pb`/`PB`,
+/// `Kib`/`KiB`..`Pib`/`PiB`, `bps`/`Bps`..`Tbps`/`TBps`), `g` and `L` match case-sensitively;
+/// every other spelling matches in any case.
 const QUANTITY_WORDS: &[(&[&str], &str)] = &[
     (&["k", "thousand"], "thousand"),
     (&["mn", "million", "millions"], "million"),
@@ -157,21 +158,21 @@ const QUANTITY_WORDS: &[(&[&str], &str)] = &[
     (&["gb", "gigabyte", "gigabytes"], "GB"),
     (&["tb", "terabyte", "terabytes"], "TB"),
     (&["pb", "petabyte", "petabytes"], "PB"),
-    (&["kib", "kibibyte", "kibibytes"], "KiB"),
-    (&["mib", "mebibyte", "mebibytes"], "MiB"),
-    (&["gib", "gibibyte", "gibibytes"], "GiB"),
-    (&["tib", "tebibyte", "tebibytes"], "TiB"),
-    (&["pib", "pebibyte", "pebibytes"], "PiB"),
+    (&["kibibyte", "kibibytes"], "KiB"),
+    (&["mebibyte", "mebibytes"], "MiB"),
+    (&["gibibyte", "gibibytes"], "GiB"),
+    (&["tebibyte", "tebibytes"], "TiB"),
+    (&["pebibyte", "pebibytes"], "PiB"),
+    (&["kibibit", "kibibits"], "Kib"),
+    (&["mebibit", "mebibits"], "Mib"),
+    (&["gibibit", "gibibits"], "Gib"),
+    (&["tebibit", "tebibits"], "Tib"),
+    (&["pebibit", "pebibits"], "Pib"),
     (&["kilobit", "kilobits"], "Kb"),
     (&["megabit", "megabits"], "Mb"),
     (&["gigabit", "gigabits"], "Gb"),
     (&["terabit", "terabits"], "Tb"),
     (&["petabit", "petabits"], "Pb"),
-    (&["bps"], "bps"),
-    (&["kbps"], "kbps"),
-    (&["mbps"], "Mbps"),
-    (&["gbps"], "Gbps"),
-    (&["tbps"], "Tbps"),
     (&["hz", "hertz"], "Hz"),
     (&["khz", "kilohertz"], "kHz"),
     (&["megahertz"], "MHz"),
@@ -813,6 +814,26 @@ fn quantity_word(word: &str) -> Option<&'static str> {
         "Gb" => return Some("Gb"),
         "Tb" => return Some("Tb"),
         "Pb" => return Some("Pb"),
+        "KiB" => return Some("KiB"),
+        "MiB" => return Some("MiB"),
+        "GiB" => return Some("GiB"),
+        "TiB" => return Some("TiB"),
+        "PiB" => return Some("PiB"),
+        "Kib" => return Some("Kib"),
+        "Mib" => return Some("Mib"),
+        "Gib" => return Some("Gib"),
+        "Tib" => return Some("Tib"),
+        "Pib" => return Some("Pib"),
+        "bps" => return Some("bps"),
+        "Bps" => return Some("Bps"),
+        "kbps" | "Kbps" => return Some("kbps"),
+        "kBps" | "KBps" => return Some("kBps"),
+        "Mbps" => return Some("Mbps"),
+        "MBps" => return Some("MBps"),
+        "Gbps" => return Some("Gbps"),
+        "GBps" => return Some("GBps"),
+        "Tbps" => return Some("Tbps"),
+        "TBps" => return Some("TBps"),
         "mW" => return Some("mW"),
         "MW" => return Some("MW"),
         "mHz" => return Some("mHz"),
@@ -2419,15 +2440,34 @@ Priya said.",
         assert!(quantities("10.e6Hz 10,e6Hz", &empty).is_empty());
         assert_eq!(numbers("10.e6Hz 10,e6Hz", &empty), vec!["10", "10"]);
 
-        // Case-sensitive SI prefixes distinguish billionfold unit changes (mHz/MHz, mWh/MWh).
+        // Case-sensitive SI prefixes and bit-vs-byte rates distinguish billionfold and 8x changes.
         for (original, edited) in [
             ("Oscillator drifts by 10mHz.", "Oscillator drifts by 10MHz."),
             ("Battery holds 50mWh.", "Battery holds 50MWh."),
             ("Draw was 2.5e-3mW.", "Draw was 2.5e-6mW."),
+            ("Draw was 2.5e-3mW.", "Draw was 2.5e-3MW."),
             ("Yield rose by 1e2%.", "Yield rose by 1e3%."),
+            ("Link runs at 20bps.", "Link runs at 20Bps."),
+            ("Link runs at 100kbps.", "Link runs at 100kBps."),
+            ("Link runs at 10Mbps.", "Link runs at 10MBps."),
+            ("Link runs at 50Gbps.", "Link runs at 50GBps."),
+            ("Link runs at 2Tbps.", "Link runs at 2TBps."),
+            ("Buffer holds 512Kib.", "Buffer holds 512KiB."),
+            ("Buffer holds 10Mib.", "Buffer holds 10MiB."),
         ] {
             let res = report(original, edited, false);
             assert!(res.dropped, "{original} -> {edited}: {:?}", res.lines);
         }
+        assert_eq!(
+            quantities("10Mbps 10MBps 100kbps 100kBps 10Mib 10MiB", &empty),
+            vec![
+                "10 Mbps", "10 MBps", "100 kbps", "100 kBps", "10 Mib", "10 MiB"
+            ]
+        );
+        let diff_res = crate::diff::report(
+            "Link runs at 10Mbps and 1e6Hz.\n",
+            "Link runs at 10MBps and 1e9Hz.\n",
+        );
+        assert!(diff_res.marked > 0, "{:?}", diff_res.lines);
     }
 }

@@ -20,12 +20,9 @@ Before drafting for a repository or a recurring venue, read 2 or 3 recent exampl
 - State a limit once, where it applies, in plain words ('The July pays are not checked yet').
 - Use headings only when the note runs past a screen. No closing summary that repeats the findings.
 
-## README
+## Structured documents (README, brief, guide, repository docs)
 
-- First sentence: what the tool does and for whom, in literal words.
-- Install and the first working command come before any feature list.
-- Feature bullets start with a verb and name a concrete capability. Cut verbless praise bullets.
-- State the licence in one plain sentence. No closing pitch.
+For briefs, setup or contributor guides, READMEs, `CONTRIBUTING.md`, `SECURITY.md` and status documents, read [structured-documents.md](structured-documents.md). It owns source authority, evidence-over-convention checks, prerequisites versus compatibility, length-range gates and per-document patterns.
 
 ## Chat answer
 

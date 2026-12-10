@@ -117,6 +117,9 @@ pub(super) const PLACEHOLDER_OPENERS: &[&str] = &[
     "[name here]",
     "[date here]",
     "[add ",
+    "[drafting note",
+    "[note to assistant",
+    "[note to the assistant",
 ];
 
 /// Architectural riddle filler common in verbose chat plans (`gates and seams`, etc.).

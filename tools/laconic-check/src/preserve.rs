@@ -824,15 +824,20 @@ fn quantity_word(word: &str) -> Option<&'static str> {
         "Gib" => return Some("Gib"),
         "Tib" => return Some("Tib"),
         "Pib" => return Some("Pib"),
+        "kib" => return Some("kib"),
+        "mib" => return Some("mib"),
+        "gib" => return Some("gib"),
+        "tib" => return Some("tib"),
+        "pib" => return Some("pib"),
         "bps" => return Some("bps"),
         "Bps" => return Some("Bps"),
         "kbps" | "Kbps" => return Some("kbps"),
         "kBps" | "KBps" => return Some("kBps"),
-        "Mbps" => return Some("Mbps"),
+        "Mbps" | "mbps" => return Some("Mbps"),
         "MBps" => return Some("MBps"),
-        "Gbps" => return Some("Gbps"),
+        "Gbps" | "gbps" => return Some("Gbps"),
         "GBps" => return Some("GBps"),
-        "Tbps" => return Some("Tbps"),
+        "Tbps" | "tbps" => return Some("Tbps"),
         "TBps" => return Some("TBps"),
         "mW" => return Some("mW"),
         "MW" => return Some("MW"),
@@ -2454,20 +2459,27 @@ Priya said.",
             ("Link runs at 2Tbps.", "Link runs at 2TBps."),
             ("Buffer holds 512Kib.", "Buffer holds 512KiB."),
             ("Buffer holds 10Mib.", "Buffer holds 10MiB."),
+            ("Link runs at 10gbps.", "Link runs at 10mbps."),
+            ("Cache holds 10gib.", "Cache holds 10mib."),
+            ("Cache holds 10mib.", "Cache holds 10MiB."),
         ] {
             let res = report(original, edited, false);
             assert!(res.dropped, "{original} -> {edited}: {:?}", res.lines);
         }
         assert_eq!(
-            quantities("10Mbps 10MBps 100kbps 100kBps 10Mib 10MiB", &empty),
+            quantities(
+                "10Mbps 10MBps 10gbps 100kbps 100kBps 10Mib 10MiB 10mib",
+                &empty
+            ),
             vec![
-                "10 Mbps", "10 MBps", "100 kbps", "100 kBps", "10 Mib", "10 MiB"
+                "10 Mbps", "10 MBps", "10 Gbps", "100 kbps", "100 kBps", "10 Mib", "10 MiB",
+                "10 mib"
             ]
         );
-        let diff_res = crate::diff::report(
-            "Link runs at 10Mbps and 1e6Hz.\n",
-            "Link runs at 10MBps and 1e9Hz.\n",
-        );
-        assert!(diff_res.marked > 0, "{:?}", diff_res.lines);
+        // Separate diff parity tests isolate unit-only and exponent-only changes.
+        let diff_unit = crate::diff::report("Link runs at 10Mbps.\n", "Link runs at 10MBps.\n");
+        assert!(diff_unit.marked > 0, "{:?}", diff_unit.lines);
+        let diff_exp = crate::diff::report("Clock runs at 1e6Hz.\n", "Clock runs at 1e9Hz.\n");
+        assert!(diff_exp.marked > 0, "{:?}", diff_exp.lines);
     }
 }

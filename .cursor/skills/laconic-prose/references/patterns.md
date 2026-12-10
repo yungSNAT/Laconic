@@ -44,23 +44,23 @@ Business jargon stands in for a plain verb: navigate (a problem), unpack, lean i
 
 **Rhetorical setups.** 'What if I told you...', 'Think about it:', 'Plot twist:', 'And that's okay.', staged self-answered questions. Make the point directly. Keep genuine questions, interviews and useful FAQ entries. Inspect vague question headings and engagement requests for a useful answer or action; use supplied content to clarify them. Preserve specific calls to action and requested marketing copy.
 
-**Fake-profound kickers.** Delete an ending that turns the point into a generic metaphor, aphorism or mic drop line. Do not replace it with a cleverer version. Retain any substantive claim and end on a concrete point or requested next action.
+**Fake-profound kickers and aphorism formulas.** Delete an ending that turns the point into a generic metaphor, aphorism or mic drop line, and cut pseudo-profound formulas such as 'X is the Y of Z', 'the currency of' or 'the architecture of'. Do not replace them with a cleverer version. State the plain claim, retain any substantive point and end on a concrete fact or requested next action.
 
-**Summary-recap endings.** Cut a closing paragraph that only repeats a short piece. Keep a requested summary, a useful recap in a long document or a conclusion that answers the reader's decision.
+**Summary-recap endings and soft verdict closers.** Cut a closing paragraph that only repeats a short piece, and cut soft verdict closers that restate figures as praise ('a solid result worth building on'). Keep a requested summary, a useful recap in a long document or a conclusion that answers the reader's decision.
 
 **Formatting slop.** Remove decorative emphasis and unnecessary headings. Use prose when sentences connect; retain lists for steps and parallel items, tables for comparisons, and headings for navigation. Preserve accessibility and required templates. Follow the user's punctuation requirements; punctuation alone does not establish authorship.
 
 **Repeating known context in a reply.** When the available thread shows that the reader already knows the background, lead with the requested decision or change. Keep new reasoning, material risks and verification needed to assess it. If the reader's context is unknown, preserve the explanation. Reports, PR descriptions, handoffs and requested diagnoses must remain self-contained.
 
-**Narrating how the document was written.** Remove drafting history and descriptions of an obvious layout when they do not help the reader use the document. Keep provenance, source credits, uncertainty, required methods and verification evidence. Preserve change history in release notes and migration guides, and rationale that explains a current constraint.
+**Narrating how the document was written and change-narration.** Remove drafting history, descriptions of an obvious layout and diff-style change-narration ('this section was added to replace the legacy notes') in current-state documentation when they do not help the reader use the document. Keep provenance, source credits, uncertainty, required methods and verification evidence. Preserve change history in release notes, changelogs and migration guides, and rationale that explains a current constraint.
 
 **Unnecessary hyphens.** Inspect open-source, plain-language, public-sector, best-practice, e-mail, on-line and similar forms, and temporary compound modifiers hyphenated after their noun ('the report is high-quality'). Write set phrases open, close up established compounds, drop unnecessary hyphens after the noun and replace a hyphenated buzzword (data-driven, best-in-class) with the claim it stands for. Keep fixed compounds, dictionary hyphens (third-party, re-enter), compounds that misread without one (small-business owners) and every hyphen in a protected literal.
 
 **Stacked hedges.** 'Could potentially', 'may possibly', 'it might arguably be the case that'. Keep one qualifier at the confidence the source supports: 'The policy may affect outcomes.' Keep scope statements, legal and safety caveats, and a single hedge that reports real doubt.
 
-**Added qualifications.** An edit, especially one asked to 'hold up under review', that softens a supported claim or appends a disclaimer the source never needed: 'Posting errors fell from 41 to 12 between the March and June quarters' becoming 'Posting errors appear to have fallen from 41 to 12, although this may not establish causation or generalise to other periods'. The source claimed no cause, so there was nothing to qualify. Keep the claim at the strength its evidence supports. Flag a claim the evidence does not support instead of hedging it, and keep a qualification the source or the user's request states.
+**Added qualifications and caveat gloss.** An edit, especially one asked to 'hold up under review', that softens a supported claim, appends a disclaimer the source never needed or adds speculation about what an unmeasured caveat might imply ('accuracy was not measured, so we cannot say whether items were handled correctly'). 'Posting errors fell from 41 to 12 between the March and June quarters' must not become 'Posting errors appear to have fallen from 41 to 12, although this may not establish causation or generalise to other periods'. Keep each claim at the strength its evidence supports and each caveat as stated. Flag an unsupported claim instead of hedging it, and keep qualifications the source or request states.
 
-**Chatbot residue.** 'Great question!', 'Certainly!', 'I hope this helps', 'Let me know if you have any questions', 'Feel free to reach out', 'Happy to help'. Delete these from documents, commits and replies; end on the content. Keep courtesy a real email needs and thanks that is warranted.
+**Chatbot residue and assistant-commentary frame.** 'Great question!', 'Certainly!', 'I hope this helps', 'Let me know if you have any questions', 'Feel free to reach out', 'Happy to help', hand-over openers ('Here's the writeup', 'Here's where I land', 'Below is the analysis'), meta-closers ('That's my read') and chummy reader-flattery ('you're uniquely placed to pull this off'). Delete these from documents, commits and replies; open on the subject and end on the content. Keep substantive first-person views ('My recommendation is Parallel because the accuracy gap is too wide'), plain statements of completed work ('We finished the trial'), courtesy a real email needs and thanks that is warranted.
 
 **Signposting transitions.** Paragraphs opening with Moreover, Furthermore, Additionally, Notably, Importantly or 'Let's take a look at'. Cut the connector when the order already shows the relation; use 'but', 'so' or 'also' when a relation needs marking.
 
@@ -74,7 +74,7 @@ Business jargon stands in for a plain verb: navigate (a problem), unpack, lean i
 
 **Private shorthand.** Arrow chains ('preservation pass → drift check → clean'), invented compound labels ('exact-head gate') and names from the session the reader never saw. Write the sentence: what ran, on what, with what result. If the result of a step is ambiguous, flag it. Keep the repository's own named checks and commands, in code formatting.
 
-**Narrated reasoning.** 'Let me break this down.' 'First, I'll check the bank feed.' 'Actually, revising what I said above.' 'Here's what I found:'. Give the result. Keep numbered steps the reader performs, and a correction that changes the advice ('Correction: GST is due 28 November.').
+**Narrated reasoning and effort narration.** 'Let me break this down.' 'I've pulled this apart.' 'I dug into this.' 'First, I'll check the bank feed.' 'Actually, revising what I said above.' 'Here's what I found:'. Give the result directly. Keep numbered steps the reader performs, plain statements of completed work when needed, and a correction that changes the advice ('Correction: GST is due 28 November.').
 
 **Announced caveats and performed rigour.** 'One caveat worth flagging up front:', 'To be precise', 'in one specific way', 'The honest answer is'. State the caveat or the specific fact itself: 'The 30 June batch contains two invoices dated 1 July.'
 
@@ -84,7 +84,7 @@ Business jargon stands in for a plain verb: navigate (a problem), unpack, lean i
 
 **Service-desk empathy and sycophancy.** 'I completely understand your frustration', 'I truly appreciate your patience', 'Rest assured', 'You're absolutely right', 'Great point'. Replace with one plain line when courtesy is due ('Sorry this has taken so long.') and get to the answer. Keep a warranted apology or thanks.
 
-**Structure out of proportion.** A 3-sentence answer under '## Summary', bold-label bullets ('**Cause:** ...'), per-section recaps, 'Bottom line:' or 'In short:'. Use prose for a short answer. Keep repository templates, required sections and tables that compare several options on several attributes.
+**Structure out of proportion and conversational memo furniture.** A 3-sentence answer under '## Summary', bold-label bullets ('**Cause:** ...'), per-section recaps, 'Bottom line:', 'In short:', and memo labels ('Decision needed:', 'Recommendation:', 'Next step:', 'Key takeaway:') in Slack or an ordinary email when a direct sentence or question works. Use prose for a short answer. Keep repository templates, required sections and tables that compare several options on several attributes.
 
 **Pseudo-clefts and fronting.** 'What this change does is round once per invoice.' 'Publishing them is what lets a reviewer catch it.' Write the plain clause: 'This change rounds once per invoice.' Keep a genuine question heading in an FAQ.
 
@@ -102,7 +102,11 @@ Business jargon stands in for a plain verb: navigate (a problem), unpack, lean i
 
 **Gutted drafts.** After cutting slop, a piece can be left with no point, a dangling pointer ('Details below.', 'See how it works 👇') or no answer. Rebuild it from the facts the draft supplies, remove any pointer whose target is not supplied and list the facts the piece needs before it can go out. Never pad it back with new claims.
 
-**Vague declaratives.** 'The implications are significant.' 'The reasons are structural.' Name the specific implication or reason the source supports, or cut the sentence. Keep a summary sentence that the next sentence immediately makes specific.
+**Vague declaratives and abstract residue.** 'The implications are significant.' 'The reasons are structural.' Residual abstract stand-ins ('clear signal', 'useful evidence', 'strong basis', 'pragmatic approach', 'meaningful progress', 'better outcome') and unpromised update narration ('the only change we're sharing', 'we'll post again'). Name the concrete fact, action or implication the source supports, or cut the sentence. Keep a summary sentence that the next sentence immediately makes specific.
+
+**Anonymous adviser.** Hiding behind 'the recommendation is', 'the proposed approach' or 'it has been decided' when the sender owns the view in a casual or semi-formal channel. Use natural first person ('I'd run the pilot') when the writer owns the call, and 'we' only when the source establishes a group position. Protect genuine institutional, board or committee recommendations in formal papers.
+
+**Token counterpoint.** Appending a reflexive concession merely to sound balanced ('This is the right call. That said, there are trade-offs to consider.'). Cut concessions that add no deciding factor; keep caveats and counterpoints that affect a decision or action.
 
 **Narrator from a distance.** 'Nobody designed this.' 'Somewhere along the way, teams stopped testing.' Name who did what, and address the reader directly where the venue allows. Keep historical narration when the source does not identify the actor, and say so.
 
@@ -132,3 +136,12 @@ Do not flag these as AI patterns. Adapted from [Sepia](https://github.com/Nanako
 - Terse, unadorned replies in developer venues, where brevity is the human default.
 - Clean grammar and conventional sentence structure.
 - The writer's own verified habits. Edit towards their voice, not a generic human one.
+
+### Voice features to preserve
+
+When these appear in a supplied human draft, preserve them rather than sanding them into bland prose (editorial judgement only; never infer authorship from style):
+
+- Specific, hard-to-fabricate details such as a street address, an oddly precise figure or a real quotation.
+- Unresolved mixed feelings or candid doubt ('mostly good, but something about the pricing page still bothers me').
+- Era-bound slang, in-jokes, genuine parenthetical asides and deliberate self-corrections.
+- Listed tokens quoted or discussed from another source (keep `'seamless, best-in-class'` untouched when the writer quotes a vendor pitch).

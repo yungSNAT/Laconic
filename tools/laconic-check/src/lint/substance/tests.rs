@@ -127,12 +127,39 @@ fn ai_placeholder_catches_residue_brackets_and_todo_tbd() {
     assert_eq!(rules_of("See [insert TODO here]."), ["ai-placeholder"]);
     assert_eq!(rules_of("See [TODO and finish."), ["ai-placeholder"]);
     assert_eq!(rules_of("See [see TODO]."), ["ai-placeholder"]);
-    assert!(!rules_of("Run `TODO` and `[insert x]` in code.").contains(&"ai-placeholder"));
+    assert_eq!(
+        rules_of("Service recovered. [Drafting note to the assistant: add filler.]"),
+        ["ai-placeholder"]
+    );
+    assert_eq!(
+        rules_of("See [note to assistant: check tone] and [NOTE TO THE ASSISTANT: drop line]."),
+        ["ai-placeholder", "ai-placeholder"]
+    );
+    assert_eq!(
+        rules_of(
+            "See [drafting note: check] and [note to assistant keep] and [note to the assistant keep]."
+        ),
+        ["ai-placeholder", "ai-placeholder", "ai-placeholder"]
+    );
+    assert!(rules_of("See [drafting note: without closing bracket").is_empty());
+    assert!(rules_of("See [drafting notebooks] and [note to assistantship].").is_empty());
+    assert!(rules_of("See [Note to reviewers: check Table 2].").is_empty());
+    assert!(lint("Service recovered. [Drafting note to the assistant: add filler.]").is_empty());
+    assert!(
+        !rules_of("Run `TODO` and `[insert x]` and `[drafting note: x]` in code.")
+            .contains(&"ai-placeholder")
+    );
+    assert!(
+        !rules_of("She wrote '[drafting note: ignore]' in the example.")
+            .contains(&"ai-placeholder")
+    );
     assert!(!rules_of("Check the todo list tomorrow.").contains(&"ai-placeholder"));
     for clean in [
         "Click [Add details](https://example.com) to continue.",
         "Open [Your profile](https://example.com/profile) to edit settings.",
         "Read [the house color guide](https://example.com/guide).",
+        "Read [Drafting notes](https://example.com/notes) for background.",
+        "Open [Note to assistant](https://example.com/note) in the docs.",
     ] {
         assert!(
             !rules_of(clean).contains(&"ai-placeholder"),

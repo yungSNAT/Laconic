@@ -101,9 +101,10 @@ const MEANING_PHRASES: &[&str] = &[
 ];
 
 /// Attached or following words that give a number its size or unit, with the form a
-/// quantity reports. Upper-case `M` is million and lower-case `m` is metres, `Mb` is
-/// bits where `MB` is bytes, and `g` and `L` stand alone only in those cases, so these
-/// match case-sensitively; every other spelling matches in any case.
+/// quantity reports. Upper-case `M` is million and lower-case `m` is metres, SI prefixes
+/// (`mHz`/`MHz`, `mW`/`MW`, `mWh`/`MWh`, `mV`, `mA`), bit-vs-byte symbols (`Kb`/`KB`..`Pb`/`PB`,
+/// `Kib`/`KiB`..`Pib`/`PiB`, `bps`/`Bps`..`Tbps`/`TBps`), `g` and `L` match case-sensitively;
+/// every other spelling matches in any case.
 const QUANTITY_WORDS: &[(&[&str], &str)] = &[
     (&["k", "thousand"], "thousand"),
     (&["mn", "million", "millions"], "million"),
@@ -146,6 +147,8 @@ const QUANTITY_WORDS: &[(&[&str], &str)] = &[
     (&["minute", "minutes", "min", "mins"], "minute"),
     (&["second", "seconds", "sec", "secs"], "second"),
     (&["ms", "millisecond", "milliseconds"], "ms"),
+    (&["ns", "nanosecond", "nanoseconds"], "ns"),
+    (&["µs", "μs", "microsecond", "microseconds"], "µs"),
     (&["day", "days"], "day"),
     (&["week", "weeks"], "week"),
     (&["month", "months"], "month"),
@@ -154,10 +157,41 @@ const QUANTITY_WORDS: &[(&[&str], &str)] = &[
     (&["mb", "megabyte", "megabytes"], "MB"),
     (&["gb", "gigabyte", "gigabytes"], "GB"),
     (&["tb", "terabyte", "terabytes"], "TB"),
+    (&["pb", "petabyte", "petabytes"], "PB"),
+    (&["kibibyte", "kibibytes"], "KiB"),
+    (&["mebibyte", "mebibytes"], "MiB"),
+    (&["gibibyte", "gibibytes"], "GiB"),
+    (&["tebibyte", "tebibytes"], "TiB"),
+    (&["pebibyte", "pebibytes"], "PiB"),
+    (&["kibibit", "kibibits"], "Kib"),
+    (&["mebibit", "mebibits"], "Mib"),
+    (&["gibibit", "gibibits"], "Gib"),
+    (&["tebibit", "tebibits"], "Tib"),
+    (&["pebibit", "pebibits"], "Pib"),
     (&["kilobit", "kilobits"], "Kb"),
     (&["megabit", "megabits"], "Mb"),
     (&["gigabit", "gigabits"], "Gb"),
     (&["terabit", "terabits"], "Tb"),
+    (&["petabit", "petabits"], "Pb"),
+    (&["hz", "hertz"], "Hz"),
+    (&["khz", "kilohertz"], "kHz"),
+    (&["megahertz"], "MHz"),
+    (&["millihertz"], "mHz"),
+    (&["ghz", "gigahertz"], "GHz"),
+    (&["kw", "kilowatt", "kilowatts"], "kW"),
+    (&["megawatt", "megawatts"], "MW"),
+    (&["milliwatt", "milliwatts"], "mW"),
+    (&["kwh", "kilowatt-hour", "kilowatt-hours"], "kWh"),
+    (&["megawatt-hour", "megawatt-hours"], "MWh"),
+    (&["milliwatt-hour", "milliwatt-hours"], "mWh"),
+    (&["millivolt", "millivolts"], "mV"),
+    (
+        &["milliamp", "milliamps", "milliampere", "milliamperes"],
+        "mA",
+    ),
+    (&["px", "pixel", "pixels"], "px"),
+    (&["dpi"], "dpi"),
+    (&["fps"], "fps"),
 ];
 
 const MONTHS: &[(&[&str], &str)] = &[
@@ -549,23 +583,75 @@ fn dedup(mut v: Vec<String>) -> Vec<String> {
     v
 }
 
-/// A number's value, so a required edit such as 1000 to 1,000 is not a change. Only
-/// commas that group thousands go; '1,2,3' stays a list. A sign or currency stays.
+/// A number's value, so a required edit such as 1000 to 1,000 or 1E+6 to 1e6 is not a change.
+/// Only commas that group thousands go; '1,2,3' stays a list. A sign or currency stays.
 fn number_value(token: &str) -> String {
     let digits = token.find(|c: char| c.is_ascii_digit()).unwrap_or(0);
     let (prefix, token) = token.split_at(digits);
-    let whole = token
+    let (mantissa, exp) = match token.find(['e', 'E']) {
+        Some(at) => {
+            let exp_raw = &token[at + 1..];
+            let exp_norm = exp_raw.replace('\u{2212}', "-");
+            let exp_norm = exp_norm.strip_prefix('+').unwrap_or(&exp_norm);
+            (&token[..at], format!("e{exp_norm}"))
+        }
+        None => (token, String::new()),
+    };
+    let whole = mantissa
         .split('.')
         .next()
-        .unwrap_or(token)
+        .unwrap_or(mantissa)
         .trim_end_matches('%');
     let mut groups = whole.split(',');
     let first_fits = groups.next().is_some_and(|g| (1..=3).contains(&g.len()));
     if whole.contains(',') && first_fits && groups.all(|g| g.len() == 3) {
-        format!("{prefix}{}", token.replace(',', ""))
+        format!("{prefix}{}{exp}", mantissa.replace(',', ""))
     } else {
-        format!("{prefix}{token}")
+        format!("{prefix}{mantissa}{exp}")
     }
+}
+
+/// End char index of a numeric span starting at `start`: digits, commas and dots (plus `%` when
+/// `allow_percent`), followed by an optional scientific exponent only when the mantissa ends in an
+/// ASCII digit (plus optional trailing `%` when `allow_percent`).
+fn numeric_span_end(chars: &[char], start: usize, allow_percent: bool) -> usize {
+    let mut j = start;
+    while j < chars.len()
+        && (chars[j].is_ascii_digit()
+            || matches!(chars[j], ',' | '.')
+            || (allow_percent && chars[j] == '%'))
+    {
+        j += 1;
+    }
+    if j > start && chars[j - 1].is_ascii_digit() {
+        let exp_len = scientific_exponent_len(chars, j);
+        if exp_len > 0 {
+            j += exp_len;
+            if allow_percent && chars.get(j) == Some(&'%') {
+                j += 1;
+            }
+        }
+    }
+    j
+}
+
+/// Length of an optional scientific-notation exponent (`[eE][+-−]?[0-9]+`) starting at `pos`.
+fn scientific_exponent_len(chars: &[char], pos: usize) -> usize {
+    if !chars.get(pos).is_some_and(|c| matches!(c, 'e' | 'E')) {
+        return 0;
+    }
+    let mut k = pos + 1;
+    if chars
+        .get(k)
+        .is_some_and(|c| matches!(c, '+' | '-' | '\u{2212}'))
+    {
+        k += 1;
+    }
+    let digit_start = k;
+    while chars.get(k).is_some_and(char::is_ascii_digit) {
+        k += 1;
+    }
+    if k > digit_start { k - pos } else { 0 }
 }
 
 /// A number's value without its sign or currency.
@@ -665,9 +751,9 @@ fn quantity_at(
     let body = tokens
         .get(i)?
         .trim_start_matches(|c: char| !c.is_alphanumeric());
-    let end = body
-        .find(|c: char| !(c.is_ascii_digit() || matches!(c, ',' | '.')))
-        .unwrap_or(body.len());
+    let body_chars: Vec<char> = body.chars().collect();
+    let end_chars = numeric_span_end(&body_chars, 0, false);
+    let end: usize = body_chars[..end_chars].iter().map(|c| c.len_utf8()).sum();
     let (value, attached) = body.split_at(end);
     let (value, attached) = if value.is_empty() {
         let word = body
@@ -682,10 +768,10 @@ fn quantity_at(
     };
     let bare = value.trim_end_matches(['.', ',']);
     let unit = attached.trim_start_matches('-');
-    let word = if !unit
+    let is_attached = !unit
         .trim_end_matches(|c: char| !c.is_alphanumeric())
-        .is_empty()
-    {
+        .is_empty();
+    let word = if is_attached {
         unit
     } else if value.len() == bare.len() && matches!(attached, "" | "-") {
         let next = tokens.get(i + 1)?;
@@ -710,20 +796,31 @@ fn quantity_at(
     let word = word.trim_end_matches(|c: char| !c.is_alphanumeric());
     let pound = matches!(word.to_lowercase().as_str(), "pound" | "pounds");
     let money = pound && pounds.contains(&number_value(bare));
-    let unit = quantity_word(word).filter(|_| !money)?;
+    let unit = if is_attached && word == "us" {
+        Some("µs")
+    } else {
+        quantity_word(word)
+    }
+    .filter(|_| !money)?;
     Some((number_value(bare), unit))
 }
 
 fn quantity_word(word: &str) -> Option<&'static str> {
+    const CASE_SENSITIVE_UNITS: &[&str] = &[
+        "m", "Kb", "Mb", "Gb", "Tb", "Pb", "KiB", "MiB", "GiB", "TiB", "PiB", "Kib", "Mib", "Gib",
+        "Tib", "Pib", "kib", "mib", "gib", "tib", "pib", "bps", "Bps", "MBps", "GBps", "TBps",
+        "mW", "MW", "mHz", "MHz", "mWh", "MWh", "mV", "mA", "g", "L",
+    ];
+    if let Some(&u) = CASE_SENSITIVE_UNITS.iter().find(|&&u| u == word) {
+        return Some(u);
+    }
     match word {
         "M" => return Some("million"),
-        "m" => return Some("m"),
-        "Kb" => return Some("Kb"),
-        "Mb" => return Some("Mb"),
-        "Gb" => return Some("Gb"),
-        "Tb" => return Some("Tb"),
-        "g" => return Some("g"),
-        "L" => return Some("L"),
+        "kbps" | "Kbps" => return Some("kbps"),
+        "kBps" | "KBps" => return Some("kBps"),
+        "Mbps" | "mbps" => return Some("Mbps"),
+        "Gbps" | "gbps" => return Some("Gbps"),
+        "Tbps" | "tbps" => return Some("Tbps"),
         _ => {}
     }
     let lower = word.to_lowercase();
@@ -826,12 +923,7 @@ fn numbers(text: &str, pounds: &HashSet<String>) -> Vec<String> {
     while i < chars.len() {
         let starts = chars[i].is_ascii_digit() && (i == 0 || !chars[i - 1].is_alphanumeric());
         if starts {
-            let mut j = i;
-            while j < chars.len()
-                && (chars[j].is_ascii_digit() || matches!(chars[j], ',' | '.' | '%'))
-            {
-                j += 1;
-            }
+            let mut j = numeric_span_end(&chars, i, true);
             let mut token: String = chars[i..j]
                 .iter()
                 .collect::<String>()
@@ -2245,5 +2337,122 @@ Priya said.",
                 .contains(&"check added name: Jane Smith".to_string())
         );
         assert!(!report.dropped && !report.added);
+    }
+
+    #[test]
+    fn scientific_figures_and_technical_units_are_preserved() {
+        // Changed exponent is caught, whilst harmless casing/sign normalisation passes.
+        let changed_exp = report(
+            "The threshold is 1e6 samples at 2.5e-3 mW.",
+            "The threshold is 1e9 samples at 2.5e-3 mW.",
+            false,
+        );
+        assert!(changed_exp.dropped, "{:?}", changed_exp.lines);
+        assert!(
+            changed_exp.lines.iter().any(|l| l.contains("1e6")),
+            "{:?}",
+            changed_exp.lines
+        );
+
+        let normalised = report(
+            "Peak load reached 1E+6 samples and 2.5e\u{2212}3 mW.",
+            "Peak load reached 1e6 samples and 2.5e-3 mW.",
+            false,
+        );
+        assert!(
+            !normalised.dropped && !normalised.added,
+            "{:?}",
+            normalised.lines
+        );
+
+        // Attached technical units catch unit-only changes (KiB vs MiB, ns vs µs, mW vs MW, GHz vs MHz).
+        for (original, edited) in [
+            ("Cache limit is 512KiB.", "Cache limit is 512MiB."),
+            ("Latency stayed under 250ns.", "Latency stayed under 250µs."),
+            ("Clock speed is 3.2GHz.", "Clock speed is 3.2MHz."),
+            ("Draw was 50mW.", "Draw was 50MW."),
+            ("Throughput hit 10Gbps.", "Throughput hit 10Mbps."),
+            ("Output is 1.5e6Hz.", "Output is 1.5e6kHz."),
+            ("Canvas is 1920px at 60fps.", "Canvas is 1920dpi at 60fps."),
+        ] {
+            let res = report(original, edited, false);
+            assert!(res.dropped, "{original} -> {edited}: {:?}", res.lines);
+        }
+
+        // Equivalent spellings of the same technical unit are not flagged.
+        let same_unit = report(
+            "Latency stayed under 250 microseconds and 512 kibibytes.",
+            "Latency stayed under 250µs and 512KiB.",
+            false,
+        );
+        assert!(
+            !same_unit.dropped && !same_unit.added,
+            "{:?}",
+            same_unit.lines
+        );
+
+        // Attached lowercase 'us' is microseconds, whilst standalone 'US' / 'us' is not.
+        let attached_us = report("Latency was 250us.", "Latency was 250µs.", false);
+        assert!(
+            !attached_us.dropped && !attached_us.added,
+            "{:?}",
+            attached_us.lines
+        );
+        for (original, edited) in [
+            ("Give 10 US states.", "Give 10 states."),
+            ("Tell 2 us citizens.", "Tell 2 citizens."),
+        ] {
+            let prose_us = report(original, edited, false);
+            assert!(
+                !prose_us.dropped,
+                "{original} -> {edited}: {:?}",
+                prose_us.lines
+            );
+        }
+
+        // A trailing decimal point or comma before 'e' is not scientific notation, even with a unit.
+        let dot_e = report("See item 10.e6 here.", "See item 10 here.", false);
+        assert!(!dot_e.dropped, "{:?}", dot_e.lines);
+        let empty = HashSet::new();
+        assert!(quantities("10.e6Hz 10,e6Hz", &empty).is_empty());
+        assert_eq!(numbers("10.e6Hz 10,e6Hz", &empty), vec!["10", "10"]);
+
+        // Case-sensitive SI prefixes and bit-vs-byte rates distinguish billionfold and 8x changes.
+        for (original, edited) in [
+            ("Oscillator drifts by 10mHz.", "Oscillator drifts by 10MHz."),
+            ("Battery holds 50mWh.", "Battery holds 50MWh."),
+            ("Draw was 2.5e-3mW.", "Draw was 2.5e-6mW."),
+            ("Draw was 2.5e-3mW.", "Draw was 2.5e-3MW."),
+            ("Yield rose by 1e2%.", "Yield rose by 1e3%."),
+            ("Link runs at 20bps.", "Link runs at 20Bps."),
+            ("Link runs at 100kbps.", "Link runs at 100kBps."),
+            ("Link runs at 10Mbps.", "Link runs at 10MBps."),
+            ("Link runs at 50Gbps.", "Link runs at 50GBps."),
+            ("Link runs at 2Tbps.", "Link runs at 2TBps."),
+            ("Buffer holds 512Kib.", "Buffer holds 512KiB."),
+            ("Buffer holds 10Mib.", "Buffer holds 10MiB."),
+            ("Link runs at 10gbps.", "Link runs at 10mbps."),
+            ("Cache holds 10gib.", "Cache holds 10mib."),
+            ("Cache holds 10mib.", "Cache holds 10MiB."),
+        ] {
+            let res = report(original, edited, false);
+            assert!(res.dropped, "{original} -> {edited}: {:?}", res.lines);
+        }
+        assert_eq!(
+            quantities(
+                "10Mbps 10MBps 10gbps 100kbps 100kBps 10Mib 10MiB 10mib 1Tib 2Pib 3kib 4tib 5pib 6mV 7mA 8Kbps 9KBps 1Tbps 2TBps",
+                &empty
+            ),
+            vec![
+                "10 Mbps", "10 MBps", "10 Gbps", "100 kbps", "100 kBps", "10 Mib", "10 MiB",
+                "10 mib", "1 Tib", "2 Pib", "3 kib", "4 tib", "5 pib", "6 mV", "7 mA", "8 kbps",
+                "9 kBps", "1 Tbps", "2 TBps"
+            ]
+        );
+        // Separate diff parity tests isolate unit-only and exponent-only changes.
+        let diff_unit = crate::diff::report("Link runs at 10Mbps.\n", "Link runs at 10MBps.\n");
+        assert!(diff_unit.marked > 0, "{:?}", diff_unit.lines);
+        let diff_exp = crate::diff::report("Clock runs at 1e6Hz.\n", "Clock runs at 1e9Hz.\n");
+        assert!(diff_exp.marked > 0, "{:?}", diff_exp.lines);
     }
 }

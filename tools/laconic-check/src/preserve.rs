@@ -147,7 +147,7 @@ const QUANTITY_WORDS: &[(&[&str], &str)] = &[
     (&["second", "seconds", "sec", "secs"], "second"),
     (&["ms", "millisecond", "milliseconds"], "ms"),
     (&["ns", "nanosecond", "nanoseconds"], "ns"),
-    (&["us", "µs", "μs", "microsecond", "microseconds"], "µs"),
+    (&["µs", "μs", "microsecond", "microseconds"], "µs"),
     (&["day", "days"], "day"),
     (&["week", "weeks"], "week"),
     (&["month", "months"], "month"),
@@ -751,10 +751,10 @@ fn quantity_at(
     };
     let bare = value.trim_end_matches(['.', ',']);
     let unit = attached.trim_start_matches('-');
-    let word = if !unit
+    let is_attached = !unit
         .trim_end_matches(|c: char| !c.is_alphanumeric())
-        .is_empty()
-    {
+        .is_empty();
+    let word = if is_attached {
         unit
     } else if value.len() == bare.len() && matches!(attached, "" | "-") {
         let next = tokens.get(i + 1)?;
@@ -779,7 +779,12 @@ fn quantity_at(
     let word = word.trim_end_matches(|c: char| !c.is_alphanumeric());
     let pound = matches!(word.to_lowercase().as_str(), "pound" | "pounds");
     let money = pound && pounds.contains(&number_value(bare));
-    let unit = quantity_word(word).filter(|_| !money)?;
+    let unit = if is_attached && word == "us" {
+        Some("µs")
+    } else {
+        quantity_word(word)
+    }
+    .filter(|_| !money)?;
     Some((number_value(bare), unit))
 }
 
@@ -906,8 +911,14 @@ fn numbers(text: &str, pounds: &HashSet<String>) -> Vec<String> {
             {
                 j += 1;
             }
-            if j > i && chars[j - 1] != '%' {
-                j += scientific_exponent_len(&chars, j);
+            if j > i && chars[j - 1].is_ascii_digit() {
+                let exp_len = scientific_exponent_len(&chars, j);
+                if exp_len > 0 {
+                    j += exp_len;
+                    if chars.get(j) == Some(&'%') {
+                        j += 1;
+                    }
+                }
             }
             let mut token: String = chars[i..j]
                 .iter()
@@ -2375,5 +2386,28 @@ Priya said.",
             "{:?}",
             same_unit.lines
         );
+
+        // Attached lowercase 'us' is microseconds, whilst standalone 'US' / 'us' is not.
+        let attached_us = report("Latency was 250us.", "Latency was 250µs.", false);
+        assert!(
+            !attached_us.dropped && !attached_us.added,
+            "{:?}",
+            attached_us.lines
+        );
+        for (original, edited) in [
+            ("Give 10 US states.", "Give 10 states."),
+            ("Tell 2 us citizens.", "Tell 2 citizens."),
+        ] {
+            let prose_us = report(original, edited, false);
+            assert!(
+                !prose_us.dropped,
+                "{original} -> {edited}: {:?}",
+                prose_us.lines
+            );
+        }
+
+        // A trailing decimal point before 'e' is not scientific notation.
+        let dot_e = report("See item 10.e6 here.", "See item 10 here.", false);
+        assert!(!dot_e.dropped, "{:?}", dot_e.lines);
     }
 }

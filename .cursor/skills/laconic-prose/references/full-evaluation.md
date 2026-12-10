@@ -39,4 +39,4 @@ Apply this entire checklist to audits, long documents and edits to a human write
 3. For a standalone edit, is the full draft returned with brief changes unless text-only output was requested? For embedded or file use, does delivery follow the surrounding task?
 4. Were clarification questions limited to information required for a useful result?
 5. Were credentials, tokens, keys and private personal values replaced with placeholders in every quoted span?
-6. Did any explicit word range or limit pass by actual count without exposing the count, and was any starved minimum handled honestly without padding or narrating the shortfall inside the deliverable?
+6. Did any explicit word range or limit pass by actual count without exposing the count unless requested, or was an honestly unmet minimum handled as an authorised outcome (asking for more material in a live turn, or delivering at the honest length in an unattended run) without padding or narrating the shortfall inside the deliverable?

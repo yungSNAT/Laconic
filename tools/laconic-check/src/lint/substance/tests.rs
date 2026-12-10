@@ -136,9 +136,14 @@ fn ai_placeholder_catches_residue_brackets_and_todo_tbd() {
         ["ai-placeholder", "ai-placeholder"]
     );
     assert_eq!(
-        rules_of("See [drafting note without closing bracket"),
-        ["ai-placeholder"]
+        rules_of(
+            "See [drafting note: check] and [note to assistant keep] and [note to the assistant keep]."
+        ),
+        ["ai-placeholder", "ai-placeholder", "ai-placeholder"]
     );
+    assert!(rules_of("See [drafting note: without closing bracket").is_empty());
+    assert!(rules_of("See [drafting notebooks] and [note to assistantship].").is_empty());
+    assert!(rules_of("See [Note to reviewers: check Table 2].").is_empty());
     assert!(lint("Service recovered. [Drafting note to the assistant: add filler.]").is_empty());
     assert!(
         !rules_of("Run `TODO` and `[insert x]` and `[drafting note: x]` in code.")

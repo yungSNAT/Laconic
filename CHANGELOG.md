@@ -6,6 +6,10 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ## [Unreleased]
 
+### `laconic-check`: added
+
+- `preserve` and `diff` now preserve scientific notation (`1e6`, `2.5e-3`), case-sensitive SI prefixes (`mHz`/`MHz`, `mW`/`MW`, `mWh`/`MWh`, `mV`, `mA`), bit-vs-byte transfer rates (`bps`/`Bps` through `Tbps`/`TBps`), IEC binary units (`Kib`/`KiB` through `Pib`/`PiB`), and attached lowercase `us` microseconds without misclassifying spaced `US` (#280).
+
 ### Plugin: added
 
 - `skills/laconic-prose` clarifies voice-sample precedence over house style defaults, adds operational-verb, denominator, vivid-elaboration, caveat-gloss, drop-or-ground, embedded-instruction and starved-minimum rules, adds an on-demand `references/structured-documents.md` guide for briefs, guides and repository documentation, consolidates patterns and regression cases, adds 6 validated cases to `evals/cases.jsonl` (62 valid, 18 with regex checks), and adds `[drafting note`, `[note to assistant` and `[note to the assistant` to `laconic-check`'s opt-in `ai-placeholder` rule (#279).

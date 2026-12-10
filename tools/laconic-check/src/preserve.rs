@@ -806,49 +806,21 @@ fn quantity_at(
 }
 
 fn quantity_word(word: &str) -> Option<&'static str> {
+    const CASE_SENSITIVE_UNITS: &[&str] = &[
+        "m", "Kb", "Mb", "Gb", "Tb", "Pb", "KiB", "MiB", "GiB", "TiB", "PiB", "Kib", "Mib", "Gib",
+        "Tib", "Pib", "kib", "mib", "gib", "tib", "pib", "bps", "Bps", "MBps", "GBps", "TBps",
+        "mW", "MW", "mHz", "MHz", "mWh", "MWh", "mV", "mA", "g", "L",
+    ];
+    if let Some(&u) = CASE_SENSITIVE_UNITS.iter().find(|&&u| u == word) {
+        return Some(u);
+    }
     match word {
         "M" => return Some("million"),
-        "m" => return Some("m"),
-        "Kb" => return Some("Kb"),
-        "Mb" => return Some("Mb"),
-        "Gb" => return Some("Gb"),
-        "Tb" => return Some("Tb"),
-        "Pb" => return Some("Pb"),
-        "KiB" => return Some("KiB"),
-        "MiB" => return Some("MiB"),
-        "GiB" => return Some("GiB"),
-        "TiB" => return Some("TiB"),
-        "PiB" => return Some("PiB"),
-        "Kib" => return Some("Kib"),
-        "Mib" => return Some("Mib"),
-        "Gib" => return Some("Gib"),
-        "Tib" => return Some("Tib"),
-        "Pib" => return Some("Pib"),
-        "kib" => return Some("kib"),
-        "mib" => return Some("mib"),
-        "gib" => return Some("gib"),
-        "tib" => return Some("tib"),
-        "pib" => return Some("pib"),
-        "bps" => return Some("bps"),
-        "Bps" => return Some("Bps"),
         "kbps" | "Kbps" => return Some("kbps"),
         "kBps" | "KBps" => return Some("kBps"),
         "Mbps" | "mbps" => return Some("Mbps"),
-        "MBps" => return Some("MBps"),
         "Gbps" | "gbps" => return Some("Gbps"),
-        "GBps" => return Some("GBps"),
         "Tbps" | "tbps" => return Some("Tbps"),
-        "TBps" => return Some("TBps"),
-        "mW" => return Some("mW"),
-        "MW" => return Some("MW"),
-        "mHz" => return Some("mHz"),
-        "MHz" => return Some("MHz"),
-        "mWh" => return Some("mWh"),
-        "MWh" => return Some("MWh"),
-        "mV" => return Some("mV"),
-        "mA" => return Some("mA"),
-        "g" => return Some("g"),
-        "L" => return Some("L"),
         _ => {}
     }
     let lower = word.to_lowercase();
@@ -2468,12 +2440,13 @@ Priya said.",
         }
         assert_eq!(
             quantities(
-                "10Mbps 10MBps 10gbps 100kbps 100kBps 10Mib 10MiB 10mib",
+                "10Mbps 10MBps 10gbps 100kbps 100kBps 10Mib 10MiB 10mib 1Tib 2Pib 3kib 4tib 5pib 6mV 7mA 8Kbps 9KBps 1Tbps 2TBps",
                 &empty
             ),
             vec![
                 "10 Mbps", "10 MBps", "10 Gbps", "100 kbps", "100 kBps", "10 Mib", "10 MiB",
-                "10 mib"
+                "10 mib", "1 Tib", "2 Pib", "3 kib", "4 tib", "5 pib", "6 mV", "7 mA", "8 kbps",
+                "9 kBps", "1 Tbps", "2 TBps"
             ]
         );
         // Separate diff parity tests isolate unit-only and exponent-only changes.

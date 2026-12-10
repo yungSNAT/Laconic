@@ -174,13 +174,15 @@ const QUANTITY_WORDS: &[(&[&str], &str)] = &[
     (&["tbps"], "Tbps"),
     (&["hz", "hertz"], "Hz"),
     (&["khz", "kilohertz"], "kHz"),
-    (&["mhz", "megahertz"], "MHz"),
+    (&["megahertz"], "MHz"),
+    (&["millihertz"], "mHz"),
     (&["ghz", "gigahertz"], "GHz"),
     (&["kw", "kilowatt", "kilowatts"], "kW"),
     (&["megawatt", "megawatts"], "MW"),
     (&["milliwatt", "milliwatts"], "mW"),
     (&["kwh", "kilowatt-hour", "kilowatt-hours"], "kWh"),
-    (&["mwh", "megawatt-hour", "megawatt-hours"], "MWh"),
+    (&["megawatt-hour", "megawatt-hours"], "MWh"),
+    (&["milliwatt-hour", "milliwatt-hours"], "mWh"),
     (&["millivolt", "millivolts"], "mV"),
     (
         &["milliamp", "milliamps", "milliampere", "milliamperes"],
@@ -608,6 +610,30 @@ fn number_value(token: &str) -> String {
     }
 }
 
+/// End char index of a numeric span starting at `start`: digits, commas and dots (plus `%` when
+/// `allow_percent`), followed by an optional scientific exponent only when the mantissa ends in an
+/// ASCII digit (plus optional trailing `%` when `allow_percent`).
+fn numeric_span_end(chars: &[char], start: usize, allow_percent: bool) -> usize {
+    let mut j = start;
+    while j < chars.len()
+        && (chars[j].is_ascii_digit()
+            || matches!(chars[j], ',' | '.')
+            || (allow_percent && chars[j] == '%'))
+    {
+        j += 1;
+    }
+    if j > start && chars[j - 1].is_ascii_digit() {
+        let exp_len = scientific_exponent_len(chars, j);
+        if exp_len > 0 {
+            j += exp_len;
+            if allow_percent && chars.get(j) == Some(&'%') {
+                j += 1;
+            }
+        }
+    }
+    j
+}
+
 /// Length of an optional scientific-notation exponent (`[eE][+-−]?[0-9]+`) starting at `pos`.
 fn scientific_exponent_len(chars: &[char], pos: usize) -> usize {
     if !chars.get(pos).is_some_and(|c| matches!(c, 'e' | 'E')) {
@@ -724,19 +750,9 @@ fn quantity_at(
     let body = tokens
         .get(i)?
         .trim_start_matches(|c: char| !c.is_alphanumeric());
-    let mut end = body
-        .find(|c: char| !(c.is_ascii_digit() || matches!(c, ',' | '.')))
-        .unwrap_or(body.len());
-    if end > 0 && end < body.len() {
-        let rest_chars: Vec<char> = body[end..].chars().collect();
-        let exp_chars = scientific_exponent_len(&rest_chars, 0);
-        if exp_chars > 0 {
-            end += rest_chars[..exp_chars]
-                .iter()
-                .map(|c| c.len_utf8())
-                .sum::<usize>();
-        }
-    }
+    let body_chars: Vec<char> = body.chars().collect();
+    let end_chars = numeric_span_end(&body_chars, 0, false);
+    let end: usize = body_chars[..end_chars].iter().map(|c| c.len_utf8()).sum();
     let (value, attached) = body.split_at(end);
     let (value, attached) = if value.is_empty() {
         let word = body
@@ -799,6 +815,10 @@ fn quantity_word(word: &str) -> Option<&'static str> {
         "Pb" => return Some("Pb"),
         "mW" => return Some("mW"),
         "MW" => return Some("MW"),
+        "mHz" => return Some("mHz"),
+        "MHz" => return Some("MHz"),
+        "mWh" => return Some("mWh"),
+        "MWh" => return Some("MWh"),
         "mV" => return Some("mV"),
         "mA" => return Some("mA"),
         "g" => return Some("g"),
@@ -905,21 +925,7 @@ fn numbers(text: &str, pounds: &HashSet<String>) -> Vec<String> {
     while i < chars.len() {
         let starts = chars[i].is_ascii_digit() && (i == 0 || !chars[i - 1].is_alphanumeric());
         if starts {
-            let mut j = i;
-            while j < chars.len()
-                && (chars[j].is_ascii_digit() || matches!(chars[j], ',' | '.' | '%'))
-            {
-                j += 1;
-            }
-            if j > i && chars[j - 1].is_ascii_digit() {
-                let exp_len = scientific_exponent_len(&chars, j);
-                if exp_len > 0 {
-                    j += exp_len;
-                    if chars.get(j) == Some(&'%') {
-                        j += 1;
-                    }
-                }
-            }
+            let mut j = numeric_span_end(&chars, i, true);
             let mut token: String = chars[i..j]
                 .iter()
                 .collect::<String>()
@@ -2406,8 +2412,22 @@ Priya said.",
             );
         }
 
-        // A trailing decimal point before 'e' is not scientific notation.
+        // A trailing decimal point or comma before 'e' is not scientific notation, even with a unit.
         let dot_e = report("See item 10.e6 here.", "See item 10 here.", false);
         assert!(!dot_e.dropped, "{:?}", dot_e.lines);
+        let empty = HashSet::new();
+        assert!(quantities("10.e6Hz 10,e6Hz", &empty).is_empty());
+        assert_eq!(numbers("10.e6Hz 10,e6Hz", &empty), vec!["10", "10"]);
+
+        // Case-sensitive SI prefixes distinguish billionfold unit changes (mHz/MHz, mWh/MWh).
+        for (original, edited) in [
+            ("Oscillator drifts by 10mHz.", "Oscillator drifts by 10MHz."),
+            ("Battery holds 50mWh.", "Battery holds 50MWh."),
+            ("Draw was 2.5e-3mW.", "Draw was 2.5e-6mW."),
+            ("Yield rose by 1e2%.", "Yield rose by 1e3%."),
+        ] {
+            let res = report(original, edited, false);
+            assert!(res.dropped, "{original} -> {edited}: {:?}", res.lines);
+        }
     }
 }

@@ -230,6 +230,8 @@ Homebrew 포뮬러와 winget 매니페스트는 탭과 winget 카탈로그용으
 cargo run --quiet --locked --manifest-path tools/laconic-evals/Cargo.toml -- lint-speed
 ```
 
+2026년 12월 12일 Linux x86-64에서 `laconic-check` 0.9.0을 Laconic이 생성한 `vale/Laconic` 규칙 팩을 실행하는 Vale v3.30.0과 추적된 Markdown 파일 65개(2,191,083바이트)로 직접 비교했습니다. `laconic-check`는 바이너리가 21.1x 작고(1,499,960 대 31,711,392바이트), 콜드 `--version`이 13.8x 빠르며(6.612 대 91.510 ms; 피크 RSS 1,672 대 29,284 KiB), 일치 규칙 기준 65개 파일 검사가 8.1x 빠르고(1.196 대 9.717 s), 피크 RSS를 90.0x 적게 사용했습니다(2,976 대 267,952 KiB). 방법, 체크섬, 주의 사항은 [docs/lint-speed-benchmark.md](docs/lint-speed-benchmark.md)를 참고하십시오.
+
 `lint`를 CI나 pre-commit 훅의 관문으로 쓸 때, 다음 옵션이 무엇을 보고하고 무엇을 실패시킬지 정합니다.
 
 | 옵션 | 효과 |

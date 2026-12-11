@@ -230,6 +230,8 @@ El 6 de diciembre de 2026, `laconic-evals lint-speed` cronometró `lint` sobre l
 cargo run --quiet --locked --manifest-path tools/laconic-evals/Cargo.toml -- lint-speed
 ```
 
+El 12 de diciembre de 2026, `laconic-check` 0.9.0 se comparó frente a Vale v3.30.0 ejecutando el paquete de reglas `vale/Laconic` generado por Laconic sobre los 65 archivos Markdown seguidos (2,191,083 bytes) en Linux x86-64: `laconic-check` fue 21.1x más pequeño (1,499,960 frente a 31,711,392 bytes), 13.8x más rápido en `--version` en frío (6.612 frente a 91.510 ms; 1,672 frente a 29,284 KiB de RSS máximo), 8.1x más rápido al revisar el corpus de 65 archivos con reglas emparejadas (1.196 frente a 9.717 s) y usó 90.0x menos RSS máximo (2,976 frente a 267,952 KiB). Consulte [docs/lint-speed-benchmark.md](docs/lint-speed-benchmark.md) para el método, las sumas de comprobación y las salvedades.
+
 Para usar `lint` como filtro en CI o en un hook de pre-commit, estas opciones fijan qué informa y qué falla:
 
 | Opción | Efecto |

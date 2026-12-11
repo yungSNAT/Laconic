@@ -230,6 +230,8 @@ Homebrew 配方和 winget 清单是为 tap 和 winget 目录附上的，但 tap 
 cargo run --quiet --locked --manifest-path tools/laconic-evals/Cargo.toml -- lint-speed
 ```
 
+2026 年 12 月 12 日，在 Linux x86-64 上将 `laconic-check` 0.9.0 与运行 Laconic 生成的 `vale/Laconic` 规则包的 Vale v3.30.0 在全部 65 个受跟踪 Markdown 文件（2,191,083 字节）上进行了直接对比：`laconic-check` 体积小 21.1x（1,499,960 对比 31,711,392 字节），冷启动 `--version` 快 13.8x（6.612 对比 91.510 ms；峰值 RSS 1,672 对比 29,284 KiB），匹配规则下检查 65 个文件快 8.1x（1.196 对比 9.717 s），峰值 RSS 低 90.0x（2,976 对比 267,952 KiB）。方法、校验和与注意事项见 [docs/lint-speed-benchmark.md](docs/lint-speed-benchmark.md)。
+
 要在 CI 或 pre-commit 钩子中把 `lint` 用作门禁，以下选项决定它报告什么、何时失败：
 
 | 选项 | 作用 |

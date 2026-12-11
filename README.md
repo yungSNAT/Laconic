@@ -222,6 +222,8 @@ On 6 December 2026, `laconic-evals lint-speed` timed `lint` on the 61 Markdown f
 cargo run --quiet --locked --manifest-path tools/laconic-evals/Cargo.toml -- lint-speed
 ```
 
+On 12 December 2026, `laconic-check` 0.9.0 was benchmarked head to head against Vale v3.30.0 running Laconic's own generated `vale/Laconic` rule pack on all 65 tracked Markdown files (2,191,083 bytes) on Linux x86-64: `laconic-check` was 21.1x smaller (1,499,960 vs 31,711,392 bytes), 13.8x faster on cold `--version` (6.612 vs 91.510 ms; 1,672 vs 29,284 KiB peak RSS), 8.1x faster linting the 65-file corpus on matched rules (1.196 vs 9.717 s) and used 90.0x less peak RSS (2,976 vs 267,952 KiB). See [docs/lint-speed-benchmark.md](docs/lint-speed-benchmark.md) for the method, checksums and caveats.
+
 To run `lint` as a gate in CI or a pre-commit hook, these options set what it reports and what fails:
 
 | Option | Effect |

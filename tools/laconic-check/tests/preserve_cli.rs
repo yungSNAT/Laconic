@@ -479,6 +479,12 @@ fn a_link_or_footnote_mark_on_a_name_changes_no_party() {
                 "changed name: 'Kauri Lane' to 'Totara Row'",
             ),
             (
+                "plain-to-linked-party",
+                "We paid Kauri Lane on 3 May.",
+                "We paid [Totara Row](https://example.com/pay) on 3 May.",
+                "changed name: 'Kauri Lane' to 'Totara Row'",
+            ),
+            (
                 "short-sentence",
                 "We paid Kauri Lane on 3 May.",
                 "We paid Totara Row on 3 May.",

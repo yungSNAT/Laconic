@@ -41,7 +41,18 @@ An added negation still fails `preserve` only with `--strict`, and `diff` on eve
 | Condition | 5 | 5 | 5 | 0 | 0 |
 | Total | 40 | 37 | 40 | 1 | 1 |
 
-`diff` caught all 40 meaning edits and `preserve` 37; both flagged 1 paraphrase, 19, as 0.7.0 did, as 'not' and 'no' count as separate words. `preserve` misses the 3 added negations (briefs 12, 25 and 39), which fail it only with `--strict`; each brief's `gap` line in `briefs.txt` says so. The `--strict` option was not measured.
+`diff` caught all 40 meaning edits and `preserve` 37; both flagged 1 paraphrase, 19, as 0.7.0 did, as 'not' and 'no' count as separate words. `preserve` misses the 3 added negations (briefs 12, 25 and 39), which fail it only with `--strict`; each brief's `gap` line in `briefs.txt` says so. Measured on `main`, `preserve --strict` catches all 40 meaning edits (including briefs 12, 25 and 39) with 1 unwanted flag (paraphrase 19), matching `diff`:
+
+| Class | Briefs | `preserve --strict` catches | `preserve --strict` unwanted flags |
+| --- | --- | --- | --- |
+| Modality | 6 | 6 | 0 |
+| Scope | 6 | 6 | 0 |
+| Amount | 6 | 6 | 0 |
+| Date | 6 | 6 | 0 |
+| Negation | 6 | 6 | 1 |
+| Entity | 5 | 5 | 0 |
+| Condition | 5 | 5 | 0 |
+| Total | 40 | 40 | 1 |
 
 0.7.0:
 
@@ -103,6 +114,19 @@ With `main`, each remaining miss and unwanted flag has a `gap` line in `heldout.
 - **Misses.** h02 (both commands): the rent moves to a party the text already names, so no name is lost or added. h08, h09 and h11 (`preserve`): an added negation fails only with `--strict`.
 - **Unwanted flags in both commands.** h04 and h15: 'Ms' after a year reads as milliseconds, so moving a date drops or adds a quantity. h14 and h15: 'every' and 'all' count as separate words. h07, h09 and h15: 'never', 'no', 'not' and 'none' count as separate words, so a reworded negation drops one and adds another. h17: the paraphrase drops 'after' ('After the $12,600' became 'leaving'). h18: it drops 'will' ('will be closed' became 'closes').
 - **Unwanted flags in `diff` only.** h05 and h13: the paraphrase adds 'over 12 weeks' and 'All 4', and `diff` fails on every added tracked word.
+
+`preserve --strict` on the held-out set catches 19 of 20 meaning edits (catching the 3 added negations h08, h09 and h11, and still missing only h02) with 9 unwanted flags (the 7 above plus h05 and h13, where the paraphrase adds a tracked phrase), matching `diff`:
+
+| Class | Briefs | `preserve --strict` catches | `preserve --strict` unwanted flags |
+| --- | --- | --- | --- |
+| Modality | 1 | 1 | 0 |
+| Scope | 4 | 4 | 3 |
+| Amount | 1 | 1 | 1 |
+| Date | 1 | 1 | 1 |
+| Negation | 5 | 5 | 2 |
+| Entity | 6 | 5 | 2 |
+| Condition | 2 | 2 | 0 |
+| Total | 20 | 19 | 9 |
 
 These faults are left for a later change measured on a fresh set.
 

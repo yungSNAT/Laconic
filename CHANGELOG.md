@@ -2,13 +2,9 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0` and `laconic-check-v0.9.0` are tagged; no plugin version has a tag or release.
+The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0` and `laconic-check-v0.10.0` are tagged; no plugin version has a tag or release.
 
 ## [Unreleased]
-
-### `laconic-check`: added
-
-- `preserve` and `diff` now preserve scientific notation (`1e6`, `2.5e-3`), case-sensitive SI prefixes (`mHz`/`MHz`, `mW`/`MW`, `mWh`/`MWh`, `mV`, `mA`), bit-vs-byte transfer rates (`bps`/`Bps` through `Tbps`/`TBps`), IEC binary units (`Kib`/`KiB` through `Pib`/`PiB`), and attached lowercase `us` microseconds without misclassifying spaced `US` (#280).
 
 ### Plugin: added
 
@@ -72,6 +68,13 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
+
+## [laconic-check 0.10.0] - 2026-12-12
+
+### `laconic-check`: added
+
+- `preserve` and `diff` now preserve scientific notation (`1e6`, `2.5e-3`), case-sensitive SI prefixes (`mHz`/`MHz`, `mW`/`MW`, `mWh`/`MWh`, `mV`, `mA`), bit-vs-byte transfer rates (`bps`/`Bps` through `Tbps`/`TBps`), IEC binary units (`Kib`/`KiB` through `Pib`/`PiB`) and attached lowercase `us` microseconds without misclassifying spaced `US` (#280).
+- Added `[drafting note`, `[note to assistant` and `[note to the assistant` to `laconic-check`'s opt-in `ai-placeholder` rule (#279), measured `preserve --strict` on brief sets and added a plain-to-linked party regression (#281), and published the 12 December 2026 matched-rule lint speed benchmark (#282).
 
 ## [laconic-check 0.9.0] - 2026-12-07
 

@@ -42,7 +42,17 @@ if [[ "$expected" != "$actual" ]]; then
   echo "::error::$name does not match its published SHA-256"
   exit 1
 fi
-if [[ "$ext" == zip ]]; then unzip -oq "$name"; else tar -xzf "$name"; fi
+if [[ "$ext" == zip ]]; then
+  if command -v unzip > /dev/null; then
+    unzip -oq "$name"
+  elif [[ -x /c/Windows/System32/tar.exe ]]; then
+    /c/Windows/System32/tar.exe -xf "$name"
+  else
+    powershell.exe -NoProfile -Command "Expand-Archive -LiteralPath '$name' -DestinationPath . -Force"
+  fi
+else
+  tar -xzf "$name"
+fi
 if [[ ! -f "$exe" || ! -x "$exe" ]]; then
   echo "::error::$name holds no executable $exe"
   exit 1

@@ -43,7 +43,13 @@ if [[ "$expected" != "$actual" ]]; then
   exit 1
 fi
 if [[ "$ext" == zip ]]; then
-  if command -v unzip > /dev/null; then unzip -oq "$name"; else tar -xf "$name"; fi
+  if command -v unzip > /dev/null; then
+    unzip -oq "$name"
+  elif [[ -x /c/Windows/System32/tar.exe ]]; then
+    /c/Windows/System32/tar.exe -xf "$name"
+  else
+    powershell.exe -NoProfile -Command "Expand-Archive -LiteralPath '$name' -DestinationPath . -Force"
+  fi
 else
   tar -xzf "$name"
 fi

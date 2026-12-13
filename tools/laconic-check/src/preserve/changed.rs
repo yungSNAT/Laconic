@@ -577,7 +577,10 @@ fn payments(text: &str) -> BTreeMap<String, Option<Payment<'_>>> {
                 }
             } else {
                 // An unrecognised clause can still make an amount ambiguous.
-                for key in words.iter().filter_map(|w| payment_key(w)) {
+                for key in words
+                    .iter()
+                    .filter_map(|w| payment_key(w.trim_end_matches(':')))
+                {
                     amounts.insert(key, None);
                 }
             }
@@ -611,8 +614,9 @@ fn payment_list<'a>(words: &[&'a str]) -> Option<Vec<(String, Payment<'a>)>> {
     let first = words.iter().position(|w| w.contains(currency_mark))?;
     let parties = payment_parties(&words[..first])?;
     words[first..]
-        .split(|w| *w == "and")
+        .chunk_by(|a, b| !a.ends_with(',') && *b != "and")
         .map(|part| {
+            let part = part.strip_prefix(&["and"]).unwrap_or(part);
             let (amount, after) = part.split_first()?;
             if !amount.starts_with(currency_mark) {
                 return None;
@@ -824,6 +828,15 @@ mod tests {
 
     #[test]
     fn instalments_share_parties_only_in_complete_payment_lists() {
+        for separator in [" and ", ", and ", ", "] {
+            let before = format!(
+                "Ash paid Elm $5 on 1 May, $6 on 2 May{separator}$7 on 3 May. Elm paid Ash $8 on 4 May."
+            );
+            let after = format!(
+                "Ash paid Elm $8 on 1 May, $6 on 2 May{separator}$7 on 3 May. Elm paid Ash $5 on 4 May."
+            );
+            assert_eq!(changed(&before, &after)["payment direction"].len(), 2);
+        }
         let swaps = changed(
             "Ash paid Elm $5 on 1 May and $6 on 2 May. Elm paid Ash $7 on 3 May and $8 on 4 May.",
             "Ash paid Elm $5 on 1 May and $8 on 4 May. Elm paid Ash $7 on 3 May and $6 on 2 May.",
@@ -867,6 +880,14 @@ mod tests {
     #[test]
     fn payment_checks_allow_rewording_and_skip_uncertain_matches() {
         for (original, edit) in [
+            (
+                "Ash paid Elm $10. Elm paid Ash A$10: fee.",
+                "Ash paid Elm A$10: fee. Elm paid Ash $10.",
+            ),
+            (
+                "Ash paid Elm $10. Elm paid Ash A$10: fee.",
+                "Ash paid Elm A$10. Elm paid Ash $10: fee.",
+            ),
             (
                 "Ash paid Elm $5 on 1 May, and $6 on 2 May and $7 on 3 May and $8 on 4 May were the balances.",
                 "Ash paid Elm $5 on 1 May, and $6 on 3 May and $7 on 2 May and $8 on 4 May were the balances.",

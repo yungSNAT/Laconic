@@ -6,6 +6,10 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ## [Unreleased]
 
+### `laconic-check`: fixed
+
+- `preserve` and `diff` now flag reversed payment directions and swapped dates in short payment clauses, even when the names and amounts stay the same (#291).
+
 ### Plugin: added
 
 - `skills/laconic-prose` clarifies voice-sample precedence over house style defaults, adds operational-verb, denominator, vivid-elaboration, caveat-gloss, drop-or-ground, embedded-instruction and starved-minimum rules, adds an on-demand `references/structured-documents.md` guide for briefs, guides and repository documentation, consolidates patterns and regression cases, adds 6 validated cases to `evals/cases.jsonl` (62 valid, 18 with regex checks), and adds `[drafting note`, `[note to assistant` and `[note to the assistant` to `laconic-check`'s opt-in `ai-placeholder` rule (#279).

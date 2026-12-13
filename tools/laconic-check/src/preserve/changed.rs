@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Changes an edit makes in place, which fail by default although no protected item is lost: a
-//! party replaced by a new name, 2 parties swapped and a universal quantifier narrowed. Each compares a sentence of the original with the sentences of the edit that pair
+//! party replaced by a new name, 2 parties swapped, a payment reversed, dates exchanged between
+//! payments and a universal quantifier narrowed. Payments pair by amount. Other checks compare
+//! a sentence of the original with the sentences of the edit that pair
 //! with it. An edit sentence pairs with the original sentence it shares most content words
 //! with, when they share at least half of the shorter one's; one that pairs with none is new,
 //! and what it adds fails only under `--strict`.
@@ -10,7 +12,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use super::reversal::{QUOTED, SKIP, content, sentences, words};
-use super::{MONTHS, NOT_NAME_WORDS, WEEKDAYS, is_number, meaning_tokens, split_code};
+use super::{
+    MONTHS, NOT_NAME_WORDS, WEEKDAYS, currency_mark, is_number, meaning_tokens, split_code,
+};
 
 /// Universal quantifiers, and the narrower ones that replace them in a narrowed claim.
 const UNIVERSAL: &[&str] = &["each", "every", "all"];
@@ -330,13 +334,7 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
             .strip_suffix('s')
             .and_then(|w| w.strip_suffix(['\'', '\u{2019}']))
             .map(|w| w.trim_end_matches(|c: char| !c.is_alphanumeric()));
-        let capital = word.starts_with(char::is_uppercase)
-            && !NOT_NAME_WORDS.contains(&word)
-            && !WEEKDAYS.contains(&word)
-            && !MONTHS
-                .iter()
-                .any(|(spellings, _)| spellings.contains(&word));
-        if capital {
+        if capitalised_name(word) {
             let part = bare.unwrap_or(word);
             if TITLES.contains(&part) {
                 close(&mut run, i, after_colon || emphasis);
@@ -509,10 +507,11 @@ impl Pairing {
     }
 }
 
-/// What the edit changed in place, by kind: a name or a quantifier.
+/// What the edit changed in place, by kind.
 pub fn changed(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<String>> {
     let p = Pairing::new(original, edited);
     let mut out: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
+    payment_swaps(&p, &mut out);
     for (i, o) in p.original.iter().enumerate() {
         let group = p.group(i);
         let sum = |f: fn(&Sentence) -> usize| group.iter().map(|e| f(e)).sum::<usize>();
@@ -545,6 +544,137 @@ pub fn changed(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<Strin
         }
     }
     out
+}
+
+/// A distinct amount can tie a short payment clause to its rewrite even when
+/// two sentences trade places. Ignore repeated amounts and indirect wording.
+struct Payment<'a> {
+    label: &'a str,
+    parties: Option<(&'a str, &'a str, &'a str)>,
+    date: Option<String>,
+}
+
+fn payments(sentences: &[Sentence]) -> BTreeMap<String, Option<Payment<'_>>> {
+    let mut amounts = BTreeMap::new();
+    for sentence in sentences {
+        if !sentence.text.contains(currency_mark) {
+            continue;
+        }
+        let words: Vec<_> = sentence.text.split_whitespace().collect();
+        let mut next = None;
+        for (i, token) in words.iter().enumerate() {
+            let amount = token.trim_end_matches(['.', ',', ';']);
+            let Some(value) = amount.strip_prefix(currency_mark) else {
+                continue;
+            };
+            if !value.starts_with(|c: char| c.is_ascii_digit())
+                || !value
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || matches!(c, ',' | '.'))
+            {
+                continue;
+            }
+            let parties = payment_parties(&words[..i]);
+            let mut date = None;
+            if (parties.is_some() || next == Some(i))
+                && let Some((when, length)) = payment_date(&words[i + 1..])
+            {
+                date = Some(when);
+                // The same request can continue with 'and $50 on 4 June'.
+                let end = i + 1 + length;
+                next = (words.get(end) == Some(&"and")).then_some(end + 1);
+            }
+            let payment = Payment {
+                label: amount,
+                parties,
+                date,
+            };
+            let mut key = super::number_value(amount);
+            if key.contains('.') {
+                key.truncate(key.trim_end_matches('0').trim_end_matches('.').len());
+            }
+            amounts
+                .entry(key)
+                .and_modify(|p| *p = None)
+                .or_insert(Some(payment));
+        }
+    }
+    amounts
+}
+
+fn payment_parties<'a>(before: &[&'a str]) -> Option<(&'a str, &'a str, &'a str)> {
+    let (from, action, to) = match *before {
+        [a, verb, b] | [a, "will" | "must" | "shall" | "can" | "should", verb, b] => (a, verb, b),
+        _ => return None,
+    };
+    let name = |s: &str| capitalised_name(s) && s.chars().all(char::is_alphabetic);
+    let action = match action {
+        "pay" | "pays" | "paid" => "pay",
+        "owe" | "owes" | "owed" => "owe",
+        "refund" | "refunds" | "refunded" => "refund",
+        _ => return None,
+    };
+    (from != to && name(from) && name(to)).then_some((from, action, to))
+}
+
+fn payment_date(words: &[&str]) -> Option<(String, usize)> {
+    let ["on", day, month, ref rest @ ..] = *words else {
+        return None;
+    };
+    let day = day.parse::<u8>().ok().filter(|n| (1..=31).contains(n))?;
+    let month = month.trim_end_matches(['.', ',', ';']);
+    let (_, full) = MONTHS
+        .iter()
+        .find(|(spellings, _)| spellings.contains(&month))?;
+    if let Some(year) = rest.first()
+        && let year = year.trim_end_matches(['.', ',', ';'])
+        && year.len() == 4
+        && year.bytes().all(|b| b.is_ascii_digit())
+    {
+        return Some((format!("{day} {full} {year}"), 4));
+    }
+    Some((format!("{day} {full}"), 3))
+}
+
+fn payment_swaps(p: &Pairing, out: &mut BTreeMap<&'static str, Vec<String>>) {
+    let edited = payments(&p.edited);
+    let mut dates = Vec::new();
+    for (amount, original) in payments(&p.original) {
+        let (Some(old), Some(Some(new))) = (original, edited.get(&amount)) else {
+            continue;
+        };
+        let amount = old.label;
+        if let Some((from, verb, to)) = old.parties
+            && new.parties == Some((to, verb, from))
+        {
+            out.entry("payment direction")
+                .or_default()
+                .push(format!("{amount}: {from} and {to} swapped"));
+        }
+        if let (Some(a), Some(b)) = (old.date, &new.date)
+            && &a != b
+        {
+            dates.push((amount, a, b));
+        }
+    }
+    // Require a second amount with the opposite date change.
+    let moves: HashSet<_> = dates.iter().map(|(_, a, b)| (a, *b)).collect();
+    for (amount, a, b) in &dates {
+        if moves.contains(&(*b, a)) {
+            out.entry("payment date")
+                .or_default()
+                .push(format!("{amount}: {a} to {b}"));
+        }
+    }
+}
+
+fn capitalised_name(word: &str) -> bool {
+    word.starts_with(char::is_uppercase)
+        && !NOT_NAME_WORDS.contains(&word)
+        && !WEEKDAYS.contains(&word)
+        && !MONTHS
+            .iter()
+            .any(|(spellings, _)| spellings.contains(&word))
 }
 
 /// 2 names of an original sentence that an edit sentence gives in the other order with the same
@@ -581,6 +711,101 @@ fn quote(sentence: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn payments_keep_their_parties_and_dates() {
+        let source = "Ibis must pay Tern $1,200 on 14 June and $75 on 21 June.";
+        let who = changed(
+            source,
+            "Tern must pay Ibis $1,200 on 14 June and $75 on 21 June.",
+        );
+        assert_eq!(who["payment direction"], ["$1,200: Ibis and Tern swapped"]);
+        let when = changed(
+            source,
+            "Ibis must pay Tern $75 on 14 Jun and $1,200 on 21 Jun.",
+        );
+        assert_eq!(
+            when["payment date"],
+            ["$1,200: 14 June to 21 June", "$75: 21 June to 14 June"]
+        );
+        let original = "Plover paid Wren £30.50 on 1 August. Wren paid Plover £10 on 2 August.";
+        let edit = "Plover paid Wren £10 on 2 August. Wren paid Plover £30.50 on 1 August.";
+        assert_eq!(changed(original, edit)["payment direction"].len(), 2);
+        let years = changed(
+            "Ash pays Birch $5 on 1 May 2025 and $6 on 1 May 2026.",
+            "Birch must pay Ash $5 on 1 May 2026 and $6 on 1 May 2025.",
+        );
+        assert_eq!(years["payment date"].len(), 2);
+        assert_eq!(years["payment direction"].len(), 1);
+        assert_eq!(
+            changed("Ibis refunds Plover $10.", "Plover refunded Ibis $10.")["payment direction"]
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn repeated_values_and_unrelated_dates_are_not_payment_swaps() {
+        for other in ["$1,000", "$1000.00"] {
+            assert!(
+                changed(
+                    &format!("Ibis paid Tern {other} on 1 July. Tern paid Ibis $1000 on 2 July."),
+                    &format!("Ibis paid Tern $1000 on 1 July. Tern paid Ibis {other} on 2 July."),
+                )
+                .is_empty()
+            );
+        }
+        assert!(
+            changed(
+                "The budget was $300 on 1 May. The forecast was $400 on 2 May.",
+                "The budget was $300 on 2 May. The forecast was $400 on 1 May."
+            )
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn payment_checks_allow_rewording_and_skip_uncertain_matches() {
+        for (original, edit) in [
+            (
+                "Ash owes Birch $16 on 4 May.",
+                "Birch is owed $16 on 4 May by Ash.",
+            ),
+            (
+                "Ibis owes Tern $75 on 2 May and $20 on 8 May.",
+                "Ibis owes Tern $20 on 8 May and $75 on 2 May.",
+            ),
+            (
+                "Moa paid Tui $10. Tui paid Moa $10.",
+                "Tui paid Moa $10. Moa paid Tui $10.",
+            ),
+            ("May paid Blue $40.", "Blue paid May $40."),
+            ("He paid Kim $87.", "Kim paid He $87."),
+            (
+                "Ash paid Elm $5 on 42 May.",
+                "Elm was paid $5 on 42 May by Ash.",
+            ),
+            ("Ana sent Kim $6.", "Kim sent Ana $6."),
+            (
+                "Ash paid Elm $7 on 3 April.",
+                "Elm received $7 on 3 April from Ash.",
+            ),
+            ("Ash paid Elm $x.", "Elm paid Ash $x."),
+            ("Ash paid Elm $20.", "Elm paid Ash $20. Elm also noted $20."),
+            ("Ash paid Elm $20 on Friday.", "Ash paid Elm $20 by Friday."),
+            ("Ash paid Elm $3 on 1 May.", "Ash paid Elm $3 on 15 May."),
+            ("$3 on 2 July.", "$3 on 2 Jul."),
+            ("'Tern' paid Ibis $5.", "Ibis paid 'Tern' $5."),
+            ("$8 on 3 Tuesday.", "$8 by 3 Tuesday."),
+            ("`Moa paid Tui $15.`", "`Tui paid Moa $15.`"),
+        ] {
+            let changes = changed(original, edit);
+            assert!(
+                !changes.keys().any(|s| s.starts_with("payment")),
+                "{original} -> {edit}: {changes:?}"
+            );
+        }
+    }
 
     fn name(words: &str, initial: bool) -> Name {
         Name {

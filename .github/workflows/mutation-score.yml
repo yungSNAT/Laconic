@@ -33,7 +33,7 @@ jobs:
         working-directory: tools/laconic-check
         run: |
           set -euo pipefail
-          export CARGO_PROFILE_TEST_DEBUG=0 CARGO_TERM_COLOR=never RUST_TEST_THREADS=1
+          export CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_OPT_LEVEL=1 CARGO_TERM_COLOR=never RUST_TEST_THREADS=1
           export PACKAGE='laconic-check' SOURCE='src/diff.rs'
           export SCOPE='text diffs'
           export WITNESS='a_changed_number_marks_its_hunk'
@@ -74,6 +74,7 @@ jobs:
             echo
             echo '~~~sh'
             echo "cd tools/laconic-check"
+            echo "export CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_OPT_LEVEL=1 RUST_TEST_THREADS=1"
             echo "cargo test ${test_args[*]}"
             echo "cargo mutants ${scope[*]} ${args[*]} --jobs 2 --timeout 90"
             echo '~~~'

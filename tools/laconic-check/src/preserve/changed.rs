@@ -614,7 +614,7 @@ fn payment_list<'a>(words: &[&'a str]) -> Option<Vec<(String, Payment<'a>)>> {
     let first = words.iter().position(|w| w.contains(currency_mark))?;
     let parties = payment_parties(&words[..first])?;
     words[first..]
-        .chunk_by(|a, b| !a.ends_with(',') && *b != "and")
+        .chunk_by(|a, b| *b != "and" && !(a.ends_with(',') && b.starts_with(currency_mark)))
         .map(|part| {
             let part = part.strip_prefix(&["and"]).unwrap_or(part);
             let (amount, after) = part.split_first()?;
@@ -835,8 +835,15 @@ mod tests {
             let after = format!(
                 "Ash paid Elm $8 on 1 May, $6 on 2 May{separator}$7 on 3 May. Elm paid Ash $5 on 4 May."
             );
-            assert_eq!(changed(&before, &after)["payment direction"].len(), 2);
+            let swaps = changed(&before, &after);
+            assert_eq!(swaps["payment direction"].len(), 2);
+            assert_eq!(swaps["payment date"].len(), 2);
         }
+        let dated = changed(
+            "Ash paid Elm $5 on 1 May, 2025 and $6 on 2 May, 2025.",
+            "Ash paid Elm $5 on 2 May, 2025 and $6 on 1 May, 2025.",
+        );
+        assert_eq!(dated["payment date"].len(), 2);
         let swaps = changed(
             "Ash paid Elm $5 on 1 May and $6 on 2 May. Elm paid Ash $7 on 3 May and $8 on 4 May.",
             "Ash paid Elm $5 on 1 May and $8 on 4 May. Elm paid Ash $7 on 3 May and $6 on 2 May.",

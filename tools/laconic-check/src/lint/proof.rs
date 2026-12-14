@@ -7,7 +7,7 @@
 //! never a candidate.
 
 use super::{Finding, Fix, RuleId, sentence_start, starts_sentence};
-use lists::{MISSPELLINGS, WORDY_PHRASES};
+pub use lists::{MISSPELLINGS, WORDY_PHRASES};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 

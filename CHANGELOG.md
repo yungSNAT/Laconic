@@ -2,19 +2,13 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0` and `laconic-check-v0.10.0` are tagged; no plugin version has a tag or release.
+The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0` and `laconic-check-v0.10.0` are tagged, with `laconic-check-v0.11.0` prepared for tagging on merge; no plugin version has a tag or release.
 
 ## [Unreleased]
 
 ### `laconic-check`: added
 
-- `lint` proofreads without a dictionary. 3 rules fail it, each with a fix: `misspelling` (242 common misspellings such as 'recieve' and 'witholding', contractions without their apostrophe and a lower-case 'i' for the pronoun), `repeated-word` ('the the', across a line wrap too) and `spacing` (2 or more spaces between words, a space before punctuation, no space after a comma). 2 are advisory: `grammar` ('could of', 'they was', 'a error', 'less clients', 'their going to', 'each of the directors are') and `wordy-phrase` (69 phrases such as 'due to the fact that', 'made a decision' and 'end result'). Names, acronyms, identifiers, table rows and the forms that are right ('Wagga Wagga', 'had had', 'could of course', 'if it were', 'their working papers') pass. A file that was clean can now fail on a misspelling, a repeated word or spacing; `--disable misspelling,repeated-word,spacing` restores the old result.
 - `possible-typo`, an opt-in advisory rule, flags a lower-case word of 5 or more letters, used once, that is not in SCOWL's Australian English dictionary but becomes exactly one word in it when a dropped letter is restored or 2 swapped letters are put back ('ledgrs', 'amphibius'). Names, US spellings, compounds and known words with an ending added pass. It flags 3 of the 75 held-out human news articles, 2 of them for real typos, and adds about 450 KB to the binary for the dictionary. Turn it on with `--only possible-typo` or a project file.
-
-### `laconic-check`: fixed
-
-- `preserve` and `diff` now flag reversed payment directions and swapped dates in short payment clauses, even when the names and amounts stay the same (#291).
-
 ### Plugin: added
 
 - `skills/laconic-prose` clarifies voice-sample precedence over house style defaults, adds operational-verb, denominator, vivid-elaboration, caveat-gloss, drop-or-ground, embedded-instruction and starved-minimum rules, adds an on-demand `references/structured-documents.md` guide for briefs, guides and repository documentation, consolidates patterns and regression cases, adds 6 validated cases to `evals/cases.jsonl` (62 valid, 18 with regex checks), and adds `[drafting note`, `[note to assistant` and `[note to the assistant` to `laconic-check`'s opt-in `ai-placeholder` rule (#279).
@@ -77,6 +71,18 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
+
+## [laconic-check 0.11.0] - 2026-12-14
+
+### `laconic-check`: added
+
+- `lint` proofreads without a dictionary. 3 rules fail it, each with a fix: `misspelling` (242 common misspellings such as 'recieve' and 'witholding', contractions without their apostrophe and a lower-case 'i' for the pronoun), `repeated-word` ('the the', across a line wrap too) and `spacing` (2 or more spaces between words, a space before punctuation, no space after a comma). 2 are advisory: `grammar` ('could of', 'they was', 'a error', 'less clients', 'their going to', 'each of the directors are') and `wordy-phrase` (69 phrases such as 'due to the fact that', 'made a decision' and 'end result'). Names, acronyms, identifiers, table rows and the forms that are right ('Wagga Wagga', 'had had', 'could of course', 'if it were', 'their working papers') pass. A file that was clean can now fail on a misspelling, a repeated word or spacing; `--disable misspelling,repeated-word,spacing` restores the old result (#293).
+- `lint --metrics` also counts passives ('was approved', 'is not required'), intensifiers such as 'very' and 'really', and sentences of 30 or more words, in the text line and as `passives`, `intensifiers` and `long_sentences` in `--json`. Like the other metrics, they change no finding or exit status (#294).
+- The Vale style gains `misspelling` and `wordy-phrase`, generated from `lint`'s lists. Like `us-spelling`, `misspelling` matches lower-case forms only (#295).
+
+### `laconic-check`: fixed
+
+- `preserve` and `diff` now flag reversed payment directions and swapped dates in short payment clauses, even when the names and amounts stay the same (#291).
 
 ## [laconic-check 0.10.0] - 2026-12-12
 

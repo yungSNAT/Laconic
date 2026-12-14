@@ -265,12 +265,12 @@ memo.md:1:20: unglossed-term: 'QBR' is used without an earlier gloss (advisory);
 exit 0
 ```
 
-`--metrics` は文章だけを測り、コード、URL、HTML タグ、フロントマター、`> [!NOTE]` のようなアラート以外の引用は除きます。語数、文数、平均語長、長い語（7 文字以上）の割合、名詞化語（3 文字以上の語幹に '-tion'、'-sion'、'-ment'、'-ness'、'-ity'、'-ance'、'-ence' が続く語）の割合、'logs, metrics and traces' のような 3 項目の列挙、文の長さの平均と中央値を報告します。指摘や終了ステータスは変えないので、下書きと書き直しの比較に使えます。
+`--metrics` は文章だけを測り、コード、URL、HTML タグ、フロントマター、`> [!NOTE]` のようなアラート以外の引用は除きます。語数、文数、平均語長、長い語（7 文字以上）の割合、名詞化語（3 文字以上の語幹に '-tion'、'-sion'、'-ment'、'-ness'、'-ity'、'-ance'、'-ence' が続く語）の割合、'logs, metrics and traces' のような 3 項目の列挙、文の長さの平均と中央値を報告します。受動態（'was approved'）、'very' や 'really' のような強調語、30 語以上の文も数えます。指摘や終了ステータスは変えないので、下書きと書き直しの比較に使えます。
 
 ```text
 $ printf 'We reviewed the logs, metrics and traces. The implementation of the measurement is complete.\n' > notes.md
 $ laconic-check lint --metrics notes.md
-metrics: notes.md: words=14 sentences=2 mean_word_len=5.43 long_words=35.7% nominalisations=14.3% triads=1 sentence_len=mean 7.0 / median 7.0
+metrics: notes.md: words=14 sentences=2 mean_word_len=5.43 long_words=35.7% nominalisations=14.3% triads=1 passives=0 intensifiers=0 sentence_len=mean 7.0 / median 7.0 long_sentences=0
 ```
 
 `lint` を実行するディレクトリにある `laconic.toml` または `.laconic-check` ファイル（`laconic.toml` が優先）には、`disable`、`only`、`profile`、`accept`、`max_findings`（`.laconic-check` では `max-findings`）の `key = value` 行と、`#` のコメント行を書きます。`accept` 行は、`us-spelling` が指摘しない英字のみの語を並べ、それぞれ同じ大文字小文字で単語単位で照合します。そのため `accept = color` でも文頭の 'Color' は指摘されます（0.6.0 から）。`[protect]` セクションには、一致した範囲を指摘対象から外す著者のフレーズ（`phrases = [...]` または 1 行に 1 フレーズ）を書きます（0.6.0 から）。コマンドラインのルールはそのリストに追加され、`--max-findings` はその件数を置き換えます。

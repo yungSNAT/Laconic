@@ -16,6 +16,7 @@ use std::sync::OnceLock;
 mod links;
 mod project;
 mod proof;
+pub use proof::{MISSPELLINGS, WORDY_PHRASES};
 mod refs;
 mod spell;
 mod substance;

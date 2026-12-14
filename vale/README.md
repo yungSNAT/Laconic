@@ -28,6 +28,8 @@ Generated, each with the `lint` rule it follows:
 | `us-spelling` | US spellings with an Australian form, in lower case | A capitalised word is skipped, since a pattern cannot tell a proper noun from a sentence start; link text that names its own target, such as `[humanizer](https://github.com/blader/humanizer)`, is flagged |
 | `us-spelling-ize` | Other -ize and -yze forms of 6 letters or more (part of `us-spelling`) | Stems such as 'size' and 'prize' do not match |
 | `word-choice` | 'while' and 'among' for 'whilst' and 'amongst' | 'a while', 'worth your while' and 'while away' are skipped, as in `lint` |
+| `misspelling` | Common misspellings such as 'recieve' and contractions without their apostrophe, in lower case | A capitalised word is skipped, as in `us-spelling`, so a misspelling that opens a sentence is not flagged, and a lower-case 'i' standing alone is not checked; a word joined to an identifier, a path or a file extension is skipped, as in `lint` |
+| `wordy-phrase` | Wordy phrases with a plain form, such as 'due to the fact that' | |
 | `double-quotes` | Straight and curly double quotation marks in prose | |
 | `symbol-space` | A space before % or after a currency symbol | |
 | `em-dash` | Em dashes | |
@@ -47,12 +49,10 @@ Not generated, and why:
 
 | `lint` rule | Why there is no Vale rule |
 | --- | --- |
-| `misspelling` | It exempts names, acronyms and identifiers by the characters around each word |
 | `repeated-word` | It exempts names and compounds by the case and hyphen around the pair |
 | `spacing` | It tells layout from prose: table rows, list markers and aligned values |
 | `grammar` | It reads the clause around each slip |
 | `possible-typo` | It needs a dictionary and counts each word's uses across the document |
-| `wordy-phrase` | No Vale rule has been written for it |
 | `serial-comma` | Telling a list from joined clauses needs `lint`'s clause analysis |
 | `clause-dashes` | It counts dashes across the sentences of a paragraph |
 | `hyphen-consistency` | It compares every compound in the document |

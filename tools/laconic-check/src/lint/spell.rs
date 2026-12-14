@@ -91,20 +91,16 @@ fn affixes() -> HashMap<char, (bool, bool, Vec<Affix>)> {
             _ => continue,
         };
         let empty = |s: &'static str| if s == "0" { "" } else { s };
-        match fields[2..] {
-            [cross, _count] => {
-                out.insert(flag, (kind == "PFX", cross == "Y", Vec::new()));
-            }
-            [strip, add, test, ..] => {
-                if let Some((_, _, rules)) = out.get_mut(&flag) {
-                    rules.push(Affix {
-                        strip: empty(strip),
-                        add: empty(add),
-                        condition: condition(test),
-                    });
-                }
-            }
-            _ => {}
+        if let [cross, _count] = fields[2..] {
+            out.insert(flag, (kind == "PFX", cross == "Y", Vec::new()));
+        } else if let [strip, add, test, ..] = fields[2..]
+            && let Some((_, _, rules)) = out.get_mut(&flag)
+        {
+            rules.push(Affix {
+                strip: empty(strip),
+                add: empty(add),
+                condition: condition(test),
+            });
         }
     }
     out

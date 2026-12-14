@@ -67,10 +67,11 @@ fn one_restored_or_swapped_letter_is_a_slip() {
 #[test]
 fn words_names_and_variants_pass() {
     for word in [
-        // Words, short words and words with no single fix.
+        // Words, short words and words with no single fix (including ambiguous 'sligh' -> sleigh/slight).
         "ledgers",
         "teh",
         "wierd",
+        "sligh",
         // Not ASCII lower case.
         "Kogarah",
         "Teh",

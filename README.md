@@ -257,12 +257,12 @@ memo.md:1:20: unglossed-term: 'QBR' is used without an earlier gloss (advisory);
 exit 0
 ```
 
-`--metrics` measures prose only, skipping code, URLs, HTML tags, front matter and quotations other than alerts such as `> [!NOTE]`. It reports words, sentences, mean word length, the share of long words (7 or more letters), the share of nominalisations (a stem of 3 or more letters before '-tion', '-sion', '-ment', '-ness', '-ity', '-ance' or '-ence'), lists of 3 such as 'logs, metrics and traces' and the mean and median sentence length. It changes no finding or exit status, so it can compare a draft with its rewrite:
+`--metrics` measures prose only, skipping code, URLs, HTML tags, front matter and quotations other than alerts such as `> [!NOTE]`. It reports words, sentences, mean word length, the share of long words (7 or more letters), the share of nominalisations (a stem of 3 or more letters before '-tion', '-sion', '-ment', '-ness', '-ity', '-ance' or '-ence'), lists of 3 such as 'logs, metrics and traces', passives ('was approved'), intensifiers such as 'very' and 'really', the mean and median sentence length and sentences of 30 or more words. It changes no finding or exit status, so it can compare a draft with its rewrite:
 
 ```text
 $ printf 'We reviewed the logs, metrics and traces. The implementation of the measurement is complete.\n' > notes.md
 $ laconic-check lint --metrics notes.md
-metrics: notes.md: words=14 sentences=2 mean_word_len=5.43 long_words=35.7% nominalisations=14.3% triads=1 sentence_len=mean 7.0 / median 7.0
+metrics: notes.md: words=14 sentences=2 mean_word_len=5.43 long_words=35.7% nominalisations=14.3% triads=1 passives=0 intensifiers=0 sentence_len=mean 7.0 / median 7.0 long_sentences=0
 ```
 
 A `laconic.toml` or `.laconic-check` file (`laconic.toml` takes precedence) in the directory `lint` runs from holds `key = value` lines for `disable`, `only`, `profile`, `accept` and `max_findings` (`max-findings` in `.laconic-check`), and `#` comment lines. An `accept` line lists words of letters only that `us-spelling` does not flag, each matched as a whole word in the same case, so `accept = color` keeps 'Color' at the start of a sentence flagged (from 0.6.0). A `[protect]` section lists author phrases (`phrases = [...]` or one phrase a line) exempt from findings on matching spans (from 0.6.0). Rules on the command line add to its lists, and `--max-findings` replaces its count:

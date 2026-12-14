@@ -2,18 +2,9 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0` and `laconic-check-v0.10.0` are tagged; no plugin version has a tag or release.
+The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0` and `laconic-check-v0.11.0` are tagged; no plugin version has a tag or release.
 
 ## [Unreleased]
-
-### `laconic-check`: added
-
-- `lint` proofreads without a dictionary. 3 rules fail it, each with a fix: `misspelling` (242 common misspellings such as 'recieve' and 'witholding', contractions without their apostrophe and a lower-case 'i' for the pronoun), `repeated-word` ('the the', across a line wrap too) and `spacing` (2 or more spaces between words, a space before punctuation, no space after a comma). 2 are advisory: `grammar` ('could of', 'they was', 'a error', 'less clients', 'their going to', 'each of the directors are') and `wordy-phrase` (69 phrases such as 'due to the fact that', 'made a decision' and 'end result'). Names, acronyms, identifiers, table rows and the forms that are right ('Wagga Wagga', 'had had', 'could of course', 'if it were', 'their working papers') pass. A file that was clean can now fail on a misspelling, a repeated word or spacing; `--disable misspelling,repeated-word,spacing` restores the old result.
-- `lint --metrics` also counts passives ('was approved', 'is not required'), intensifiers such as 'very' and 'really', and sentences of 30 or more words, in the text line and as `passives`, `intensifiers` and `long_sentences` in `--json`. Like the other metrics, they change no finding or exit status.
-
-### `laconic-check`: fixed
-
-- `preserve` and `diff` now flag reversed payment directions and swapped dates in short payment clauses, even when the names and amounts stay the same (#291).
 
 ### Plugin: added
 
@@ -77,6 +68,17 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
+
+## [laconic-check 0.11.0] - 2026-12-14
+
+### `laconic-check`: added
+
+- `lint` proofreads without a dictionary. 3 rules fail it, each with a fix: `misspelling` (242 common misspellings such as 'recieve' and 'witholding', contractions without their apostrophe and a lower-case 'i' for the pronoun), `repeated-word` ('the the', across a line wrap too) and `spacing` (2 or more spaces between words, a space before punctuation, no space after a comma). 2 are advisory: `grammar` ('could of', 'they was', 'a error', 'less clients', 'their going to', 'each of the directors are') and `wordy-phrase` (69 phrases such as 'due to the fact that', 'made a decision' and 'end result'). Names, acronyms, identifiers, table rows and the forms that are right ('Wagga Wagga', 'had had', 'could of course', 'if it were', 'their working papers') pass. A file that was clean can now fail on a misspelling, a repeated word or spacing; `--disable misspelling,repeated-word,spacing` restores the old result (#293).
+- `lint --metrics` also counts passives ('was approved', 'is not required'), intensifiers such as 'very' and 'really', and sentences of 30 or more words, in the text line and as `passives`, `intensifiers` and `long_sentences` in `--json`. Like the other metrics, they change no finding or exit status (#294).
+
+### `laconic-check`: fixed
+
+- `preserve` and `diff` now flag reversed payment directions and swapped dates in short payment clauses, even when the names and amounts stay the same (#291).
 
 ## [laconic-check 0.10.0] - 2026-12-12
 

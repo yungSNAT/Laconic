@@ -30,6 +30,11 @@ In the Style Manual page column, direct means the cited section states the rule,
 | [`latin`](#latin) | yes | direct: [Latin shortened forms: Avoid using Latin shortened forms in most content](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/shortened-words-and-phrases/latin-shortened-forms) | under 0.01 | 0 of 75 |
 | [`acronym-before-definition`](#acronym-before-definition) | no (advisory) | direct: [Acronyms and initialisms: Spell out most acronyms on first use](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/shortened-words-and-phrases/acronyms-and-initialisms) | 0.07 | 0 of 75 |
 | [`unglossed-term`](#unglossed-term) | no (advisory, opt-in) | direct: [Acronyms and initialisms: Explain acronyms and initialisms to all users](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/shortened-words-and-phrases/acronyms-and-initialisms) | 1.02 | 17 of 75 |
+| [`misspelling`](#misspelling) | yes | No Style Manual basis | 0.00 | 0 of 75 |
+| [`repeated-word`](#repeated-word) | yes | No Style Manual basis | under 0.01 | 0 of 75 |
+| [`spacing`](#spacing) | yes | No Style Manual basis | 0.00 | 5 of 75 |
+| [`grammar`](#grammar) | no (advisory) | No Style Manual basis | under 0.01 | 0 of 75 |
+| [`wordy-phrase`](#wordy-phrase) | no (advisory) | No Style Manual basis | 0.14 | 3 of 75 |
 | [`closer`](#closer) | yes | No Style Manual basis | 0.00 | 0 of 75 |
 | [`stock-phrase`](#stock-phrase) | yes | No Style Manual basis | 0.02 | 4 of 75 |
 | [`stacked-hedge`](#stacked-hedge) | no (advisory) | No Style Manual basis | 0.04 | 0 of 75 |
@@ -65,7 +70,7 @@ In the Style Manual page column, direct means the cited section states the rule,
 | [Dates and time](../skills/laconic-prose/references/style-manual-rules.md#dates-and-time) | `date`, `weekday`, `time` |
 | [Shortened forms](../skills/laconic-prose/references/style-manual-rules.md#shortened-forms) | `latin`, `acronym-before-definition`, `unglossed-term` |
 
-The rules with no Style Manual section flag writing patterns from [patterns.md](../skills/laconic-prose/references/patterns.md), chat-tool residue or suppression comments: `closer`, `stock-phrase`, `stacked-hedge`, `bold-label`, `ai-vocabulary`, `signposting`, `staged-contrast`, `reveal-question`, `residue`, `unanchored-magnitude`, `unattributed-superlative`, `unnamed-evidence`, `ai-placeholder`, `chat-filler`, `broken-anchor`, `broken-link`, `reference-shape`, `unused-suppression`.
+The rules with no Style Manual section flag proofreading slips, writing patterns from [patterns.md](../skills/laconic-prose/references/patterns.md), chat-tool residue or suppression comments: `misspelling`, `repeated-word`, `spacing`, `grammar`, `wordy-phrase`, `closer`, `stock-phrase`, `stacked-hedge`, `bold-label`, `ai-vocabulary`, `signposting`, `staged-contrast`, `reveal-question`, `residue`, `unanchored-magnitude`, `unattributed-superlative`, `unnamed-evidence`, `ai-placeholder`, `chat-filler`, `broken-anchor`, `broken-link`, `reference-shape`, `unused-suppression`.
 
 ## Rules
 
@@ -260,6 +265,66 @@ Example: `Each member gets a QBR plan.`.
 Passes: `Each member gets a healthcare plan.`.
 
 Off by default: `--only unglossed-term` runs it alone. The `email`, `report` and `essay` profiles turn it on. `--disable unglossed-term` turns it off, and `<!-- laconic-check-disable-next-line unglossed-term -->` silences it on the next non-blank line.
+
+### misspelling
+
+Common misspellings such as 'recieve', 'seperate' and 'witholding', a contraction without its apostrophe ('dont', 'youre') and the pronoun 'I' in lower case ('i think', 'i'm'). The list holds only forms that are never a word, so a name, an acronym or an identifier is not a candidate.
+
+Fails `lint`: yes. Style Manual: no basis. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+
+Examples: `issued 2 seperate warnings`, `It doesnt always fail`.
+
+Passes: `issued 2 warnings`.
+
+`--disable misspelling` turns it off, and `<!-- laconic-check-disable-next-line misspelling -->` silences it on the next non-blank line.
+
+### repeated-word
+
+A word written twice in a row ('the the'), across a line wrap too. A doubled name such as Wagga Wagga and the doubles English allows ('had had', 'that that') pass.
+
+Fails `lint`: yes. Style Manual: no basis. Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
+
+Example: `to the the review`.
+
+Passes: `to the review`.
+
+`--disable repeated-word` turns it off, and `<!-- laconic-check-disable-next-line repeated-word -->` silences it on the next non-blank line.
+
+### spacing
+
+2 or more spaces between words, a space before a comma, full stop, colon, semicolon, question mark or exclamation mark, and no space after a comma. Table rows, list markers, code and aligned values after a colon are layout and pass.
+
+Fails `lint`: yes. Style Manual: no basis. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 5 of 75 held out (6 findings) and 4 of 75 for calibration.
+
+Examples: `spoke for  one minute`, `gets a healthcare plan .`.
+
+Passes: `spoke for one minute`.
+
+`--disable spacing` turns it off, and `<!-- laconic-check-disable-next-line spacing -->` silences it on the next non-blank line.
+
+### grammar
+
+Grammar slips with one likely fix: 'could of', 'could has been', a subject pronoun with the wrong verb where a clause opens ('he have', 'they was'), 'a' or 'an' against the sound that follows, 'your' or 'their' for 'you're' or 'they're' before 'going to', 'less' before a count noun and 'each of the directors are'. The forms that are right pass: 'could of course', 'what does it do', 'if it were', 'their working papers' and 'your welcome letter'.
+
+Fails `lint`: no (advisory). Style Manual: no basis. Human prose: 1 finding, under 0.01 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 1 of 75 for calibration.
+
+Examples: `Andy should of written to`, `an single bold label`.
+
+Passes: `Andy wrote to`.
+
+`--disable grammar` turns it off, and `<!-- laconic-check-disable-next-line grammar -->` silences it on the next non-blank line.
+
+### wordy-phrase
+
+A wordy phrase with a plain form that says the same ('due to the fact that', 'at this point in time', 'made a decision') or a pair that says a thing twice ('end result', 'revert back', 'ABN number').
+
+Fails `lint`: no (advisory). Style Manual: no basis. Human prose: 29 findings, 0.14 per 1,000 words. Outside articles: flags 3 of 75 held out (3 findings) and 0 of 75 for calibration.
+
+Examples: `until such time as you change`, `the end result in October`.
+
+Passes: `before you change`.
+
+`--disable wordy-phrase` turns it off, and `<!-- laconic-check-disable-next-line wordy-phrase -->` silences it on the next non-blank line.
 
 ### closer
 

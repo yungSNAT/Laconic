@@ -47,6 +47,11 @@ Not generated, and why:
 
 | `lint` rule | Why there is no Vale rule |
 | --- | --- |
+| `misspelling` | It exempts names, acronyms and identifiers by the characters around each word |
+| `repeated-word` | It exempts names and compounds by the case and hyphen around the pair |
+| `spacing` | It tells layout from prose: table rows, list markers and aligned values |
+| `grammar` | It reads the clause around each slip |
+| `wordy-phrase` | No Vale rule has been written for it |
 | `serial-comma` | Telling a list from joined clauses needs `lint`'s clause analysis |
 | `clause-dashes` | It counts dashes across the sentences of a paragraph |
 | `hyphen-consistency` | It compares every compound in the document |

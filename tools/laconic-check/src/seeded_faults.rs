@@ -227,6 +227,35 @@ const SEEDS: &[(&str, &str, &str)] = &[
         "Each member gets a healthcare plan.",
         "<!-- laconic-check-disable-next-line em-dash -->",
     ),
+    (
+        "misspelling",
+        "issued 2 warnings",
+        "issued 2 seperate warnings",
+    ),
+    (
+        "misspelling",
+        "It may 5 times fail",
+        "It doesnt always fail",
+    ),
+    ("repeated-word", "to the review", "to the the review"),
+    ("spacing", "spoke for one minute", "spoke for  one minute"),
+    (
+        "spacing",
+        "gets a healthcare plan.",
+        "gets a healthcare plan .",
+    ),
+    ("grammar", "Andy wrote to", "Andy should of written to"),
+    ("grammar", "a single bold label", "an single bold label"),
+    (
+        "wordy-phrase",
+        "before you change",
+        "until such time as you change",
+    ),
+    (
+        "wordy-phrase",
+        "the results in October",
+        "the end result in October",
+    ),
 ];
 
 fn corpus() -> String {
@@ -433,8 +462,10 @@ const HUMAN_CORPUS_CEILING: usize = 2246;
 /// before their definition and 4 compounds written both ways ('re-use', 'co-operation',
 /// 'well-being' and 'socio-economic'). The vocabulary and signposting rules added 20 on
 /// 6 December: 'underscores the need' once, and 19 paragraphs that open with a transition such
-/// as 'Moreover,' after an earlier paragraph of the same report did.
-const HUMAN_CORPUS_ADVISORY_CEILING: usize = 87;
+/// as 'Moreover,' after an earlier paragraph of the same report did. The proofreading rules
+/// added 30 on 14 December: 29 wordy phrases ('for the purpose of' 16 times, 'in the event
+/// that' 3) and 'Neither of these shares are'.
+const HUMAN_CORPUS_ADVISORY_CEILING: usize = 117;
 /// AI-tell findings at calibration, all human uses: 'it is important to note' 3 times,
 /// 'innovative', 'deep dive', 'not just X, but Y' and 'time-frame'.
 const HUMAN_CORPUS_TELL_CEILING: usize = 7;
@@ -915,7 +946,7 @@ fn reference() -> String {
         .collect();
     let _ = writeln!(
         out,
-        "\nThe rules with no Style Manual section flag writing patterns from [patterns.md](../{PATTERNS}), chat-tool residue or suppression comments: {}.\n\n## Rules",
+        "\nThe rules with no Style Manual section flag proofreading slips, writing patterns from [patterns.md](../{PATTERNS}), chat-tool residue or suppression comments: {}.\n\n## Rules",
         others.join(", ")
     );
     for rule in RULES {

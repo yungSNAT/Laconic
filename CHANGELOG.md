@@ -6,6 +6,10 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ## [Unreleased]
 
+### `laconic-check`: added
+
+- `lint` proofreads without a dictionary. 3 rules fail it, each with a fix: `misspelling` (242 common misspellings such as 'recieve' and 'witholding', contractions without their apostrophe and a lower-case 'i' for the pronoun), `repeated-word` ('the the', across a line wrap too) and `spacing` (2 or more spaces between words, a space before punctuation, no space after a comma). 2 are advisory: `grammar` ('could of', 'they was', 'a error', 'less clients', 'their going to', 'each of the directors are') and `wordy-phrase` (69 phrases such as 'due to the fact that', 'made a decision' and 'end result'). Names, acronyms, identifiers, table rows and the forms that are right ('Wagga Wagga', 'had had', 'could of course', 'if it were', 'their working papers') pass. A file that was clean can now fail on a misspelling, a repeated word or spacing; `--disable misspelling,repeated-word,spacing` restores the old result.
+
 ### `laconic-check`: fixed
 
 - `preserve` and `diff` now flag reversed payment directions and swapped dates in short payment clauses, even when the names and amounts stay the same (#291).

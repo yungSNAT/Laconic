@@ -18,6 +18,7 @@ mod project;
 mod proof;
 pub use proof::{MISSPELLINGS, WORDY_PHRASES};
 mod refs;
+mod spell;
 mod substance;
 mod terms;
 pub use links::Workspace;
@@ -262,6 +263,12 @@ rules! {
         Confidence::Medium,
         None,
         "Grammar slips with one likely fix: 'could of', 'could has been', a subject pronoun with the wrong verb where a clause opens ('he have', 'they was'), 'a' or 'an' against the sound that follows, 'your' or 'their' for 'you're' or 'they're' before 'going to', 'less' before a count noun and 'each of the directors are'. The forms that are right pass: 'could of course', 'what does it do', 'if it were', 'their working papers' and 'your welcome letter'.",
+    ),
+    PossibleTypo = opt_in_advisory(
+        "possible-typo",
+        Confidence::Medium,
+        None,
+        "A lower-case word of 5 or more letters, used once, that is not in SCOWL's Australian English dictionary but becomes exactly one word in it when a dropped letter is restored or 2 swapped letters are put back ('ledgrs', 'amphibius'). Names, US spellings, listed misspellings, compounds and known words with an ending added pass. Enabled by --only or a project file.",
     ),
     WordyPhrase = advisory(
         "wordy-phrase",
@@ -2146,6 +2153,9 @@ struct Document {
     links: links::Links,
     /// Where each paragraph that opens with a transition in SIGNPOSTS opens, and its opener.
     signposts: Vec<((usize, usize), String)>,
+    /// Each lower-case word's uses, and where it was first written in lower case with no
+    /// letter, digit, underscore or apostrophe joined to it, for `possible-typo`.
+    spelled: HashMap<String, (usize, Option<(usize, usize)>)>,
 }
 
 impl Document {
@@ -2233,7 +2243,20 @@ impl Document {
                     self.term_used.entry(base.to_owned()).or_insert(place);
                 }
             }
-            self.words.entry(word.to_lowercase()).or_insert(place);
+            let lower = word.to_lowercase();
+            let uses = self.spelled.entry(lower.clone()).or_default();
+            uses.0 += 1;
+            let joined = |c: Option<&char>| {
+                c.is_some_and(|&c| c.is_alphanumeric() || matches!(c, '_' | '\'' | '\u{2019}'))
+            };
+            if uses.1.is_none()
+                && word.bytes().all(|b| b.is_ascii_lowercase())
+                && !joined(start.checked_sub(1).and_then(|p| masked.get(p)))
+                && !joined(masked.get(k))
+            {
+                uses.1 = Some(place);
+            }
+            self.words.entry(lower).or_insert(place);
         }
     }
 
@@ -2319,6 +2342,23 @@ impl Document {
                         rule: RuleId::UnglossedTerm.into(),
                         message: format!(
                             "'{term}' is used without an earlier gloss (advisory); expand it at first use, as in 'Full Name ({term})' or '{term} (Full Name)'"
+                        ),
+                        fix: None,
+                    });
+                }
+            }
+        }
+        if include_opt_in {
+            for (word, &(uses, first)) in &self.spelled {
+                if let (1, Some((line, column))) = (uses, first)
+                    && let Some(right) = spell::correction(word)
+                {
+                    found.push(Finding {
+                        line,
+                        column,
+                        rule: RuleId::PossibleTypo.into(),
+                        message: format!(
+                            "'{word}' is not in the dictionary (advisory); did you mean '{right}'?"
                         ),
                         fix: None,
                     });

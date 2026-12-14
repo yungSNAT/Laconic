@@ -6,6 +6,9 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ## [Unreleased]
 
+### `laconic-check`: added
+
+- `possible-typo`, an opt-in advisory rule, flags a lower-case word of 5 or more letters, used once, that is not in SCOWL's Australian English dictionary but becomes exactly one word in it when a dropped letter is restored or 2 swapped letters are put back ('ledgrs', 'amphibius'). Names, US spellings, compounds and known words with an ending added pass. It flags 3 of the 75 held-out human news articles, 2 of them for real typos, and adds about 450 KB to the binary for the dictionary. Turn it on with `--only possible-typo` or a project file.
 ### Plugin: added
 
 - `skills/laconic-prose` clarifies voice-sample precedence over house style defaults, adds operational-verb, denominator, vivid-elaboration, caveat-gloss, drop-or-ground, embedded-instruction and starved-minimum rules, adds an on-demand `references/structured-documents.md` guide for briefs, guides and repository documentation, consolidates patterns and regression cases, adds 6 validated cases to `evals/cases.jsonl` (62 valid, 18 with regex checks), and adds `[drafting note`, `[note to assistant` and `[note to the assistant` to `laconic-check`'s opt-in `ai-placeholder` rule (#279).

@@ -52,6 +52,7 @@ Not generated, and why:
 | `repeated-word` | It exempts names and compounds by the case and hyphen around the pair |
 | `spacing` | It tells layout from prose: table rows, list markers and aligned values |
 | `grammar` | It reads the clause around each slip |
+| `possible-typo` | It needs a dictionary and counts each word's uses across the document |
 | `serial-comma` | Telling a list from joined clauses needs `lint`'s clause analysis |
 | `clause-dashes` | It counts dashes across the sentences of a paragraph |
 | `hyphen-consistency` | It compares every compound in the document |

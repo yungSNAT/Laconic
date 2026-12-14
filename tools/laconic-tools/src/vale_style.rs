@@ -222,6 +222,29 @@ pub fn rules() -> Vec<ValeRule> {
         ),
     );
 
+    // Lower-case forms only, as above, and never a word joined to an identifier, a path or a
+    // file extension, which `lint` exempts by the characters around it.
+    let joined = r"[\w/\\@-]";
+    let swap: Vec<(String, String)> = lint::MISSPELLINGS
+        .iter()
+        .map(|(wrong, right)| {
+            let key = format!(r"(?<!{joined}){}(?!{joined}|\.\w)", literal(wrong));
+            (key, (*right).to_owned())
+        })
+        .collect();
+    add(
+        "misspelling",
+        substitution("misspelling", "Write '%s', not '%s'.", false, &swap),
+    );
+    let swap: Vec<(String, String)> = lint::WORDY_PHRASES
+        .iter()
+        .map(|(phrase, plain)| (literal(phrase), (*plain).to_owned()))
+        .collect();
+    add(
+        "wordy-phrase",
+        substitution("wordy-phrase", "'%s' says the same as '%s'.", true, &swap),
+    );
+
     add(
         "double-quotes",
         existence(

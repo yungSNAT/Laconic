@@ -228,7 +228,7 @@ pub fn rules() -> Vec<ValeRule> {
     let swap: Vec<(String, String)> = lint::MISSPELLINGS
         .iter()
         .map(|(wrong, right)| {
-            let key = format!(r"(?<!{joined}){}(?!{joined}|\.\w)", literal(wrong));
+            let key = format!(r"(?<!{joined}|\w\.){}(?!{joined}|\.\w)", literal(wrong));
             (key, (*right).to_owned())
         })
         .collect();

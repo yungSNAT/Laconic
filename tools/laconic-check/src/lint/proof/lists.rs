@@ -5,7 +5,7 @@
 
 /// Misspellings with the Australian spelling, contractions that lost their apostrophe and
 /// the pronoun 'I' in lower case before an apostrophe. No wrong form is an English word.
-pub(super) const MISSPELLINGS: &[(&str, &str)] = &[
+pub const MISSPELLINGS: &[(&str, &str)] = &[
     ("accidently", "accidentally"),
     ("accomodate", "accommodate"),
     ("accomodation", "accommodation"),
@@ -255,7 +255,7 @@ pub(super) const MISSPELLINGS: &[(&str, &str)] = &[
 /// common Australian business usage. Phrases that the calibration half of the outside corpus
 /// shows in ordinary human prose stay out ('in order to', 'prior to', 'has the ability to'):
 /// a project file's `[rules]` section can add them.
-pub(super) const WORDY_PHRASES: &[(&str, &str)] = &[
+pub const WORDY_PHRASES: &[(&str, &str)] = &[
     ("abn number", "ABN"),
     ("absolutely essential", "essential"),
     ("acn number", "ACN"),

@@ -11,6 +11,20 @@ use crate::root;
 /// `lint` rules with no Vale rule, and why; `vale/README.md` gives each reason.
 const NOT_GENERATED: &[(&str, &str)] = &[
     (
+        "misspelling",
+        "exempts names, acronyms and identifiers by the characters around each word",
+    ),
+    (
+        "repeated-word",
+        "exempts names and compounds by the case and hyphen around the pair",
+    ),
+    (
+        "spacing",
+        "tells layout from prose: table rows, list markers and aligned values",
+    ),
+    ("grammar", "reads the clause around each slip"),
+    ("wordy-phrase", "no Vale rule has been written for it"),
+    (
         "serial-comma",
         "telling a list from joined clauses needs lint's clause analysis",
     ),

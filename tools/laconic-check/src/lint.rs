@@ -15,6 +15,7 @@ use std::sync::OnceLock;
 
 mod links;
 mod project;
+mod proof;
 mod refs;
 mod substance;
 mod terms;
@@ -236,6 +237,36 @@ rules! {
         Confidence::Medium,
         Some("Shortened forms"),
         "An unfamiliar uppercase acronym of 3 to 8 capitals used without an earlier gloss such as 'Full Name (ACR)', 'ACR (Full Name)' or a naming phrase ('is called SLSA', 'known as SLSA', 'SLSA stands for'). The Style Manual's examples (ACT, BHP, DNA), other widely known forms, Roman numerals, words in capitals for emphasis ('NOTE', 'FAILED') and runs of capitals pass. Enabled by --only, a project file or the email, report and essay profiles.",
+    ),
+    Misspelling = rule(
+        "misspelling",
+        Confidence::High,
+        None,
+        "Common misspellings such as 'recieve', 'seperate' and 'witholding', a contraction without its apostrophe ('dont', 'youre') and the pronoun 'I' in lower case ('i think', 'i'm'). The list holds only forms that are never a word, so a name, an acronym or an identifier is not a candidate.",
+    ),
+    RepeatedWord = rule(
+        "repeated-word",
+        Confidence::High,
+        None,
+        "A word written twice in a row ('the the'), across a line wrap too. A doubled name such as Wagga Wagga and the doubles English allows ('had had', 'that that') pass.",
+    ),
+    Spacing = rule(
+        "spacing",
+        Confidence::High,
+        None,
+        "2 or more spaces between words, a space before a comma, full stop, colon, semicolon, question mark or exclamation mark, and no space after a comma. Table rows, list markers, code and aligned values after a colon are layout and pass.",
+    ),
+    Grammar = advisory(
+        "grammar",
+        Confidence::Medium,
+        None,
+        "Grammar slips with one likely fix: 'could of', 'could has been', a subject pronoun with the wrong verb where a clause opens ('he have', 'they was'), 'a' or 'an' against the sound that follows, 'your' or 'their' for 'you're' or 'they're' before 'going to', 'less' before a count noun and 'each of the directors are'. The forms that are right pass: 'could of course', 'what does it do', 'if it were', 'their working papers' and 'your welcome letter'.",
+    ),
+    WordyPhrase = advisory(
+        "wordy-phrase",
+        Confidence::Medium,
+        None,
+        "A wordy phrase with a plain form that says the same ('due to the fact that', 'at this point in time', 'made a decision') or a pair that says a thing twice ('end result', 'revert back', 'ABN number').",
     ),
     Closer = rule(
         "closer",
@@ -2016,6 +2047,7 @@ impl Paragraph {
         }
         let mut joined = Vec::new();
         check_line(&masked, 0, self.heading, &mut joined);
+        proof::check(&masked, &self.chars, &mut joined);
         if include_opt_in {
             substance::check(&masked, &self.chars, &lined, &mut joined);
             refs::check(&self.chars, &mut joined);

@@ -19,6 +19,10 @@ const NOT_GENERATED: &[(&str, &str)] = &[
         "exempts names and compounds by the case and hyphen around the pair",
     ),
     (
+        "possible-typo",
+        "needs a dictionary and counts each word's uses across the document",
+    ),
+    (
         "spacing",
         "tells layout from prose: table rows, list markers and aligned values",
     ),

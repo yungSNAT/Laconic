@@ -105,6 +105,11 @@ const AFTER_LABEL: &[&str] = &[
     "equals",
 ];
 
+/// True when the `misspelling` rule already reports `word`.
+pub(super) fn is_misspelling(word: &str) -> bool {
+    misspellings().contains_key(word)
+}
+
 fn misspellings() -> &'static HashMap<&'static str, &'static str> {
     static MAP: OnceLock<HashMap<&str, &str>> = OnceLock::new();
     MAP.get_or_init(|| MISSPELLINGS.iter().copied().collect())

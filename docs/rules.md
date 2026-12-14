@@ -34,6 +34,7 @@ In the Style Manual page column, direct means the cited section states the rule,
 | [`repeated-word`](#repeated-word) | yes | No Style Manual basis | under 0.01 | 0 of 75 |
 | [`spacing`](#spacing) | yes | No Style Manual basis | 0.00 | 5 of 75 |
 | [`grammar`](#grammar) | no (advisory) | No Style Manual basis | under 0.01 | 0 of 75 |
+| [`possible-typo`](#possible-typo) | no (advisory, opt-in) | No Style Manual basis | 0.02 | 3 of 75 |
 | [`wordy-phrase`](#wordy-phrase) | no (advisory) | No Style Manual basis | 0.14 | 3 of 75 |
 | [`closer`](#closer) | yes | No Style Manual basis | 0.00 | 0 of 75 |
 | [`stock-phrase`](#stock-phrase) | yes | No Style Manual basis | 0.02 | 4 of 75 |
@@ -70,7 +71,7 @@ In the Style Manual page column, direct means the cited section states the rule,
 | [Dates and time](../skills/laconic-prose/references/style-manual-rules.md#dates-and-time) | `date`, `weekday`, `time` |
 | [Shortened forms](../skills/laconic-prose/references/style-manual-rules.md#shortened-forms) | `latin`, `acronym-before-definition`, `unglossed-term` |
 
-The rules with no Style Manual section flag proofreading slips, writing patterns from [patterns.md](../skills/laconic-prose/references/patterns.md), chat-tool residue or suppression comments: `misspelling`, `repeated-word`, `spacing`, `grammar`, `wordy-phrase`, `closer`, `stock-phrase`, `stacked-hedge`, `bold-label`, `ai-vocabulary`, `signposting`, `staged-contrast`, `reveal-question`, `residue`, `unanchored-magnitude`, `unattributed-superlative`, `unnamed-evidence`, `ai-placeholder`, `chat-filler`, `broken-anchor`, `broken-link`, `reference-shape`, `unused-suppression`.
+The rules with no Style Manual section flag proofreading slips, writing patterns from [patterns.md](../skills/laconic-prose/references/patterns.md), chat-tool residue or suppression comments: `misspelling`, `repeated-word`, `spacing`, `grammar`, `possible-typo`, `wordy-phrase`, `closer`, `stock-phrase`, `stacked-hedge`, `bold-label`, `ai-vocabulary`, `signposting`, `staged-contrast`, `reveal-question`, `residue`, `unanchored-magnitude`, `unattributed-superlative`, `unnamed-evidence`, `ai-placeholder`, `chat-filler`, `broken-anchor`, `broken-link`, `reference-shape`, `unused-suppression`.
 
 ## Rules
 
@@ -313,6 +314,18 @@ Examples: `Andy should of written to`, `an single bold label`.
 Passes: `Andy wrote to`.
 
 `--disable grammar` turns it off, and `<!-- laconic-check-disable-next-line grammar -->` silences it on the next non-blank line.
+
+### possible-typo
+
+A lower-case word of 5 or more letters, used once, that is not in SCOWL's Australian English dictionary but becomes exactly one word in it when a dropped letter is restored or 2 swapped letters are put back ('ledgrs', 'amphibius'). Names, US spellings, listed misspellings, compounds and known words with an ending added pass. Enabled by --only or a project file.
+
+Fails `lint`: no (advisory, opt-in). Style Manual: no basis. Human prose: 5 findings, 0.02 per 1,000 words. Outside articles: flags 3 of 75 held out (3 findings) and 2 of 75 for calibration.
+
+Examples: `issued 2 warnigns`, `checked the catalgue`.
+
+Passes: `issued 2 warnings`.
+
+Off by default: `--only possible-typo` runs it alone. `--disable possible-typo` turns it off, and `<!-- laconic-check-disable-next-line possible-typo -->` silences it on the next non-blank line.
 
 ### wordy-phrase
 

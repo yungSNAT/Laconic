@@ -265,12 +265,12 @@ memo.md:1:20: unglossed-term: 'QBR' is used without an earlier gloss (advisory);
 exit 0
 ```
 
-`--metrics`는 문장만 측정하며 코드, URL, HTML 태그, 프런트 매터, 그리고 `> [!NOTE]` 같은 알림이 아닌 인용은 건너뜁니다. 단어 수, 문장 수, 평균 단어 길이, 긴 단어(7자 이상)의 비율, 명사화 단어(3자 이상의 어간 뒤에 '-tion', '-sion', '-ment', '-ness', '-ity', '-ance', '-ence'가 붙은 단어)의 비율, 'logs, metrics and traces' 같은 3항목 나열, 문장 길이의 평균과 중앙값을 보고합니다. 지적 사항이나 종료 상태는 바꾸지 않으므로 초안과 고쳐 쓴 글을 비교할 수 있습니다.
+`--metrics`는 문장만 측정하며 코드, URL, HTML 태그, 프런트 매터, 그리고 `> [!NOTE]` 같은 알림이 아닌 인용은 건너뜁니다. 단어 수, 문장 수, 평균 단어 길이, 긴 단어(7자 이상)의 비율, 명사화 단어(3자 이상의 어간 뒤에 '-tion', '-sion', '-ment', '-ness', '-ity', '-ance', '-ence'가 붙은 단어)의 비율, 'logs, metrics and traces' 같은 3항목 나열, 문장 길이의 평균과 중앙값을 보고합니다. 수동태('was approved'), 'very'나 'really' 같은 강조어, 30단어 이상인 문장도 셉니다. 지적 사항이나 종료 상태는 바꾸지 않으므로 초안과 고쳐 쓴 글을 비교할 수 있습니다.
 
 ```text
 $ printf 'We reviewed the logs, metrics and traces. The implementation of the measurement is complete.\n' > notes.md
 $ laconic-check lint --metrics notes.md
-metrics: notes.md: words=14 sentences=2 mean_word_len=5.43 long_words=35.7% nominalisations=14.3% triads=1 sentence_len=mean 7.0 / median 7.0
+metrics: notes.md: words=14 sentences=2 mean_word_len=5.43 long_words=35.7% nominalisations=14.3% triads=1 passives=0 intensifiers=0 sentence_len=mean 7.0 / median 7.0 long_sentences=0
 ```
 
 `lint`를 실행하는 디렉터리의 `laconic.toml` 또는 `.laconic-check` 파일(`laconic.toml` 우선)에는 `disable`, `only`, `profile`, `accept`, `max_findings`(`.laconic-check`에서는 `max-findings`)에 대한 `key = value` 줄과 `#` 주석 줄이 들어갑니다. `accept` 줄은 `us-spelling`이 지적하지 않을 글자만으로 된 단어를 나열하며, 각 단어는 같은 대소문자로 온전한 단어 단위로 대조됩니다. 그래서 `accept = color`여도 문장 첫머리의 'Color'는 계속 지적됩니다(0.6.0부터). `[protect]` 절은 일치하는 범위에서 지적을 면제하는 작성자 문구(`phrases = [...]` 또는 한 줄에 한 문구)를 나열합니다(0.6.0부터). 명령줄의 규칙은 목록에 더해지고, `--max-findings`는 개수를 대체합니다.

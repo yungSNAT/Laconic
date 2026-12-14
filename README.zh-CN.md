@@ -265,12 +265,12 @@ memo.md:1:20: unglossed-term: 'QBR' is used without an earlier gloss (advisory);
 exit 0
 ```
 
-`--metrics` 只测量正文，跳过代码、URL、HTML 标签、front matter，以及除 `> [!NOTE]` 之类提示外的引文。它报告词数、句数、平均词长、长词（7 个或更多字母）的比例、名词化词（3 个或更多字母的词干后接 '-tion'、'-sion'、'-ment'、'-ness'、'-ity'、'-ance' 或 '-ence'）的比例、'logs, metrics and traces' 这样的 3 项列举，以及句长的平均值和中位数。它不改变任何问题或退出状态，因此可用来比较草稿和改写稿：
+`--metrics` 只测量正文，跳过代码、URL、HTML 标签、front matter，以及除 `> [!NOTE]` 之类提示外的引文。它报告词数、句数、平均词长、长词（7 个或更多字母）的比例、名词化词（3 个或更多字母的词干后接 '-tion'、'-sion'、'-ment'、'-ness'、'-ity'、'-ance' 或 '-ence'）的比例、'logs, metrics and traces' 这样的 3 项列举，以及句长的平均值和中位数。它还统计被动句（'was approved'）、'very' 和 'really' 之类的强调词，以及 30 个词或更长的句子。它不改变任何问题或退出状态，因此可用来比较草稿和改写稿：
 
 ```text
 $ printf 'We reviewed the logs, metrics and traces. The implementation of the measurement is complete.\n' > notes.md
 $ laconic-check lint --metrics notes.md
-metrics: notes.md: words=14 sentences=2 mean_word_len=5.43 long_words=35.7% nominalisations=14.3% triads=1 sentence_len=mean 7.0 / median 7.0
+metrics: notes.md: words=14 sentences=2 mean_word_len=5.43 long_words=35.7% nominalisations=14.3% triads=1 passives=0 intensifiers=0 sentence_len=mean 7.0 / median 7.0 long_sentences=0
 ```
 
 在运行 `lint` 的目录中，`laconic.toml` 或 `.laconic-check` 文件（优先读取 `laconic.toml`）包含 `disable`、`only`、`profile`、`accept` 和 `max_findings`（`.laconic-check` 中为 `max-findings`）的 `key = value` 行，以及 `#` 注释行。`accept` 行列出 `us-spelling` 不再标记的纯字母单词，每个词按整词并区分大小写匹配，因此 `accept = color` 仍会标记句首的 'Color'（自 0.6.0 起）。`[protect]` 部分列出可豁免匹配区间内问题的作者短语（`phrases = [...]` 或每行一个短语，自 0.6.0 起）。命令行上的规则会追加到其列表中，`--max-findings` 会替换其计数：

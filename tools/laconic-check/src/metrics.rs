@@ -23,6 +23,78 @@ const CLAUSE_OPENERS: &[&str] = &[
     "until", "when", "whenever", "where", "whereas", "while", "whilst",
 ];
 
+/// Words that add emphasis rather than meaning.
+const INTENSIFIERS: &[&str] = &[
+    "absolutely",
+    "completely",
+    "deeply",
+    "entirely",
+    "extremely",
+    "highly",
+    "hugely",
+    "incredibly",
+    "literally",
+    "really",
+    "remarkably",
+    "seriously",
+    "totally",
+    "tremendously",
+    "truly",
+    "utterly",
+    "very",
+];
+
+/// Forms of 'be' that open a passive ('was approved', 'is being reviewed').
+const BE_FORMS: &[&str] = &["am", "is", "are", "was", "were", "be", "been", "being"];
+
+/// Common irregular past participles; a regular one ends in '-ed'.
+const IRREGULAR_PARTICIPLES: &[&str] = &[
+    "begun",
+    "bought",
+    "brought",
+    "broken",
+    "built",
+    "caught",
+    "chosen",
+    "done",
+    "drawn",
+    "driven",
+    "found",
+    "given",
+    "held",
+    "hidden",
+    "kept",
+    "known",
+    "laid",
+    "led",
+    "left",
+    "lost",
+    "made",
+    "meant",
+    "met",
+    "paid",
+    "put",
+    "said",
+    "seen",
+    "sent",
+    "set",
+    "shown",
+    "sold",
+    "spent",
+    "spoken",
+    "taken",
+    "taught",
+    "thought",
+    "told",
+    "understood",
+    "withdrawn",
+    "won",
+    "written",
+];
+
+/// A sentence of this many words or more counts as long.
+const LONG_SENTENCE: usize = 30;
+
 /// Distributional prose statistics for one file or an aggregated run.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct ProseMetrics {
@@ -31,6 +103,8 @@ pub struct ProseMetrics {
     long_words: usize,
     nominalisations: usize,
     triads: usize,
+    passives: usize,
+    intensifiers: usize,
     sentence_lengths: Vec<usize>,
 }
 
@@ -51,11 +125,21 @@ impl ProseMetrics {
         self.long_words += other.long_words;
         self.nominalisations += other.nominalisations;
         self.triads += other.triads;
+        self.passives += other.passives;
+        self.intensifiers += other.intensifiers;
         self.sentence_lengths.extend(&other.sentence_lengths);
     }
 
     pub fn sentences(&self) -> usize {
         self.sentence_lengths.len()
+    }
+
+    /// Sentences of `LONG_SENTENCE` words or more.
+    pub fn long_sentences(&self) -> usize {
+        self.sentence_lengths
+            .iter()
+            .filter(|&&n| n >= LONG_SENTENCE)
+            .count()
     }
 
     pub fn mean_word_length(&self) -> f64 {
@@ -93,15 +177,19 @@ impl ProseMetrics {
     pub fn format_line(&self, label: &str) -> String {
         format!(
             "metrics: {label}: words={} sentences={} mean_word_len={:.2} long_words={:.1}% \
-             nominalisations={:.1}% triads={} sentence_len=mean {:.1} / median {:.1}",
+             nominalisations={:.1}% triads={} passives={} intensifiers={} \
+             sentence_len=mean {:.1} / median {:.1} long_sentences={}",
             self.words,
             self.sentences(),
             self.mean_word_length(),
             self.long_word_share() * 100.0,
             self.nominalisation_density() * 100.0,
             self.triads,
+            self.passives,
+            self.intensifiers,
             self.sentence_length_mean(),
             self.sentence_length_median(),
+            self.long_sentences(),
         )
     }
 
@@ -128,6 +216,8 @@ impl ProseMetrics {
                 Json::Number(format!("{:.4}", self.nominalisation_density())),
             ),
             ("triads", Json::Number(self.triads.to_string())),
+            ("passives", Json::Number(self.passives.to_string())),
+            ("intensifiers", Json::Number(self.intensifiers.to_string())),
             (
                 "sentence_length_mean",
                 Json::Number(format!("{:.2}", self.sentence_length_mean())),
@@ -135,6 +225,10 @@ impl ProseMetrics {
             (
                 "sentence_length_median",
                 Json::Number(format!("{:.2}", self.sentence_length_median())),
+            ),
+            (
+                "long_sentences",
+                Json::Number(self.long_sentences().to_string()),
             ),
         ];
         if let Some(name) = file {
@@ -170,6 +264,12 @@ impl ProseMetrics {
                     }
                 }
                 self.triads += count_triads(&sentence);
+                let lower: Vec<String> = words.iter().map(|w| w.to_lowercase()).collect();
+                self.passives += count_passives(&lower);
+                self.intensifiers += lower
+                    .iter()
+                    .filter(|w| INTENSIFIERS.contains(&w.as_str()))
+                    .count();
             }
             start = stop;
         }
@@ -226,6 +326,27 @@ fn extract_words(sentence: &str) -> Vec<String> {
         words.push(chars[start..i].iter().collect());
     }
     words
+}
+
+/// Passives in the lower-case `words` of a sentence: a form of 'be', at most one adverb,
+/// then a past participle ('was approved', 'is not required', 'have been paid').
+fn count_passives(words: &[String]) -> usize {
+    let adverb = |w: &str| {
+        w.ends_with("ly") || matches!(w, "not" | "also" | "never" | "often" | "always" | "still")
+    };
+    let participle = |w: &str| {
+        (w.len() > 3 && w.ends_with("ed") && w != "indeed") || IRREGULAR_PARTICIPLES.contains(&w)
+    };
+    (0..words.len())
+        .filter(|&i| BE_FORMS.contains(&words[i].as_str()))
+        .filter(|&i| {
+            let mut next = words[i + 1..].iter().map(String::as_str);
+            match next.next() {
+                Some(w) if adverb(w) => next.next().is_some_and(participle),
+                w => w.is_some_and(participle),
+            }
+        })
+        .count()
 }
 
 /// True when `word` ends with a nominalisation suffix after at least a 3-letter stem.
@@ -308,144 +429,4 @@ fn strip_leading_conjunction(text: &str) -> Option<&str> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn empty_and_code_only_text_report_zero_metrics() {
-        let m = ProseMetrics::measure("```rust\nlet implementation = 1;\n```\n");
-        assert_eq!(m.words, 0);
-        assert_eq!(m.sentences(), 0);
-        assert_eq!(m.mean_word_length(), 0.0);
-        assert_eq!(m.long_words, 0);
-        assert_eq!(m.long_word_share(), 0.0);
-        assert_eq!(m.nominalisations, 0);
-        assert_eq!(m.nominalisation_density(), 0.0);
-        assert_eq!(m.triads, 0);
-        assert_eq!(m.sentence_length_mean(), 0.0);
-        assert_eq!(m.sentence_length_median(), 0.0);
-    }
-
-    #[test]
-    fn measures_words_long_words_nominalisations_triads_and_sentences() {
-        let text = "Bring logs, metrics and traces. The implementation improves reliability, clarity, and performance.\n";
-        let m = ProseMetrics::measure(text);
-        assert_eq!(m.words, 12);
-        assert_eq!(m.sentences(), 2);
-        assert_eq!(m.triads, 2);
-        // Long words (>=7): metrics(7), implementation(14), improves(8), reliability(11), clarity(7), performance(11) = 6
-        assert_eq!(m.long_words, 6);
-        assert!((m.long_word_share() - 0.5).abs() < 1e-9);
-        // Nominalisations: implementation, reliability, clarity, performance = 4
-        assert_eq!(m.nominalisations, 4);
-        assert!((m.nominalisation_density() - (4.0 / 12.0)).abs() < 1e-9);
-        // Sentence lengths: 5 and 7 -> mean 6.0, median 6.0
-        assert!((m.sentence_length_mean() - 6.0).abs() < 1e-9);
-        assert!((m.sentence_length_median() - 6.0).abs() < 1e-9);
-        let line = m.format_line("sample.md");
-        assert!(
-            line.starts_with("metrics: sample.md: words=12 sentences=2 "),
-            "{line}"
-        );
-        assert!(line.contains("triads=2"), "{line}");
-    }
-
-    #[test]
-    fn odd_median_and_merge_compute_exact_overall_distribution() {
-        let mut a = ProseMetrics::measure("One two. One two three four.");
-        let b = ProseMetrics::measure("One two three four five six.");
-        a.merge(&b);
-        // Lengths: [2, 4, 6] -> mean 4.0, median 4.0
-        assert_eq!(a.sentences(), 3);
-        assert_eq!(a.words, 12);
-        assert!((a.sentence_length_mean() - 4.0).abs() < 1e-9);
-        assert!((a.sentence_length_median() - 4.0).abs() < 1e-9);
-    }
-
-    #[test]
-    fn triads_skip_four_item_lists_and_subordinate_clauses() {
-        assert_eq!(
-            ProseMetrics::measure("Fast, reliable, scalable and secure.").triads,
-            0
-        );
-        assert_eq!(
-            ProseMetrics::measure("If the build fails, rerun it and report the error.").triads,
-            0
-        );
-        assert_eq!(ProseMetrics::measure("Pick red, blue or green.").triads, 1);
-        assert_eq!(ProseMetrics::measure("Pick red, blue, or green.").triads, 1);
-        assert_eq!(ProseMetrics::measure("Red and blue.").triads, 0);
-        assert_eq!(ProseMetrics::measure("Red, blue, green.").triads, 0);
-        assert_eq!(ProseMetrics::measure("   ").triads, 0);
-    }
-
-    #[test]
-    fn nominalisation_requires_three_letter_stem() {
-        assert!(is_nominalisation("implementation"));
-        assert!(is_nominalisation("clarity"));
-        assert!(is_nominalisation("performance"));
-        assert!(is_nominalisation("readiness"));
-        assert!(is_nominalisation("decision"));
-        assert!(is_nominalisation("management"));
-        assert!(!is_nominalisation("city"));
-        assert!(!is_nominalisation("action"));
-        assert!(!is_nominalisation("plain"));
-    }
-
-    #[test]
-    fn json_output_includes_optional_file_name_and_all_fields() {
-        let m = ProseMetrics::measure("Clear prose works.");
-        let with_file = m.to_json(Some("a.md"));
-        let without_file = m.to_json(None);
-        let serialized_with = crate::mcp::to_string(&with_file);
-        let serialized_without = crate::mcp::to_string(&without_file);
-        assert!(serialized_with.contains("\"file\":\"a.md\""));
-        assert!(!serialized_without.contains("\"file\":"));
-        for key in [
-            "\"words\":3",
-            "\"sentences\":1",
-            "\"mean_word_length\":",
-            "\"long_words\":0",
-            "\"long_word_share\":0.0000",
-            "\"nominalisations\":0",
-            "\"nominalisation_density\":0.0000",
-            "\"triads\":0",
-            "\"sentence_length_mean\":3.00",
-            "\"sentence_length_median\":3.00",
-        ] {
-            assert!(serialized_without.contains(key), "{serialized_without}");
-        }
-    }
-
-    #[test]
-    fn skips_punctuation_only_sentences_and_handles_empty_clause() {
-        let m = ProseMetrics::measure("...   It's well-being. `code`");
-        assert_eq!(m.words, 2);
-        assert_eq!(m.sentences(), 1);
-        assert_eq!(m.long_words, 1);
-        assert!(!is_triad_clause(""));
-        assert!(!is_triad_clause(", a and b"));
-        assert!(!is_triad_clause("a, b"));
-        assert!(!is_triad_clause("a, b, c"));
-    }
-
-    #[test]
-    fn counts_sentences_ending_before_closing_quotes_or_brackets() {
-        for sample in [
-            "He asked, \"Really?\" Then he left.",
-            "She shouted, \"Stop!\" He froze.",
-            "He asked, \u{201c}Really?\u{201d} Then he left.",
-            "He asked, 'Really?' Then he left.",
-            "He asked (really?) Then he left.",
-            "She called [Wait!] Then ran.",
-        ] {
-            let m = ProseMetrics::measure(sample);
-            assert_eq!(m.sentences(), 2, "{sample:?}");
-        }
-        assert_eq!(ProseMetrics::measure("Version 1.2 works.").sentences(), 1);
-        assert_eq!(
-            ProseMetrics::measure("Heading without punctuation").sentences(),
-            1
-        );
-    }
-}
+mod tests;

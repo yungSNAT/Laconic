@@ -265,12 +265,12 @@ memo.md:1:20: unglossed-term: 'QBR' is used without an earlier gloss (advisory);
 exit 0
 ```
 
-`--metrics` mide solo la prosa y omite código, URL, etiquetas HTML, front matter y citas que no sean alertas como `> [!NOTE]`. Informa de palabras, oraciones, longitud media de palabra, la proporción de palabras largas (7 o más letras), la proporción de nominalizaciones (una raíz de 3 o más letras antes de '-tion', '-sion', '-ment', '-ness', '-ity', '-ance' o '-ence'), listas de 3 como 'logs, metrics and traces' y la longitud media y mediana de las oraciones. No cambia ningún hallazgo ni el estado de salida, así que sirve para comparar un borrador con su reescritura:
+`--metrics` mide solo la prosa y omite código, URL, etiquetas HTML, front matter y citas que no sean alertas como `> [!NOTE]`. Informa de palabras, oraciones, longitud media de palabra, la proporción de palabras largas (7 o más letras), la proporción de nominalizaciones (una raíz de 3 o más letras antes de '-tion', '-sion', '-ment', '-ness', '-ity', '-ance' o '-ence'), listas de 3 como 'logs, metrics and traces' y la longitud media y mediana de las oraciones. También cuenta las pasivas ('was approved'), los intensificadores como 'very' y 'really' y las oraciones de 30 palabras o más. No cambia ningún hallazgo ni el estado de salida, así que sirve para comparar un borrador con su reescritura:
 
 ```text
 $ printf 'We reviewed the logs, metrics and traces. The implementation of the measurement is complete.\n' > notes.md
 $ laconic-check lint --metrics notes.md
-metrics: notes.md: words=14 sentences=2 mean_word_len=5.43 long_words=35.7% nominalisations=14.3% triads=1 sentence_len=mean 7.0 / median 7.0
+metrics: notes.md: words=14 sentences=2 mean_word_len=5.43 long_words=35.7% nominalisations=14.3% triads=1 passives=0 intensifiers=0 sentence_len=mean 7.0 / median 7.0 long_sentences=0
 ```
 
 Un archivo `laconic.toml` o `.laconic-check` (`laconic.toml` tiene prioridad) en el directorio desde el que se ejecuta `lint` contiene líneas `key = value` para `disable`, `only`, `profile`, `accept` y `max_findings` (`max-findings` en `.laconic-check`), y líneas de comentario `#`. Una línea `accept` enumera palabras solo de letras que `us-spelling` no marca, cada una comparada como palabra completa y con las mismas mayúsculas, así que `accept = color` sigue marcando 'Color' al inicio de una frase (desde 0.6.0). Una sección `[protect]` enumera frases de autor (`phrases = [...]` o una frase por línea) exentas de hallazgos en los fragmentos coincidentes (desde 0.6.0). Las reglas de la línea de comandos se suman a sus listas, y `--max-findings` sustituye su recuento:

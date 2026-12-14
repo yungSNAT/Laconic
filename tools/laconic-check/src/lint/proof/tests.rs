@@ -64,8 +64,9 @@ fn misspellings_get_the_right_form_in_the_case_they_were_written() {
 fn names_acronyms_and_identifiers_are_not_misspellings() {
     for text in [
         "The ADN course and the town of Wich are open.",
-        "Set teh_value, re-recieve, recieve2 and docs/teh in the config.",
-        "Open recieve.md and mail teh@example.com.",
+        "Set alot_value, re-recieve, recieve2 and docs/alot in the config.",
+        "Open recieve.md and mail alot@example.com.",
+        "Teh approved the proposal.",
         "I'm sure I've said it.",
         "Run `recieve` first.",
     ] {
@@ -118,6 +119,7 @@ fn names_allowed_doubles_and_labels_are_not_repeated_words() {
         "Compare x x and the `the` the code names.",
         "The cat, the dog and the the-less title.",
         "Complete the check-in in the app, then pay her her share.",
+        "A can can rust. What it is is late, and I told you you would win.",
         "Yes; the 'quoted' the rest.",
     ] {
         clean("repeated-word", text);

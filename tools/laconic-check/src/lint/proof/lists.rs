@@ -207,7 +207,6 @@ pub(super) const MISSPELLINGS: &[(&str, &str)] = &[
     ("suprise", "surprise"),
     ("suprised", "surprised"),
     ("taht", "that"),
-    ("teh", "the"),
     ("temperture", "temperature"),
     ("tendancy", "tendency"),
     ("thats", "that's"),

@@ -272,9 +272,9 @@ Common misspellings such as 'recieve', 'seperate' and 'witholding', a contractio
 
 Fails `lint`: yes. Style Manual: no basis. Human prose: 0 findings, 0.00 per 1,000 words. Outside articles: flags 0 of 75 held out (0 findings) and 0 of 75 for calibration.
 
-Examples: `teh results in October`, `issued 2 seperate warnings`, `It doesnt always fail`.
+Examples: `issued 2 seperate warnings`, `It doesnt always fail`.
 
-Passes: `the results in October`.
+Passes: `issued 2 warnings`.
 
 `--disable misspelling` turns it off, and `<!-- laconic-check-disable-next-line misspelling -->` silences it on the next non-blank line.
 

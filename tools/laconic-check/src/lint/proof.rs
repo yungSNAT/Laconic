@@ -23,9 +23,10 @@ const AFTER_PRONOUN: &[&str] = &[
 
 /// Words English doubles on purpose ('had had', 'that that', 'very very').
 const DOUBLED: &[&str] = &[
-    "again", "aye", "blah", "bye", "far", "ha", "had", "hear", "her", "hip", "ho", "knock", "la",
-    "long", "many", "more", "much", "na", "never", "no", "now", "oh", "really", "so", "that",
-    "there", "tsk", "tut", "very", "well", "win", "yada", "yes",
+    "again", "aye", "blah", "bye", "can", "did", "do", "does", "far", "ha", "had", "hear", "her",
+    "hip", "ho", "is", "knock", "la", "long", "many", "more", "much", "na", "never", "no", "now",
+    "oh", "really", "so", "that", "there", "tsk", "tut", "very", "was", "well", "will", "win",
+    "yada", "yes", "you",
 ];
 
 /// The verb each pronoun group takes in place of the one that disagrees with it.

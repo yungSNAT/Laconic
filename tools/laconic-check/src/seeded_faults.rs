@@ -229,11 +229,6 @@ const SEEDS: &[(&str, &str, &str)] = &[
     ),
     (
         "misspelling",
-        "the results in October",
-        "teh results in October",
-    ),
-    (
-        "misspelling",
         "issued 2 warnings",
         "issued 2 seperate warnings",
     ),

@@ -93,13 +93,13 @@ fn affixes() -> HashMap<char, (bool, bool, Vec<Affix>)> {
         let empty = |s: &'static str| if s == "0" { "" } else { s };
         if let [cross, _count] = fields[2..] {
             out.insert(flag, (kind == "PFX", cross == "Y", Vec::new()));
-        } else if let [strip, add, test, ..] = fields[2..]
-            && let Some((_, _, rules)) = out.get_mut(&flag)
-        {
-            rules.push(Affix {
-                strip: empty(strip),
-                add: empty(add),
-                condition: condition(test),
+        } else {
+            out.entry(flag).and_modify(|(_, _, rules)| {
+                rules.push(Affix {
+                    strip: empty(fields[2]),
+                    add: empty(fields[3]),
+                    condition: condition(fields[4]),
+                });
             });
         }
     }

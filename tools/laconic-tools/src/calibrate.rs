@@ -20,12 +20,15 @@ const OUT: &str = "tools/laconic-check/tests/outside-corpus.tsv";
 const COMMIT: &str = "afcf03d14d2da4a038d8d0fafa5ec779dd858181";
 /// `git hash-object --no-filters human_detectors.json` at COMMIT.
 const BLOB: &str = "eb4030e4591de8fd687089b15bf86d6688b128eb";
-/// The sources whose changes can change the counts: the rules, their word list and this file.
+/// The sources whose changes can change the counts: the rules, their word lists and this file.
 const SOURCES: &[&str] = &[
     "tools/laconic-check/src/lint.rs",
     "tools/laconic-check/src/lint/proof.rs",
     "tools/laconic-check/src/lint/proof/lists.rs",
     "tools/laconic-check/src/lint/refs.rs",
+    "tools/laconic-check/src/lint/spell.rs",
+    "tools/laconic-check/src/lint/spell/en_AU.aff",
+    "tools/laconic-check/src/lint/spell/en_AU.dic",
     "tools/laconic-check/src/lint/substance.rs",
     "tools/laconic-check/src/lint/substance/lists.rs",
     "tools/laconic-check/src/lint/terms.rs",

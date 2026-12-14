@@ -256,6 +256,12 @@ const SEEDS: &[(&str, &str, &str)] = &[
         "the results in October",
         "the end result in October",
     ),
+    ("possible-typo", "issued 2 warnings", "issued 2 warnigns"),
+    (
+        "possible-typo",
+        "checked the catalogue",
+        "checked the catalgue",
+    ),
 ];
 
 fn corpus() -> String {
@@ -301,13 +307,22 @@ const INFORMAL: &[&str] = &[
 
 #[test]
 fn informal_text_has_no_findings() {
+    let mut typos = Vec::new();
     for text in INFORMAL {
-        let found = lint_all(text);
+        let (typo, found): (Vec<_>, Vec<_>) = lint_all(text)
+            .into_iter()
+            .partition(|f| f.rule.house().map(|r| r.name()) == Some("possible-typo"));
         assert!(
             found.is_empty(),
             "finding in casual prose {text:?}: {found:?}"
         );
+        typos.extend(typo.into_iter().map(|f| f.message));
     }
+    // The one slip in the casual messages, which `possible-typo` is for.
+    assert_eq!(
+        typos,
+        ["'agian' is not in the dictionary (advisory); did you mean 'again'?"]
+    );
 }
 
 #[test]

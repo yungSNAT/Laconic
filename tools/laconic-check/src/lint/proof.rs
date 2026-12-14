@@ -7,258 +7,11 @@
 //! never a candidate.
 
 use super::{Finding, Fix, RuleId, sentence_start, starts_sentence};
+use lists::{MISSPELLINGS, WORDY_PHRASES};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-/// Misspellings with the Australian spelling, contractions that lost their apostrophe and
-/// the pronoun 'I' in lower case before an apostrophe. No wrong form is an English word.
-const MISSPELLINGS: &[(&str, &str)] = &[
-    ("accidently", "accidentally"),
-    ("accomodate", "accommodate"),
-    ("accomodation", "accommodation"),
-    ("accross", "across"),
-    ("acheive", "achieve"),
-    ("acheived", "achieved"),
-    ("acommodate", "accommodate"),
-    ("adjustement", "adjustment"),
-    ("adn", "and"),
-    ("adress", "address"),
-    ("adresses", "addresses"),
-    ("agressive", "aggressive"),
-    ("alot", "a lot"),
-    ("ammount", "amount"),
-    ("apparant", "apparent"),
-    ("appearence", "appearance"),
-    ("aquire", "acquire"),
-    ("aquired", "acquired"),
-    ("arent", "aren't"),
-    ("arguement", "argument"),
-    ("assesment", "assessment"),
-    ("ballance", "balance"),
-    ("basicly", "basically"),
-    ("beacuse", "because"),
-    ("becasue", "because"),
-    ("becuase", "because"),
-    ("begining", "beginning"),
-    ("beleive", "believe"),
-    ("beleived", "believed"),
-    ("benifit", "benefit"),
-    ("benifits", "benefits"),
-    ("buisness", "business"),
-    ("buisnesses", "businesses"),
-    ("bussiness", "business"),
-    ("calcuate", "calculate"),
-    ("calender", "calendar"),
-    ("calulate", "calculate"),
-    ("catagory", "category"),
-    ("cheif", "chief"),
-    ("collegue", "colleague"),
-    ("collegues", "colleagues"),
-    ("comittee", "committee"),
-    ("comming", "coming"),
-    ("commitee", "committee"),
-    ("committe", "committee"),
-    ("competant", "competent"),
-    ("completly", "completely"),
-    ("concious", "conscious"),
-    ("consistant", "consistent"),
-    ("correspondance", "correspondence"),
-    ("couldnt", "couldn't"),
-    ("couldve", "could've"),
-    ("curiousity", "curiosity"),
-    ("decison", "decision"),
-    ("definately", "definitely"),
-    ("definatly", "definitely"),
-    ("definitly", "definitely"),
-    ("desparate", "desperate"),
-    ("didnt", "didn't"),
-    ("diffrent", "different"),
-    ("dissapear", "disappear"),
-    ("dissapoint", "disappoint"),
-    ("dissapointed", "disappointed"),
-    ("doesnt", "doesn't"),
-    ("dont", "don't"),
-    ("eligable", "eligible"),
-    ("embarass", "embarrass"),
-    ("embarassed", "embarrassed"),
-    ("enviroment", "environment"),
-    ("equiptment", "equipment"),
-    ("exagerate", "exaggerate"),
-    ("excercise", "exercise"),
-    ("exellent", "excellent"),
-    ("existance", "existence"),
-    ("expence", "expense"),
-    ("expences", "expenses"),
-    ("experiance", "experience"),
-    ("explaination", "explanation"),
-    ("familar", "familiar"),
-    ("febuary", "February"),
-    ("finacial", "financial"),
-    ("finaly", "finally"),
-    ("financal", "financial"),
-    ("foriegn", "foreign"),
-    ("fourty", "forty"),
-    ("freind", "friend"),
-    ("garantee", "guarantee"),
-    ("gaurd", "guard"),
-    ("goverment", "government"),
-    ("grammer", "grammar"),
-    ("guidence", "guidance"),
-    ("hadnt", "hadn't"),
-    ("happend", "happened"),
-    ("harrass", "harass"),
-    ("harrassment", "harassment"),
-    ("hasnt", "hasn't"),
-    ("havent", "haven't"),
-    ("heirarchy", "hierarchy"),
-    ("heres", "here's"),
-    ("hieght", "height"),
-    ("hte", "the"),
-    ("i'd", "I'd"),
-    ("i'll", "I'll"),
-    ("i'm", "I'm"),
-    ("i've", "I've"),
-    ("immediatly", "immediately"),
-    ("incidently", "incidentally"),
-    ("independant", "independent"),
-    ("inital", "initial"),
-    ("insurence", "insurance"),
-    ("interupt", "interrupt"),
-    ("intresting", "interesting"),
-    ("invioce", "invoice"),
-    ("isnt", "isn't"),
-    ("itll", "it'll"),
-    ("ive", "I've"),
-    ("knowlege", "knowledge"),
-    ("langauge", "language"),
-    ("legder", "ledger"),
-    ("liablity", "liability"),
-    ("liabilty", "liability"),
-    ("liason", "liaison"),
-    ("libary", "library"),
-    ("lisence", "licence"),
-    ("maintainance", "maintenance"),
-    ("managment", "management"),
-    ("millenium", "millennium"),
-    ("mispell", "misspell"),
-    ("morgage", "mortgage"),
-    ("mustnt", "mustn't"),
-    ("neccesary", "necessary"),
-    ("neccessary", "necessary"),
-    ("necessery", "necessary"),
-    ("noticable", "noticeable"),
-    ("occassion", "occasion"),
-    ("occassionally", "occasionally"),
-    ("occurance", "occurrence"),
-    ("occured", "occurred"),
-    ("occurence", "occurrence"),
-    ("occuring", "occurring"),
-    ("offical", "official"),
-    ("oppurtunity", "opportunity"),
-    ("orginal", "original"),
-    ("paralell", "parallel"),
-    ("parliment", "parliament"),
-    ("particulary", "particularly"),
-    ("payement", "payment"),
-    ("persistant", "persistent"),
-    ("posession", "possession"),
-    ("prefered", "preferred"),
-    ("preffered", "preferred"),
-    ("priviledge", "privilege"),
-    ("probaly", "probably"),
-    ("proffesional", "professional"),
-    ("pronounciation", "pronunciation"),
-    ("publically", "publicly"),
-    ("quater", "quarter"),
-    ("quaterly", "quarterly"),
-    ("realy", "really"),
-    ("reccomend", "recommend"),
-    ("recievable", "receivable"),
-    ("recieve", "receive"),
-    ("recieved", "received"),
-    ("recieving", "receiving"),
-    ("reciept", "receipt"),
-    ("recipt", "receipt"),
-    ("recomend", "recommend"),
-    ("recomended", "recommended"),
-    ("reconcilation", "reconciliation"),
-    ("refered", "referred"),
-    ("refering", "referring"),
-    ("refference", "reference"),
-    ("relevent", "relevant"),
-    ("religous", "religious"),
-    ("remeber", "remember"),
-    ("remitance", "remittance"),
-    ("resistence", "resistance"),
-    ("responsability", "responsibility"),
-    ("rythm", "rhythm"),
-    ("sacrafice", "sacrifice"),
-    ("saftey", "safety"),
-    ("secratary", "secretary"),
-    ("sentance", "sentence"),
-    ("seperate", "separate"),
-    ("seperated", "separated"),
-    ("seperately", "separately"),
-    ("shedule", "schedule"),
-    ("shouldnt", "shouldn't"),
-    ("shouldve", "should've"),
-    ("sieze", "seize"),
-    ("similiar", "similar"),
-    ("sincerly", "sincerely"),
-    ("speach", "speech"),
-    ("statment", "statement"),
-    ("succesful", "successful"),
-    ("successfull", "successful"),
-    ("sucess", "success"),
-    ("sucessful", "successful"),
-    ("superanuation", "superannuation"),
-    ("supercede", "supersede"),
-    ("suprise", "surprise"),
-    ("suprised", "surprised"),
-    ("taht", "that"),
-    ("teh", "the"),
-    ("temperture", "temperature"),
-    ("tendancy", "tendency"),
-    ("thats", "that's"),
-    ("theres", "there's"),
-    ("theyd", "they'd"),
-    ("theyll", "they'll"),
-    ("theyre", "they're"),
-    ("theyve", "they've"),
-    ("thier", "their"),
-    ("threshhold", "threshold"),
-    ("thsi", "this"),
-    ("tommorow", "tomorrow"),
-    ("tommorrow", "tomorrow"),
-    ("tounge", "tongue"),
-    ("transfered", "transferred"),
-    ("transfering", "transferring"),
-    ("truely", "truly"),
-    ("twelth", "twelfth"),
-    ("unforseen", "unforeseen"),
-    ("unfortunatly", "unfortunately"),
-    ("untill", "until"),
-    ("usefull", "useful"),
-    ("vaccum", "vacuum"),
-    ("visable", "visible"),
-    ("wasnt", "wasn't"),
-    ("wendsday", "Wednesday"),
-    ("werent", "weren't"),
-    ("weve", "we've"),
-    ("whcih", "which"),
-    ("wich", "which"),
-    ("wierd", "weird"),
-    ("wiht", "with"),
-    ("witholding", "withholding"),
-    ("withold", "withhold"),
-    ("wouldnt", "wouldn't"),
-    ("wouldve", "would've"),
-    ("writting", "writing"),
-    ("youd", "you'd"),
-    ("youll", "you'll"),
-    ("youre", "you're"),
-    ("youve", "you've"),
-];
+mod lists;
 
 /// Words that make a lower-case 'i' before them the pronoun, not an index or a list label.
 const AFTER_PRONOUN: &[&str] = &[
@@ -270,9 +23,9 @@ const AFTER_PRONOUN: &[&str] = &[
 
 /// Words English doubles on purpose ('had had', 'that that', 'very very').
 const DOUBLED: &[&str] = &[
-    "again", "aye", "blah", "bye", "far", "ha", "had", "hear", "hip", "ho", "knock", "la", "long",
-    "many", "more", "much", "na", "never", "no", "now", "oh", "really", "so", "that", "there",
-    "tsk", "tut", "very", "well", "win", "yada", "yes",
+    "again", "aye", "blah", "bye", "far", "ha", "had", "hear", "her", "hip", "ho", "knock", "la",
+    "long", "many", "more", "much", "na", "never", "no", "now", "oh", "really", "so", "that",
+    "there", "tsk", "tut", "very", "well", "win", "yada", "yes",
 ];
 
 /// The verb each pronoun group takes in place of the one that disagrees with it.
@@ -290,7 +43,7 @@ const PLURAL_VERBS: &[(&str, &str)] = &[
 ];
 /// Words a clause opens after, so the pronoun that follows is its subject.
 const CLAUSE_OPENERS: &[&str] = &[
-    "and", "but", "because", "so", "then", "when", "while", "whilst", "although", "since",
+    "but", "because", "so", "then", "when", "while", "whilst", "although", "since",
 ];
 /// Modals no noun shares, unlike 'may', 'might', 'will' and 'can' ('the might of', 'a can of').
 const MODALS: &[&str] = &["could", "should", "would", "must"];
@@ -333,10 +86,10 @@ const COUNT_NOUNS: &[&str] = &[
 ];
 /// What makes 'your' or 'their' before 'to' a slip for 'you're' or 'they're'.
 const BEFORE_TO: &[&str] = &[
-    "going", "able", "supposed", "allowed", "required", "expected", "likely", "unlikely", "welcome",
+    "going", "able", "supposed", "allowed", "required", "expected", "likely", "unlikely",
 ];
 /// Words that open with a vowel letter and a consonant sound, so they take 'a'.
-const CONSONANT_SOUND: &[&str] = &["eu", "ew", "one", "once", "oui"];
+const CONSONANT_SOUND: &[&str] = &["eu", "ew", "oui"];
 /// Words that open with 'u' and a consonant sound.
 const YOU_SOUND: &[&str] = &["user", "unit", "union", "unique", "university"];
 /// Words that mark a clause as hypothetical, where 'he were' and 'it were' are right.
@@ -349,83 +102,6 @@ const SILENT_H: &[&str] = &["hour", "honest", "honour", "honor", "heir"];
 const AFTER_LABEL: &[&str] = &[
     "and", "or", "is", "in", "as", "at", "of", "on", "if", "it", "its", "are", "also", "equal",
     "equals",
-];
-
-/// Wordy phrases and redundant pairs with the plain form that says the same, from the
-/// plain-language table in `skills/laconic-prose/references/style-manual-detail.md` and
-/// common Australian business usage. Phrases that the calibration half of the outside corpus
-/// shows in ordinary human prose stay out ('in order to', 'prior to', 'has the ability to'):
-/// a project file's `[rules]` section can add them.
-const WORDY_PHRASES: &[(&str, &str)] = &[
-    ("abn number", "ABN"),
-    ("absolutely essential", "essential"),
-    ("acn number", "ACN"),
-    ("added bonus", "bonus"),
-    ("adequate number of", "enough"),
-    ("advance planning", "planning"),
-    ("advance warning", "warning"),
-    ("as a consequence of", "because of"),
-    ("at the present time", "now"),
-    ("at this point in time", "now"),
-    ("atm machine", "ATM"),
-    ("bas statement", "BAS"),
-    ("basic fundamentals", "fundamentals"),
-    ("brief summary", "summary"),
-    ("close proximity", "proximity"),
-    ("collaborate together", "collaborate"),
-    ("combine together", "combine"),
-    ("completely eliminate", "eliminate"),
-    ("consensus of opinion", "consensus"),
-    ("despite the fact that", "although"),
-    ("due to the fact that", "because"),
-    ("each and every", "each"),
-    ("end result", "result"),
-    ("exact same", "same"),
-    ("final conclusion", "conclusion"),
-    ("final outcome", "outcome"),
-    ("first and foremost", "first"),
-    ("for the purpose of", "for"),
-    ("free gift", "gift"),
-    ("future plans", "plans"),
-    ("general consensus", "consensus"),
-    ("give consideration to", "consider"),
-    ("in close proximity to", "near"),
-    ("in excess of", "more than"),
-    ("in light of the fact that", "because"),
-    ("in spite of the fact that", "although"),
-    ("in the amount of", "for"),
-    ("in the event that", "if"),
-    ("in the near future", "soon"),
-    ("joint collaboration", "collaboration"),
-    ("made a decision", "decided"),
-    ("make a decision", "decide"),
-    ("make an application", "apply"),
-    ("makes a decision", "decides"),
-    ("making a decision", "deciding"),
-    ("merge together", "merge"),
-    ("new innovation", "innovation"),
-    ("on a daily basis", "daily"),
-    ("on a monthly basis", "monthly"),
-    ("on a regular basis", "regularly"),
-    ("on a weekly basis", "weekly"),
-    ("on an annual basis", "annually"),
-    ("owing to the fact that", "because"),
-    ("past experience", "experience"),
-    ("past history", "history"),
-    ("pin number", "PIN"),
-    ("provide assistance with", "help with"),
-    ("refer back", "refer"),
-    ("repeat again", "repeat"),
-    ("reply back", "reply"),
-    ("return back", "return"),
-    ("revert back", "revert"),
-    ("subsequent to", "after"),
-    ("sum total", "total"),
-    ("tfn number", "TFN"),
-    ("true fact", "fact"),
-    ("unexpected surprise", "surprise"),
-    ("until such time as", "until"),
-    ("with regard to", "about"),
 ];
 
 fn misspellings() -> &'static HashMap<&'static str, &'static str> {
@@ -534,12 +210,18 @@ fn check_spelling(masked: &[char], words: &[Word], push: &mut Push) {
         }
         let len = word.end - word.start;
         if let Some(right) = misspellings().get(word.text.as_str()) {
+            // The fix keeps a curly apostrophe the text uses, so a curly "I'm" is right.
+            let right = if raw.contains(&'\u{2019}') {
+                right.replace('\'', "\u{2019}")
+            } else {
+                (*right).to_owned()
+            };
             if !raw.iter().copied().eq(right.chars()) {
                 push(
                     RuleId::Misspelling,
                     word.start,
                     format!("'{}': write '{right}'", word.text),
-                    Fix::cased(masked, word.start, len, right),
+                    Fix::cased(masked, word.start, len, &right),
                 );
             }
         } else if raw == ['i']
@@ -564,7 +246,8 @@ fn check_repeats(masked: &[char], chars: &[char], words: &[Word], push: &mut Pus
         n += 1;
         // Two capitals are a name (Wagga Wagga), and a capital after a lower-case word opens
         // one ('a A$50 million threshold'); one letter other than 'a' is a label; a
-        // hyphen makes the second word part of a compound ('add to to-do lists').
+        // hyphen makes either word part of a compound ('add to to-do lists', 'the check-in
+        // in the app').
         let name = masked[second.start].is_uppercase();
         let label = first.end - first.start == 1 && first.text != "a";
         if first.text != second.text
@@ -572,6 +255,7 @@ fn check_repeats(masked: &[char], chars: &[char], words: &[Word], push: &mut Pus
             || name
             || label
             || masked.get(second.end) == Some(&'-')
+            || (first.start > 0 && masked[first.start - 1] == '-')
             || DOUBLED.contains(&first.text.as_str())
         {
             continue;
@@ -597,8 +281,14 @@ fn check_spacing(masked: &[char], chars: &[char], push: &mut Push) {
     let mut k = 1;
     while k < chars.len() {
         if chars[k] != ' ' {
-            // 'late,and', not the coordinates 'x,y'.
-            let word_before = chars[k - 1] == ' ' || (k > 1 && letter(k - 1) && letter(k - 2));
+            // 'late,and', not the coordinates 'x,y', a scope 'fix(api,cli)' or a glob.
+            let run = chars[..k]
+                .iter()
+                .rev()
+                .take_while(|c| c.is_alphabetic())
+                .count();
+            let word_before = chars[k - 1] == ' '
+                || (run > 1 && letter(k - 1) && (run == k || chars[k - run - 1].is_whitespace()));
             if chars[k] == ',' && text(k) && word_before && letter(k + 1) && letter(k + 2) {
                 push(
                     RuleId::Spacing,
@@ -612,8 +302,11 @@ fn check_spacing(masked: &[char], chars: &[char], push: &mut Push) {
         }
         let after = k + chars[k..].iter().take_while(|c| **c == ' ').count();
         let (before, next) = (chars[k - 1], chars.get(after).copied().unwrap_or(' '));
+        // After one letter the mark is being named ('a ; or a ,').
         let closes = matches!(next, ',' | ';' | ':' | '!' | '?' | '.')
             && before.is_alphanumeric()
+            && k > 1
+            && !chars[k - 2].is_whitespace()
             && (matches!(next, ',' | ';')
                 || chars.get(after + 1).is_none_or(|c| c.is_whitespace()));
         // Spaces after a colon, a digit or a table pipe are layout.
@@ -657,7 +350,9 @@ fn article_for(article: &str, word: &str, lower: bool, upper: bool) -> Option<&'
     let (first, second) = (letters.next()?, letters.next()?);
     let vowel = |c: char| "aeiou".contains(c);
     let silent_h = SILENT_H.iter().any(|h| word.starts_with(h));
-    let consonant_sound = CONSONANT_SOUND.iter().any(|c| word.starts_with(c));
+    // 'a one-off', but 'an onerous contract' and 'an Euler path'.
+    let consonant_sound = matches!(word, "one" | "once" | "ones")
+        || (CONSONANT_SOUND.iter().any(|c| word.starts_with(c)) && !word.starts_with("euler"));
     match article {
         "a" if silent_h => Some("an"),
         "a" if "aeio".contains(first)
@@ -704,9 +399,14 @@ fn check_grammar(masked: &[char], words: &[Word], push: &mut Push) {
         let opens_clause = || {
             let sentence = sentence_start(masked, word.start);
             let earlier = || words[..n].iter().rev().take_while(|w| w.start >= sentence);
-            let opener = earlier().next().map_or("", |w| w.text.as_str());
-            let after_break = starts_sentence(masked, word.start)
-                || masked[..word.start]
+            let last = earlier().next();
+            let opener = last.map_or("", |w| w.text.as_str());
+            // ', and they was' opens a clause; 'the trustee and she are' joins 2 subjects.
+            let at = last
+                .filter(|_| opener == "and")
+                .map_or(word.start, |w| w.start);
+            let after_break = starts_sentence(masked, at)
+                || masked[..at]
                     .iter()
                     .rev()
                     .find(|c| !c.is_whitespace())
@@ -742,7 +442,7 @@ fn check_grammar(masked: &[char], words: &[Word], push: &mut Push) {
                 .find(|c| !c.is_whitespace())
                 .is_none_or(|c| matches!(c, '.' | '!' | ',' | ';'));
             if (BEFORE_TO.contains(&b) && c == "to" && chain(n, 3))
-                || (a == "your" && b == "welcome" && ends)
+                || (a == "your" && b == "welcome" && ends && opens_clause())
             {
                 advise(n, 2, n, 1, if a == "your" { "you're" } else { "they're" });
             }
@@ -751,11 +451,7 @@ fn check_grammar(masked: &[char], words: &[Word], push: &mut Push) {
         } else if matches!(a, "each" | "either" | "neither") && b == "of" && chain(n, 5) {
             let verb = SINGULAR_VERBS.iter().find(|v| v.0 == text(n + 4));
             let determiner = matches!(c, "the" | "these" | "those" | "our" | "your" | "their");
-            // 'Which one of the options are you taking?' inverts a plural subject.
-            let question = matches!(text(n + 5), "you" | "we" | "they" | "there");
-            if let Some(verb) =
-                verb.filter(|_| determiner && text(n + 3).ends_with('s') && !question)
-            {
+            if let Some(verb) = verb.filter(|_| determiner && text(n + 3).ends_with('s')) {
                 advise(n, 5, n + 4, 1, verb.1);
             }
         }

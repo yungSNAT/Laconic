@@ -50,7 +50,13 @@ fn misspellings_get_the_right_form_in_the_case_they_were_written() {
     );
     assert_eq!(
         fixes("misspelling", "It\u{2019}s fine, but i\u{2019}m late."),
-        ["I'm"]
+        ["I\u{2019}m"]
+    );
+    // A curly apostrophe is as right as a straight one, and a rare word is still a word.
+    clean("misspelling", "I\u{2019}m sure. I'm sure.");
+    clean(
+        "misspelling",
+        "The calender rolls press the paper under Article 6 quater.",
     );
 }
 
@@ -111,6 +117,7 @@ fn names_allowed_doubles_and_labels_are_not_repeated_words() {
         "I know that that is true, and it is very very good.",
         "Compare x x and the `the` the code names.",
         "The cat, the dog and the the-less title.",
+        "Complete the check-in in the app, then pay her her share.",
         "Yes; the 'quoted' the rest.",
     ] {
         clean("repeated-word", text);
@@ -147,6 +154,8 @@ fn layout_code_and_abbreviations_are_not_spacing_faults() {
     for text in [
         "| Name   | Value  |\n| --- | --- |\n| a      | b |",
         "1.  First item\n-   Second item",
+        "fix(api,cli): handle *.{js,ts} input",
+        "Separate codes with a ; or a , as needed.",
         "Total:      $5 and 12   months",
         "Use the .NET runtime, a ... pause and the :smile: sign.",
         "Run `a  b ,c` and plot (x,y) or 1,000 at a,b.",
@@ -220,6 +229,9 @@ fn forms_that_are_right_are_not_grammar_slips() {
         "The a (b) note and an x-ray, an sql file and an mp.",
         "An Nguyen said it would have been fine. That is a",
         "Your welcome was warm.",
+        "The trustee and she are liable. Both you and he have to sign.",
+        "An onerous contract and an Euler path.",
+        "Thank you for your welcome. Thanks for your welcome to the team.",
     ] {
         clean("grammar", text);
     }

@@ -29,7 +29,7 @@ Agents can access the complete project by reading repository-relative files afte
 | Other runtimes | `qwen-extension.json`, `kimi.plugin.json`, `gemini-extension.json`, `GEMINI.md`, `plugin.json` | Qwen, Kimi, Gemini and additional plugin metadata. |
 | Writing references | `skills/laconic-prose/references/` | Writing, editing and audit modes, patterns, venues, Style Manual rules and regression cases. |
 | Documentation | `README.md`, `INSTALL.md`, `CHANGELOG.md`, `SECURITY.md` | User-facing overview, installation, changes and vulnerability reporting. |
-| Verification | `tools/laconic-tools/src/contracts/`, `tools/laconic-evals/`, `tests/`, `scripts/` | Repository contract tests (hooks, plugins, manifests, skills, install docs, CI guards) with the OpenCode plugin driver they load, the evaluation harness and its tests, and compatibility checks. |
+| Verification | `tools/laconic-tools/src/contracts/`, `tools/laconic-tools/src/context_compat.rs`, `tools/laconic-evals/`, `tests/` | Repository contract tests (hooks, plugins, manifests, skills, install docs, CI guards) with the OpenCode plugin driver they load, Pi/OMP context compatibility checks and the evaluation harness and its tests. |
 | Contribution workflow | `CONTRIBUTING.md`, `.github/pull_request_template.md` | Authorship, issues, safety, review and PR requirements. |
 
 ## Runtime entry points
@@ -63,7 +63,7 @@ cargo test --manifest-path tools/laconic-tools/Cargo.toml
 cargo test --manifest-path tools/laconic-check/Cargo.toml
 cargo test --manifest-path tools/laconic-evals/Cargo.toml
 cargo run --quiet --locked --manifest-path tools/laconic-evals/Cargo.toml -- validate
-bun scripts/check_context_compat.ts
+cargo run --quiet --locked --manifest-path tools/laconic-tools/Cargo.toml -- check-context-compat
 claude plugin validate .
 ```
 

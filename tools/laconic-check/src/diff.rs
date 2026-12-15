@@ -184,24 +184,6 @@ pub fn receipt(original: &str, edited: &str) -> Receipt {
             edited_lines: None,
         });
     }
-    items.sort_by(|a, b| {
-        (
-            a.original_lines.is_none() && a.edited_lines.is_none(),
-            a.original_lines,
-            a.edited_lines,
-            a.verb,
-            a.kind,
-            &a.item,
-        )
-            .cmp(&(
-                b.original_lines.is_none() && b.edited_lines.is_none(),
-                b.original_lines,
-                b.edited_lines,
-                b.verb,
-                b.kind,
-                &b.item,
-            ))
-    });
     Receipt {
         hunks: analysis.hunks.len(),
         marked: analysis.marked_hunks,
@@ -221,7 +203,9 @@ impl Receipt {
 
     fn to_markdown(&self, original_path: &str, edited_path: &str) -> String {
         let mut out = format!(
-            "# Preservation receipt\n\n- Original: `{original_path}`\n- Edited: `{edited_path}`\n- Summary: {} hunk{}, {} marked, {} unplaced\n",
+            "# Preservation receipt\n\n- Original: {}\n- Edited: {}\n- Summary: {} hunk{}, {} marked, {} unplaced\n",
+            md_code(original_path, false),
+            md_code(edited_path, false),
             self.hunks,
             if self.hunks == 1 { "" } else { "s" },
             self.marked,
@@ -239,7 +223,7 @@ impl Receipt {
                 "| {} | {} | {} | {} | {} |\n",
                 item.verb,
                 item.kind,
-                md_cell(&item.item),
+                md_code(&item.item, true),
                 fmt_span(item.original_lines),
                 fmt_span(item.edited_lines)
             ));
@@ -259,40 +243,64 @@ impl Receipt {
             .items
             .iter()
             .map(|i| {
-                Json::Object(vec![
-                    ("change".into(), Json::String(i.verb.into())),
-                    ("kind".into(), Json::String(i.kind.into())),
-                    ("item".into(), Json::String(i.item.clone())),
-                    ("original_lines".into(), span_json(i.original_lines)),
-                    ("edited_lines".into(), span_json(i.edited_lines)),
+                mcp::object(vec![
+                    ("change", mcp::text(i.verb)),
+                    ("kind", mcp::text(i.kind)),
+                    ("item", mcp::text(&i.item)),
+                    ("original_lines", span_json(i.original_lines)),
+                    ("edited_lines", span_json(i.edited_lines)),
                     (
-                        "unplaced".into(),
+                        "unplaced",
                         Json::Bool(i.original_lines.is_none() && i.edited_lines.is_none()),
                     ),
                 ])
             })
             .collect();
-        let doc = Json::Object(vec![
-            ("original".into(), Json::String(original_path.into())),
-            ("edited".into(), Json::String(edited_path.into())),
+        let doc = mcp::object(vec![
+            ("original", mcp::text(original_path)),
+            ("edited", mcp::text(edited_path)),
             (
-                "summary".into(),
-                Json::Object(vec![
-                    ("hunks".into(), Json::Number(self.hunks.to_string())),
-                    ("marked".into(), Json::Number(self.marked.to_string())),
-                    ("unplaced".into(), Json::Number(self.unplaced.to_string())),
+                "summary",
+                mcp::object(vec![
+                    ("hunks", Json::Number(self.hunks.to_string())),
+                    ("marked", Json::Number(self.marked.to_string())),
+                    ("unplaced", Json::Number(self.unplaced.to_string())),
                 ]),
             ),
-            ("items".into(), Json::Array(items)),
+            ("items", Json::Array(items)),
         ]);
         mcp::to_string(&doc)
     }
 }
 
-fn md_cell(text: &str) -> String {
-    text.replace('\r', "")
-        .replace('\n', "\\n")
-        .replace('|', "\\|")
+/// Wraps `text` in a CommonMark inline code span after reversibly escaping backslashes,
+/// carriage returns and newlines (and pipes when `table_cell` is true).
+fn md_code(text: &str, table_cell: bool) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '\\' => escaped.push_str("\\\\"),
+            '\r' => escaped.push_str("\\r"),
+            '\n' => escaped.push_str("\\n"),
+            '|' if table_cell => escaped.push_str("\\|"),
+            _ => escaped.push(ch),
+        }
+    }
+    let (mut max_ticks, mut run) = (0usize, 0usize);
+    for ch in escaped.chars() {
+        if ch == '`' {
+            run += 1;
+            max_ticks = max_ticks.max(run);
+        } else {
+            run = 0;
+        }
+    }
+    let fence = "`".repeat(max_ticks + 1);
+    if max_ticks > 0 || escaped.starts_with(' ') || escaped.ends_with(' ') {
+        format!("{fence} {escaped} {fence}")
+    } else {
+        format!("{fence}{escaped}{fence}")
+    }
 }
 
 fn fmt_span(span: Option<(usize, usize)>) -> String {
@@ -323,15 +331,14 @@ fn one_line(text: &str) -> String {
 }
 
 /// A label without a meaning word's counts, which differ between a hunk and the whole pair.
-fn entry_key(entry: &Entry) -> String {
-    let label = entry_label(entry);
-    if label.starts_with("dropped meaning word: ") || label.starts_with("added meaning word: ") {
-        label
-            .rsplit_once(" (")
-            .map_or(label.clone(), |(word, _)| word.to_string())
+fn entry_key((verb, kind, item): &Entry) -> String {
+    let body = if *kind == "meaning word" && (*verb == "dropped" || *verb == "added") {
+        item.rsplit_once(" (")
+            .map_or(item.as_str(), |(word, _)| word)
     } else {
-        label
-    }
+        item.as_str()
+    };
+    format!("{verb} {kind}: {body}")
 }
 
 /// Runs of changed lines between the shared head and tail.

@@ -412,7 +412,19 @@ fn main() -> ExitCode {
                 if options && arg == "--" {
                     options = false;
                 } else if options && arg == "--receipt" {
-                    let has_extra = files.len() + rest.len() > 2;
+                    let has_extra = {
+                        let (mut ops, mut opts) = (files.len(), true);
+                        for next in rest.clone() {
+                            if opts && next == "--" {
+                                opts = false;
+                            } else if !opts
+                                || (next != "--receipt" && !next.starts_with("--receipt="))
+                            {
+                                ops += 1;
+                            }
+                        }
+                        ops > 2
+                    };
                     let fmt = match rest.peek().filter(|_| has_extra).map(|s| s.as_str()) {
                         Some("markdown") => {
                             rest.next();

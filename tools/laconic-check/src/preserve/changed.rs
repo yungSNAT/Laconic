@@ -332,7 +332,8 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
             break;
         };
         let word = token.trim_start_matches(mark);
-        prose |= word.starts_with(char::is_lowercase) && !JOINS.contains(&word);
+        let visible = word.trim_matches(|c: char| !c.is_alphanumeric());
+        prose |= visible.starts_with(char::is_lowercase) && !JOINS.contains(&visible);
         let tail = super::without_notes(word.trim_end_matches(['.', ',', ';', ':', '!', '?']));
         if tail.ends_with(mark) {
             if !prose || ends_in_colon(token) {
@@ -1351,6 +1352,12 @@ mod tests {
 
     #[test]
     fn a_styled_label_can_span_several_runs_or_a_link() {
+        for join in ["**and**", "_or_", "<em>and</em>"] {
+            let label = |state: &str| {
+                format!("**Kauri Lane(NSW)** {join} **Totara Row({state})** - see the invoice.")
+            };
+            assert!(changed(&label("NSW"), &label("Vic")).is_empty(), "{join}");
+        }
         for (before, after) in [
             (
                 "**Easy Setup, Instant Results, Fast Service:** Learn more.",

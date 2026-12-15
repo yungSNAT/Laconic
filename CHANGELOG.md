@@ -2,20 +2,10 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0` and `laconic-check-v0.10.0` are tagged, with `laconic-check-v0.11.0` prepared for tagging on merge; no plugin version has a tag or release.
+The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0` and `laconic-check-v0.11.0` are tagged. This change prepares `laconic-check-v0.12.0` for tagging after merge. No plugin version has a tag or release.
 
 ## [Unreleased]
 
-### `laconic-check`: fixed
-
-- `preserve` and `diff` now report a changed name when 'Kauri Lane(NSW)' becomes 'Kauri Lane(Vic)' in a matched sentence that did not already name the Vic branch. An attached qualifier can identify a name at the start of a sentence. It must be one word of letters or digits with at least one letter. Plural '(s)' and numeric notes do not count. A space before the opening parenthesis keeps the aside separate.
-- A payee in running prose stays protected in bold or italics. A styled label at the start of a sentence and a name after a colon stay advisory unless a title or entity ending identifies a party.
-- The titled name check in #270 applies to sentences such as 'Pay Mr Smith.' A line without a full stop, question mark or exclamation mark counts as a heading, where a changed name stays advisory.
-
-### `laconic-check`: added
-
-- `diff --receipt[=markdown|json]` prints a preservation receipt with file names, summary counts (`hunks`, `marked`, `unplaced`) and 1-based original and edited line spans for every dropped, changed or added protected item, matching `diff`'s hunk order and exit status, with shell completions for bash, zsh, fish and PowerShell (#300).
-- `possible-typo`, an opt-in advisory rule, flags a lower-case word of 5 or more letters, used once, that is not in SCOWL's Australian English dictionary but becomes exactly one word in it when a dropped letter is restored or 2 swapped letters are put back ('ledgrs', 'amphibius'). Names, US spellings, compounds and known words with an ending added pass. It flags 3 of the 75 held-out human news articles, 2 of them for real typos, and adds about 450 KB to the binary for the dictionary. Turn it on with `--only possible-typo` or a project file.
 ### Plugin: added
 
 - `skills/laconic-prose` clarifies voice-sample precedence over house style defaults, adds operational-verb, denominator, vivid-elaboration, caveat-gloss, drop-or-ground, embedded-instruction and starved-minimum rules, adds an on-demand `references/structured-documents.md` guide for briefs, guides and repository documentation, consolidates patterns and regression cases, adds 6 validated cases to `evals/cases.jsonl` (62 valid, 18 with regex checks), and adds `[drafting note`, `[note to assistant` and `[note to the assistant` to `laconic-check`'s opt-in `ai-placeholder` rule (#279).
@@ -79,6 +69,20 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
+
+## [laconic-check 0.12.0] - 2026-12-16
+
+### `laconic-check`: fixed
+
+- `preserve` and `diff` now report a changed name when 'Kauri Lane(NSW)' becomes 'Kauri Lane(Vic)' in a matched sentence that did not already name the Vic branch. An attached qualifier can identify a name at the start of a sentence. It must be one word of letters or digits with at least one letter. Plural '(s)' and numeric notes do not count. A space before the opening parenthesis keeps the aside separate.
+- A payee in running prose stays protected in bold or italics. A styled label at the start of a sentence and a name after a colon stay advisory unless a title or entity ending identifies a party.
+- The titled name check in #270 applies to sentences such as 'Pay Mr Smith.' A line without a full stop, question mark or exclamation mark counts as a heading, where a changed name stays advisory.
+
+### `laconic-check`: added
+
+- `diff --receipt[=markdown|json]` prints a preservation receipt with file names, summary counts (`hunks`, `marked`, `unplaced`) and 1-based original and edited line spans for every dropped, changed or added protected item, matching `diff`'s hunk order and exit status, with shell completions for bash, zsh, fish and PowerShell (#300).
+- `possible-typo`, an opt-in advisory rule, flags a lower-case word of 5 or more letters, used once, that is not in SCOWL's Australian English dictionary but becomes exactly one word in it when a dropped letter is restored or 2 swapped letters are put back ('ledgrs', 'amphibius'). Names, US spellings, compounds and known words with an ending added pass. It flags 3 of the 75 held-out human news articles, 2 of them for real typos, and adds about 450 KB to the binary for the dictionary. Turn it on with `--only possible-typo` or a project file.
+- The composite Action defaults to 0.12.0. The installation guides now link to the Homebrew tap.
 
 ## [laconic-check 0.11.0] - 2026-12-14
 

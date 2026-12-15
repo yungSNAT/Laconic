@@ -220,7 +220,7 @@ cargo run --manifest-path tools/laconic-tools/Cargo.toml -- web-page tools/lacon
 scoop install https://github.com/yungSNAT/Laconic/releases/latest/download/laconic-check.json
 ```
 
-Homebrew 配方和 winget 清单是为 tap 和 winget 目录附上的，但 tap 和 winget 目录目前还没有收录 laconic-check。
+运行 `brew install yungSNAT/tap/laconic-check` 即可从 [Homebrew tap](https://github.com/yungSNAT/homebrew-tap) 安装。每个发布版本也都包含 winget 清单。
 
 [docs/rules.md](docs/rules.md) 按名称介绍每条规则，附有示例、依据的 Style Manual 页面和章节（没有则注明）以及它标记人类文字的频率；它还列出检查器覆盖了 Style Manual 的哪些章节。误报请通过[问题表单](https://github.com/yungSNAT/Laconic/issues/new?template=false-positive.yml)报告。[docs/pattern-coverage.md](docs/pattern-coverage.md) 把同类人性化技能列出的 26 种模式逐一对应到涵盖它的规则和写作技能章节：技能涵盖全部 26 种，`lint` 能以某种形式标出其中 8 种。
 
@@ -334,7 +334,7 @@ repos:
 - uses: actions/checkout@v7
 - uses: yungSNAT/Laconic@<commit>
   with:
-    version: 0.9.0     # the laconic-check release; 0.9.0 by default
+    version: 0.12.0    # the laconic-check release; 0.12.0 by default
     files: README.md   # one path a line; default: every .md and .markdown file Git tracks
     args: --warn       # further lint options
 ```

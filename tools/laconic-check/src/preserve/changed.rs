@@ -5,8 +5,8 @@
 //! party replaced by a new name, 2 parties swapped, a payment reversed, dates exchanged between
 //! payments and a universal quantifier narrowed. Payments pair by amount. Other checks compare
 //! a sentence of the original with the sentences of the edit that pair
-//! with it. An edit sentence pairs with the original sentence it shares most content words
-//! with, when they share at least half of the shorter one's; one that pairs with none is new,
+//! with it. Prefer the same words with only a branch changed, then the most shared content
+//! words when they share at least half of the shorter one's. A sentence with no pair is new
 //! and what it adds fails only under `--strict`.
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
@@ -320,6 +320,13 @@ fn ends_in_colon(token: &str) -> bool {
         .ends_with(':')
 }
 
+/// A stop inside emphasis may be followed by a closing quote, marks or a note.
+fn sentence_stop(token: &str) -> bool {
+    super::without_notes(token)
+        .trim_end_matches(|c: char| !c.is_alphanumeric() && !matches!(c, '.' | '!' | '?'))
+        .ends_with(['.', '!', '?'])
+}
+
 /// A leading label may style each word separately. A colon confirms a caption.
 /// Otherwise look for title words outside notes and stop at a sentence end.
 fn leading_label_end(tokens: &[&str], first: usize) -> usize {
@@ -367,9 +374,7 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
             if ends_in_colon(token) {
                 return i + 1;
             }
-            let stop = tail
-                .trim_end_matches(|c: char| !c.is_alphanumeric() && !matches!(c, '.' | '!' | '?'))
-                .ends_with(['.', '!', '?']);
+            let stop = sentence_stop(tail);
             // A single word can introduce a caption ('Fig.'). A punctuated
             // clause in a note is prose, unlike a list ending in 'etc.'.
             if stop && i == first {
@@ -409,7 +414,8 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
             let last = run.len() - 1;
             let label = after_colon || end <= label_end;
             let token = tokens[end - 1].trim_start_matches(|c: char| !c.is_alphanumeric());
-            let qualifier = super::name_word(token)
+            let word = super::name_word(token);
+            let qualifier = word
                 .strip_prefix(&run[last])
                 .map(|tail| tail.trim_start_matches(['*', '_']))
                 .filter(|s| s.starts_with('(') && s.ends_with(')'))
@@ -460,7 +466,7 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
         if bare.is_some() || cut || unmarked.ends_with(|c: char| !c.is_alphanumeric()) {
             close(&mut run, i + 1, after_colon);
         }
-        after_colon |= ends_in_colon(token);
+        after_colon = ends_in_colon(token) || (after_colon && !sentence_stop(token));
     }
     close(&mut run, tokens.len(), after_colon);
     out
@@ -468,7 +474,7 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
 
 struct Sentence {
     text: String,
-    /// Lower-case words without their marks, for the words between 2 names.
+    /// Lower-case words without marks or branch qualifiers, in sentence order.
     tokens: Vec<String>,
     content: HashSet<String>,
     /// Lower-case tokens and content words outside parsed names, for pairing short sentences
@@ -502,7 +508,7 @@ fn parse(text: &str) -> Vec<Sentence> {
             };
             let plain = unwrap_markup(&text);
             let names = names_in(&plain, heading);
-            let tokens: Vec<String> = plain
+            let mut tokens: Vec<String> = plain
                 .split_whitespace()
                 .map(|t| {
                     t.trim_matches(|c: char| !c.is_alphanumeric())
@@ -512,6 +518,9 @@ fn parse(text: &str) -> Vec<Sentence> {
             let mut in_name = vec![false; tokens.len()];
             for n in &names {
                 in_name[n.start..n.end].fill(true);
+                if !n.qualifier.is_empty() {
+                    tokens[n.end - 1] = n.words[n.words.len() - 1].to_lowercase();
+                }
             }
             let non_name_tokens: HashSet<String> = tokens
                 .iter()
@@ -561,11 +570,34 @@ impl Pairing {
         for (i, o) in original.iter().enumerate() {
             unchanged.entry(o.text.trim()).or_default().push_back(i);
         }
-        let pairs = edited
+        // Reserve verbatim matches first, even those later in the edit.
+        // An extra copy of an unchanged sentence still pairs with none.
+        let mut taken = vec![false; original.len()];
+        let exact: Vec<_> = edited
             .iter()
             .map(|e| {
-                if let Some(copies) = unchanged.get_mut(e.text.trim()) {
-                    return copies.pop_front();
+                unchanged
+                    .get_mut(e.text.trim())
+                    .map(|copies| copies.pop_front().inspect(|&i| taken[i] = true))
+            })
+            .collect();
+        let pairs = edited
+            .iter()
+            .zip(exact)
+            .map(|(e, fixed)| {
+                if let Some(pair) = fixed {
+                    return pair;
+                }
+                // Another payment may already mention the new branch. Prefer
+                // an unused sentence with the same words in the same order.
+                if !e.names.is_empty()
+                    && let Some(i) = original
+                        .iter()
+                        .enumerate()
+                        .position(|(i, o)| !taken[i] && o.tokens == e.tokens)
+                {
+                    taken[i] = true;
+                    return Some(i);
                 }
                 let (shared, i) = original
                     .iter()
@@ -1349,11 +1381,18 @@ mod tests {
             "Kauri L<em>an</em>e(NSW)",
             "Kauri Lane(N<i>S</i>W)",
             "Kauri Lane(<i>NSW</i>)",
+            "Kauri Lane(**NSW**)",
+            "Kauri Lane(_NSW_)",
+            "Kauri Lane(__*NSW*__)",
         ] {
             let plain = "We paid Kauri Lane(NSW).";
             let line = format!("We paid {styled}.");
             assert!(changed(plain, &line).is_empty());
             assert!(changed(&line, plain).is_empty());
+            assert_eq!(
+                changed(&line, "We paid Kauri Lane(**Vic**).")["name"],
+                ["'Kauri Lane(NSW)' to 'Kauri Lane(Vic)'"]
+            );
         }
         let fees = |state: &str| format!("We paid <em>fees</em>/charges to Kauri Lane({state}).");
         assert!(changed(&fees("NSW"), &fees("Vic")).contains_key("name"));
@@ -1366,6 +1405,9 @@ mod tests {
     fn a_label_does_not_cover_a_nearby_payment() {
         for line in [
             "**Approved.** **(We paid Kauri Lane(NSW) today.)**",
+            "**Reference: approved.** **We paid Kauri Lane(NSW) today.**",
+            "_Reference: approved!_ _We paid Kauri Lane(NSW) today._",
+            "<b>Reference: approved.</b> <b>We paid Kauri Lane(NSW) today.</b>",
             "**We paid Kauri Lane(NSW).** **Receipt:** see below.",
             "**(We paid Kauri Lane(NSW).)** **Receipt:** see below.",
             "**“We paid Kauri Lane(NSW) today.”** **Receipt:** see below.",
@@ -1549,6 +1591,25 @@ mod tests {
 
     #[test]
     fn a_branch_change_is_local_to_the_paired_sentence() {
+        let nsw = "We paid Kauri Lane(NSW).";
+        let vic = "We paid Kauri Lane(Vic).";
+        let qld = "We paid Kauri Lane(QLD).";
+        for before in [format!("{vic} {nsw}"), format!("{nsw} {vic}")] {
+            for after in [format!("{vic} {qld}"), format!("{qld} {vic}")] {
+                assert_eq!(
+                    changed(&before, &after)["name"],
+                    ["'Kauri Lane(NSW)' to 'Kauri Lane(QLD)'"]
+                );
+            }
+        }
+        let short = "Yesterday we paid Kauri Lane(NSW).";
+        let long = "We paid Kauri Lane(Vic) yesterday after approval.";
+        for text in [format!("{short} {long}"), format!("{long} {short}")] {
+            assert_eq!(
+                changed(&text, &text.replace("NSW", "Vic"))["name"],
+                ["'Kauri Lane(NSW)' to 'Kauri Lane(Vic)'"]
+            );
+        }
         let original = "We paid Kauri Lane(NSW) for office supplies. We charged Kauri Lane(Vic) for equipment rental.";
         let swapped = "We paid Kauri Lane(Vic) for office supplies. We charged Kauri Lane(NSW) for equipment rental.";
         assert_eq!(

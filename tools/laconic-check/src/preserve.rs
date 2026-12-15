@@ -7,6 +7,7 @@
 //! clean result does not prove the meaning survived; it only rules out these losses. An
 //! addition is a reason to check the edit invented nothing, not proof that it did.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 
 mod changed;
@@ -282,13 +283,24 @@ fn without_notes(mut token: &str) -> &str {
     token
 }
 
+/// Strip paired emphasis around a whole qualifier, retaining literal punctuation.
+fn qualifier_text(mut value: &str) -> &str {
+    while let Some(mark @ ('*' | '_')) = value.chars().next()
+        && let Some(inner) = value[1..].strip_suffix(mark)
+    {
+        value = inner;
+    }
+    value
+}
+
 /// Keep a single parenthesised word attached to a name, including its closing mark.
-fn name_word(token: &str) -> &str {
+fn name_word(token: &str) -> Cow<'_, str> {
     if let Some((base, tail)) = token.split_once('(')
         && base
             .trim_end_matches(['*', '_'])
             .ends_with(char::is_alphanumeric)
-        && let Some((value, rest)) = tail.split_once(')')
+        && let Some((raw, rest)) = tail.split_once(')')
+        && let value = qualifier_text(raw)
         && !value.eq_ignore_ascii_case("s")
         && value.chars().any(char::is_alphabetic)
         && value.chars().all(char::is_alphanumeric)
@@ -302,10 +314,16 @@ fn name_word(token: &str) -> &str {
             .split(['*', '_'])
             .all(|s| !without_notes(s).contains(char::is_alphanumeric))
         {
-            return token.strip_suffix(rest).unwrap_or(token);
+            return if value == raw {
+                token.strip_suffix(rest).unwrap_or(token).into()
+            } else {
+                format!("{base}({value})").into()
+            };
         }
     }
-    token.trim_end_matches(|c: char| !c.is_alphanumeric())
+    token
+        .trim_end_matches(|c: char| !c.is_alphanumeric())
+        .into()
 }
 
 /// Every run of 2 or 3 words in `text` as a name in it would read, so looking up a name
@@ -320,7 +338,8 @@ fn word_runs(text: &str) -> HashSet<String> {
     let words: Vec<&str> = text.split_whitespace().collect();
     let mut runs = HashSet::new();
     for (i, last) in words.iter().enumerate() {
-        let whole = name_word(last);
+        let normalized = name_word(last);
+        let whole = normalized.as_ref();
         let stem = &whole[..whole
             .find(|c: char| !c.is_alphanumeric())
             .unwrap_or(whole.len())];
@@ -351,11 +370,12 @@ fn name_runs(text: &str) -> Vec<String> {
     };
     for line in text.lines().filter(|line| !is_label(line)) {
         let line = prose(line);
-        let mut run: Vec<&str> = Vec::new();
+        let mut run: Vec<Cow<'_, str>> = Vec::new();
         let mut tokens = line.split_whitespace().peekable();
         while let Some(token) = tokens.next() {
             let word = name_word(token.trim_start_matches(|c: char| !c.is_alphanumeric()));
-            let capital = word.starts_with(char::is_uppercase) && !NOT_NAME_WORDS.contains(&word);
+            let capital =
+                word.starts_with(char::is_uppercase) && !NOT_NAME_WORDS.contains(&word.as_ref());
             if capital {
                 run.push(word);
             }

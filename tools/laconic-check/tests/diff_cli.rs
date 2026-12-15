@@ -632,6 +632,7 @@ fn receipt_does_not_consume_literal_format_filenames_or_post_double_dash_names()
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[cfg(unix)]
 #[test]
 fn bash_diff_completion_handles_receipt_forms_and_double_dash() {
     let bin = env!("CARGO_BIN_EXE_laconic-check");

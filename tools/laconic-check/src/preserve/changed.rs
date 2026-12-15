@@ -434,7 +434,13 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
         }
         let visible = outside.trim_matches(|c: char| !c.is_alphanumeric());
         label_word |= visible.starts_with(char::is_uppercase);
-        prose |= prose_word(visible);
+        // Connecting words in a title such as 'Fees for Kauri Lane' stay
+        // lower case. A verb elsewhere still identifies prose.
+        prose |= prose_word(visible)
+            && !matches!(
+                visible,
+                "for" | "by" | "of" | "to" | "from" | "at" | "in" | "on" | "with"
+            );
         payment |= payment_action(visible).is_some() && !(passive && i == first + 1);
         let tail = super::without_notes(
             word.trim_end_matches(['.', ',', ';', ':', '!', '?', '-', '–', '—']),
@@ -1610,6 +1616,8 @@ mod tests {
             "**Pay 50 to Kauri Lane(NSW):** see the invoice.",
             "**Pay for Kauri Lane(NSW):** see the invoice.",
             "**We paid for Kauri Lane(NSW)** — see the invoice.",
+            "**We checked fees for Kauri Lane(NSW)** — see the invoice.",
+            "**We met at Kauri Lane(NSW)** — see the minutes.",
             "**Fees were paid to Kauri Lane(NSW)** — see the invoice.",
             "**Fees paid to Kauri Lane(NSW)** were returned.",
             "**We paid $50 to Kauri Lane(NSW):** see the invoice.",
@@ -1652,6 +1660,11 @@ mod tests {
         assert!(changed(&paid("NSW"), &paid("Vic")).contains_key("name"));
         for label in [
             "**Fees for Kauri Lane(NSW)**:",
+            "**Fees for Kauri Lane(NSW)** —",
+            "_Payments by Kauri Lane(NSW)_ -",
+            "**Details of Kauri Lane(NSW)** —",
+            "**Refunds from Kauri Lane(NSW)** —",
+            "**Payments to Kauri Lane(NSW)** —",
             "**Fees owed to Kauri Lane(NSW):**",
             "**Fees paid to Kauri Lane(NSW)** —",
             "**Fees paid to Kauri Lane(NSW) —**",

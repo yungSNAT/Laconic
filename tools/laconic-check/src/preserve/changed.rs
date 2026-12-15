@@ -320,11 +320,16 @@ fn ends_in_colon(token: &str) -> bool {
         .ends_with(':')
 }
 
-/// A stop inside emphasis may be followed by a closing quote, marks or a note.
+/// Notes can sit inside or outside emphasis. The full stops in a sequence
+/// of initials such as 'e.g.' do not finish a caption.
 fn sentence_stop(token: &str) -> bool {
-    super::without_notes(token)
-        .trim_end_matches(|c: char| !c.is_alphanumeric() && !matches!(c, '.' | '!' | '?'))
-        .ends_with(['.', '!', '?'])
+    let inner = super::without_notes(token).trim_matches(['*', '_']);
+    let end = super::without_notes(inner)
+        .trim_end_matches(|c: char| !c.is_alphanumeric() && !matches!(c, '.' | '!' | '?'));
+    if let Some(stem) = end.strip_suffix('.') {
+        return !stem.contains('.') || !stem.split('.').all(|part| part.chars().count() == 1);
+    }
+    end.ends_with(['!', '?'])
 }
 
 /// A leading label may style each word separately. A colon confirms a caption.
@@ -573,7 +578,7 @@ impl Pairing {
         // Reserve verbatim matches first, even those later in the edit.
         // An extra copy of an unchanged sentence still pairs with none.
         let mut taken = vec![false; original.len()];
-        let exact: Vec<_> = edited
+        let mut exact: Vec<_> = edited
             .iter()
             .map(|e| {
                 unchanged
@@ -581,6 +586,24 @@ impl Pairing {
                     .map(|copies| copies.pop_front().inspect(|&i| taken[i] = true))
             })
             .collect();
+        // A sentence can move and gain formatting at once. Reserve all
+        // matches that keep the branches before looking for changed ones.
+        for (e, fixed) in edited.iter().zip(&mut exact) {
+            if fixed.is_none()
+                && !e.names.is_empty()
+                && let Some(i) = original.iter().enumerate().position(|(i, o)| {
+                    !taken[i]
+                        && o.tokens == e.tokens
+                        && o.names
+                            .iter()
+                            .map(|n| (n.end, &n.qualifier))
+                            .eq(e.names.iter().map(|n| (n.end, &n.qualifier)))
+                })
+            {
+                taken[i] = true;
+                *fixed = Some(Some(i));
+            }
+        }
         let pairs = edited
             .iter()
             .zip(exact)
@@ -1406,6 +1429,9 @@ mod tests {
         for line in [
             "**Approved.** **(We paid Kauri Lane(NSW) today.)**",
             "**Reference: approved.** **We paid Kauri Lane(NSW) today.**",
+            "**Reference: approved.(1)** We paid Kauri Lane(NSW).",
+            "**Reference: approved.**(1) We paid Kauri Lane(NSW).",
+            "**Reference: approved.(1)**(2) We paid Kauri Lane(NSW).",
             "_Reference: approved!_ _We paid Kauri Lane(NSW) today._",
             "<b>Reference: approved.</b> <b>We paid Kauri Lane(NSW) today.</b>",
             "**We paid Kauri Lane(NSW).** **Receipt:** see below.",
@@ -1485,6 +1511,10 @@ mod tests {
 
     #[test]
     fn a_styled_label_can_span_several_runs_or_a_link() {
+        for example in ["**e.g.**", "_i.e._"] {
+            let line = format!("Payment options: {example} Kauri Lane(NSW) or direct deposit.");
+            assert!(changed(&line, &line.replace("NSW", "Vic")).is_empty());
+        }
         for note in [
             "(draft)",
             "(under review)",
@@ -1594,6 +1624,13 @@ mod tests {
         let nsw = "We paid Kauri Lane(NSW).";
         let vic = "We paid Kauri Lane(Vic).";
         let qld = "We paid Kauri Lane(QLD).";
+        let styled = "We paid **Kauri Lane(Vic)**. We paid **Kauri Lane(NSW)**.";
+        let payments = format!("{nsw} {vic}");
+        assert!(changed(&payments, styled).is_empty());
+        assert_eq!(
+            changed(&payments, &styled.replace("Vic", "QLD"))["name"],
+            ["'Kauri Lane(Vic)' to 'Kauri Lane(QLD)'"]
+        );
         for before in [format!("{vic} {nsw}"), format!("{nsw} {vic}")] {
             for after in [format!("{vic} {qld}"), format!("{qld} {vic}")] {
                 assert_eq!(

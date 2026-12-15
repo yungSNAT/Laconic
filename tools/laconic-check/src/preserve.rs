@@ -274,7 +274,9 @@ pub fn names(original: &str, edited: &str) -> Vec<String> {
 /// Keep a single parenthesised word attached to a name, including its closing mark.
 fn name_word(token: &str) -> &str {
     if let Some((base, tail)) = token.split_once('(')
-        && base.ends_with(char::is_alphanumeric)
+        && base
+            .trim_end_matches(['*', '_'])
+            .ends_with(char::is_alphanumeric)
         && let Some((value, rest)) = tail.split_once(')')
         && !value.eq_ignore_ascii_case("s")
         && value.chars().any(char::is_alphabetic)
@@ -311,6 +313,7 @@ fn word_runs(text: &str) -> HashSet<String> {
             .strip_suffix("'s")
             .or_else(|| whole.strip_suffix("\u{2019}s"))
             .unwrap_or(whole);
+        // A new qualifier still keeps the original stem. Losing one drops the qualified name.
         let lasts = [whole, stem, possessive];
         if i >= 1 {
             let first = open(words[i - 1]);

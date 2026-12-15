@@ -316,6 +316,7 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
     let mut out = Vec::new();
     let mut run: Vec<String> = Vec::new();
     let (mut after_colon, mut emphasis) = (false, false);
+    let mut all_marked = false;
     let mut close = |run: &mut Vec<String>, end: usize, label: bool| {
         if run.len() >= 2 {
             let start = end - run.len();
@@ -324,6 +325,7 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
             let token = tokens[end - 1].trim_start_matches(|c: char| !c.is_alphanumeric());
             let qualifier = super::name_word(token)
                 .strip_prefix(&run[last])
+                .map(|tail| tail.trim_start_matches(['*', '_']))
                 .filter(|s| s.starts_with('(') && s.ends_with(')'))
                 .unwrap_or_default();
             let clear = !heading
@@ -346,10 +348,9 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
     for (i, token) in tokens.iter().enumerate() {
         let end = token.trim_end_matches(|c: char| !c.is_alphanumeric() && !"*_:".contains(c));
         let marked = token.starts_with(['*', '_']);
-        // An emphasised ending still belongs to the name, as in 'Ngaio **Super Fund**'.
-        let single = marked && end.ends_with(['*', '_']) && token.contains(char::is_alphanumeric);
+        // Markup can wrap any part of a name. Only a wholly emphasised run is a label.
         if !marked && token.starts_with(|c: char| !c.is_alphanumeric()) {
-            close(&mut run, i, after_colon || emphasis);
+            close(&mut run, i, after_colon || all_marked);
         }
         let trimmed = token.trim_matches(|c: char| !c.is_alphanumeric());
         // A bracket ends the word. Closing the run collects any attached qualifier.
@@ -366,24 +367,26 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
         if capitalised_name(word) {
             let part = bare.unwrap_or(word);
             if TITLES.contains(&part) {
-                close(&mut run, i, after_colon || emphasis);
+                close(&mut run, i, after_colon || all_marked);
             }
+            all_marked = (run.is_empty() || all_marked) && (emphasis || marked);
             run.push(part.to_string());
         } else {
-            close(&mut run, i, after_colon || emphasis);
+            close(&mut run, i, after_colon || all_marked);
         }
-        emphasis |= marked && !single;
         if bare.is_some()
             || cut
-            || token
-                .ends_with(|c: char| !c.is_alphanumeric() && !(single && matches!(c, '*' | '_')))
+            || token.ends_with(|c: char| !c.is_alphanumeric() && !matches!(c, '*' | '_'))
         {
-            close(&mut run, i + 1, after_colon || emphasis);
+            close(&mut run, i + 1, after_colon || all_marked);
         }
-        emphasis &= !end.ends_with(['*', '_']);
+        emphasis = (emphasis || marked)
+            && !end.ends_with(['*', '_'])
+            && !token.contains("*(")
+            && !token.contains("_(");
         after_colon |= end.trim_end_matches(['*', '_']).ends_with(':');
     }
-    close(&mut run, tokens.len(), after_colon || emphasis);
+    close(&mut run, tokens.len(), after_colon || all_marked);
     out
 }
 
@@ -1143,6 +1146,7 @@ mod tests {
         assert!(changed(short, full).is_empty());
         assert!(changed(plain, short).contains_key("name"));
         assert!(changed(short, plain).contains_key("name"));
+        assert!(changed(short, "We paid Kauri Lane(Nsw).").contains_key("name"));
         for suffix in [" (Vic)", "(Vic", "()", "(*)", "[note]", "(Vic)more"] {
             let edited = format!("We paid Kauri Lane{suffix} today.");
             assert!(
@@ -1165,6 +1169,26 @@ mod tests {
         ] {
             assert!(changed(qualified, other).is_empty(), "{other}");
             assert!(changed(other, qualified).is_empty(), "{other}");
+        }
+    }
+
+    #[test]
+    fn only_emphasis_around_the_whole_name_marks_a_label() {
+        for (left, right) in [("<em>", "</em>"), ("**", "**"), ("_", "_")] {
+            let trust = |name: &str| format!("We paid {left}{name}{right} Trust today.");
+            assert_eq!(
+                changed(&trust("Kauri Lane"), &trust("Totara Row"))["name"],
+                ["'Kauri Lane Trust' to 'Totara Row Trust'"]
+            );
+            let qualified = |state: &str| format!("We paid Kauri {left}Lane{right}({state}).");
+            assert_eq!(
+                changed(&qualified("NSW"), &qualified("Vic"))["name"],
+                ["'Kauri Lane(NSW)' to 'Kauri Lane(Vic)'"]
+            );
+            assert!(changed("We paid Kauri Lane(NSW).", &qualified("NSW")).is_empty());
+            let label =
+                |first: &str| format!("We paid {left}{first}{right} {left}Lane{right} today.");
+            assert!(changed(&label("Kauri"), &label("Totara")).is_empty());
         }
     }
 

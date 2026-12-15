@@ -102,10 +102,12 @@ fn bash(rules: &[&str]) -> String {
                 COMPREPLY=( $(compgen -f -- "$cur") )
             elif [[ "$cur" == --receipt=* ]]; then
                 COMPREPLY=( $(compgen -W "--receipt=markdown --receipt=json" -- "$cur") )
+            elif [[ $COMP_CWORD -ge 3 && "$prev" == "=" && "${{COMP_WORDS[COMP_CWORD-2]}}" == "--receipt" ]]; then
+                COMPREPLY=( $(compgen -W "markdown json" -- "$cur") )
             elif [[ "$prev" == "--receipt" ]]; then
                 COMPREPLY=( $(compgen -W "markdown json" -- "$cur") $(compgen -f -- "$cur") )
             elif [[ "$cur" == -* ]]; then
-                COMPREPLY=( $(compgen -W "--receipt --receipt=markdown --receipt=json" -- "$cur") )
+                COMPREPLY=( $(compgen -W "--receipt" -- "$cur") )
             else
                 COMPREPLY=( $(compgen -f -- "$cur") )
             fi

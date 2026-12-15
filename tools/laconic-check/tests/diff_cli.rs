@@ -631,3 +631,71 @@ fn receipt_does_not_consume_literal_format_filenames_or_post_double_dash_names()
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn bash_diff_completion_handles_receipt_forms_and_double_dash() {
+    let bin = env!("CARGO_BIN_EXE_laconic-check");
+    let script_out = Command::new(bin)
+        .args(["completions", "bash"])
+        .output()
+        .unwrap();
+    assert_eq!(script_out.status.code(), Some(0));
+    let script = String::from_utf8(script_out.stdout).unwrap();
+
+    let dir = std::env::temp_dir().join("laconic-check-diff-bash-comp");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("sample.md"), "Keep.\n").unwrap();
+
+    let harness = format!(
+        "{script}\n\
+         COMP_WORDS=(laconic-check diff --receipt \"=\" \"\"); COMP_CWORD=4; _laconic_check; echo \"split_empty=${{COMPREPLY[*]}}\"\n\
+         COMP_WORDS=(laconic-check diff --receipt \"=\" \"j\"); COMP_CWORD=4; _laconic_check; echo \"split_j=${{COMPREPLY[*]}}\"\n\
+         COMP_WORDS=(laconic-check diff --receipt=); COMP_CWORD=2; _laconic_check; echo \"unsplit_empty=${{COMPREPLY[*]}}\"\n\
+         COMP_WORDS=(laconic-check diff --receipt=j); COMP_CWORD=2; _laconic_check; echo \"unsplit_j=${{COMPREPLY[*]}}\"\n\
+         COMP_WORDS=(laconic-check diff --receipt \"\"); COMP_CWORD=3; _laconic_check; echo \"space_empty=${{COMPREPLY[*]}}\"\n\
+         COMP_WORDS=(laconic-check diff -- --receipt \"=\" \"j\"); COMP_CWORD=5; _laconic_check; echo \"after_dd_eq=${{COMPREPLY[*]}}\"\n\
+         COMP_WORDS=(laconic-check diff -- \"\"); COMP_CWORD=3; _laconic_check; echo \"after_dd_files=${{COMPREPLY[*]}}\"\n"
+    );
+
+    let mut child = Command::new("bash")
+        .current_dir(&dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(harness.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        out.status.success(),
+        "bash failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(stdout.contains("split_empty=markdown json\n"), "{stdout}");
+    assert!(stdout.contains("split_j=json\n"), "{stdout}");
+    assert!(
+        stdout.contains("unsplit_empty=--receipt=markdown --receipt=json\n"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("unsplit_j=--receipt=json\n"), "{stdout}");
+    let space_line = stdout
+        .lines()
+        .find(|l| l.starts_with("space_empty="))
+        .unwrap();
+    assert!(
+        space_line.contains("markdown")
+            && space_line.contains("json")
+            && space_line.contains("sample.md"),
+        "{space_line}"
+    );
+    assert!(stdout.contains("after_dd_eq=\n"), "{stdout}");
+    assert!(stdout.contains("after_dd_files=sample.md\n"), "{stdout}");
+}

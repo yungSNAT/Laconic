@@ -9,6 +9,7 @@
 //!                                        the Cursor plugin's always-on rule
 //!   laconic-tools check-pi [--runtime pi|omp]
 //!                                        smoke-test the Pi or OMP package over RPC
+//!   laconic-tools check-context-compat   check the Pi/OMP context compatibility helper
 //!   laconic-tools gen-au-words <scowl-pre.txt> <style-manual.txt>
 //!                                        regenerate laconic-check's US word list
 //!   laconic-tools mcpb-manifest <version> <bundle-dir>
@@ -27,6 +28,7 @@
 
 mod au_words;
 mod calibrate;
+mod context_compat;
 #[cfg(test)]
 mod contracts;
 mod packages;
@@ -144,6 +146,48 @@ fn sync_rules(root: &Path, check: bool) -> Result<String, String> {
     }
 }
 
+const USAGE: &str = "usage: laconic-tools <sync-rules [--check] | check-pi [--runtime pi|omp] \
+ | check-context-compat \
+ | gen-au-words <scowl-pre.txt> <style-manual.txt> \
+ | mcpb-manifest <version> <bundle-dir> \
+ | package-manifests <version> <dist> <out> \
+ | calibrate [--check] <human_detectors.json> \
+ | build-plugin-dist <destination> | vale-style [--check] | web-page <wasm> <out>>";
+
+fn run_check_command(args: &[&str]) -> Option<Result<String, String>> {
+    Some(match args {
+        ["sync-rules"] => sync_rules(&root(), false),
+        ["sync-rules", "--check"] => sync_rules(&root(), true),
+        ["check-pi"] => pi_check::run(&root(), "pi"),
+        ["check-pi", "--runtime", runtime] => pi_check::run(&root(), runtime),
+        ["check-context-compat"] => context_compat::run(&root()),
+        ["calibrate", json] => calibrate::run(&root(), Path::new(json), false),
+        ["calibrate", "--check", json] => calibrate::run(&root(), Path::new(json), true),
+        ["vale-style"] => vale_style::run(&root(), false),
+        ["vale-style", "--check"] => vale_style::run(&root(), true),
+        _ => return None,
+    })
+}
+
+fn run_build_command(args: &[&str]) -> Option<Result<String, String>> {
+    Some(match args {
+        ["gen-au-words", esdb, manual] => au_words::run(&root(), esdb, manual),
+        ["mcpb-manifest", version, dir] => packages::write_mcpb_manifest(version, Path::new(dir)),
+        ["package-manifests", version, dist, out] => {
+            packages::write_manifests(version, Path::new(dist), Path::new(out))
+        }
+        ["build-plugin-dist", destination] => plugin_dist::build(&root(), Path::new(destination)),
+        ["web-page", wasm, out] => web_page::run(&root(), Path::new(wasm), Path::new(out)),
+        _ => return None,
+    })
+}
+
+fn dispatch(args: &[&str]) -> Result<String, String> {
+    run_check_command(args)
+        .or_else(|| run_build_command(args))
+        .unwrap_or_else(|| Err(USAGE.into()))
+}
+
 fn main() -> ExitCode {
     // `env::args` panics on an argument that is not valid Unicode.
     let args: Vec<String> = match std::env::args_os()
@@ -160,33 +204,8 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        ["sync-rules"] => sync_rules(&root(), false),
-        ["sync-rules", "--check"] => sync_rules(&root(), true),
-        ["check-pi"] => pi_check::run(&root(), "pi"),
-        ["check-pi", "--runtime", runtime] => pi_check::run(&root(), runtime),
-        ["gen-au-words", esdb, manual] => au_words::run(&root(), esdb, manual),
-        ["mcpb-manifest", version, dir] => packages::write_mcpb_manifest(version, Path::new(dir)),
-        ["package-manifests", version, dist, out] => {
-            packages::write_manifests(version, Path::new(dist), Path::new(out))
-        }
-        ["calibrate", json] => calibrate::run(&root(), Path::new(json), false),
-        ["calibrate", "--check", json] => calibrate::run(&root(), Path::new(json), true),
-        ["build-plugin-dist", destination] => plugin_dist::build(&root(), Path::new(destination)),
-        ["vale-style"] => vale_style::run(&root(), false),
-        ["vale-style", "--check"] => vale_style::run(&root(), true),
-        ["web-page", wasm, out] => web_page::run(&root(), Path::new(wasm), Path::new(out)),
-        _ => Err(
-            "usage: laconic-tools <sync-rules [--check] | check-pi [--runtime pi|omp] \
-             | gen-au-words <scowl-pre.txt> <style-manual.txt> \
-             | mcpb-manifest <version> <bundle-dir> \
-             | package-manifests <version> <dist> <out> \
-             | calibrate [--check] <human_detectors.json> \
-             | build-plugin-dist <destination> | vale-style [--check] | web-page <wasm> <out>>"
-                .into(),
-        ),
-    };
-    match result {
+    let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    match dispatch(&arg_refs) {
         Ok(message) => {
             println!("{message}");
             ExitCode::SUCCESS

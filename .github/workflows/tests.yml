@@ -142,13 +142,13 @@ jobs:
       - name: Check context compatibility
         run: bun scripts/check_context_compat.ts
 
-  # Whether a pull request changes tools/ or this workflow, from the merge commit's first parent.
+  # Whether a pull request changes macOS-specific files or this workflow, from the merge commit's first parent.
   changes:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      tools: ${{ steps.diff.outputs.tools }}
+      macos: ${{ steps.diff.outputs.macos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -157,17 +157,15 @@ jobs:
       - id: diff
         run: |
           changed=$(git diff --name-only HEAD^1 HEAD)
-          if grep -qE '^(tools/|\.github/workflows/tests\.yml$)' <<< "$changed"; then
-            echo tools=true >> "$GITHUB_OUTPUT"
+          if grep -qE '(^\.github/workflows/tests\.yml$|macos|darwin)' <<< "$changed"; then
+            echo macos=true >> "$GITHUB_OUTPUT"
           else
-            echo tools=false >> "$GITHUB_OUTPUT"
+            echo macos=false >> "$GITHUB_OUTPUT"
           fi
 
-  # The Cargo tests on Windows and macOS, so a platform failure shows on the PR rather than
-  # at release. The tests read the repository's Markdown, which a Windows checkout can give CRLF
-  # endings, so Windows runs on every change. macOS checks out the same bytes as Linux, so it runs
-  # on main and on pull requests that change tools/ or this workflow. If the changes job fails,
-  # both legs run.
+  # The Cargo tests on Windows and macOS. Windows runs on every change (CRLF checkout coverage);
+  # macOS runs on main pushes, manual runs, and PRs touching macOS-specific or workflow files so
+  # routine PRs do not hold one of the account's 5 shared macOS runners.
   cargo-test:
     name: cargo test (${{ matrix.os }})
     needs: changes
@@ -175,7 +173,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.changes.outputs.tools == 'false' && '["windows-latest"]' || '["windows-latest","macos-latest"]') }}
+        os: ${{ fromJSON((github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.macos == 'true') && '["windows-latest","macos-latest"]' || '["windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:

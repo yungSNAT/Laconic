@@ -320,12 +320,12 @@ fn ends_in_colon(token: &str) -> bool {
         .ends_with(':')
 }
 
-/// A leading label can span several runs or style each word separately. A lower-case
-/// word other than a join suggests prose unless a colon explicitly ends the label.
+/// A leading label can span several runs or style each word separately. Lower-case
+/// prose distinguishes a styled sentence from a label with a parenthetical note.
 fn leading_label_end(tokens: &[&str], first: usize) -> usize {
     let mut end = first;
     let mut open = None;
-    let mut prose = false;
+    let (mut prose, mut note) = (false, false);
     for (i, token) in tokens.iter().enumerate().skip(first) {
         let Some(mark) = open.or_else(|| token.chars().next().filter(|c| matches!(c, '*' | '_')))
         else {
@@ -333,10 +333,15 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
         };
         let word = token.trim_start_matches(mark);
         let visible = word.trim_matches(|c: char| !c.is_alphanumeric());
-        prose |= visible.starts_with(char::is_lowercase) && !JOINS.contains(&visible);
+        if note || word.starts_with('(') {
+            note = !word.contains(')');
+        } else {
+            prose |= visible.starts_with(char::is_lowercase) && !JOINS.contains(&visible);
+        }
         let tail = super::without_notes(word.trim_end_matches(['.', ',', ';', ':', '!', '?']));
         if tail.ends_with(mark) {
-            if !prose || ends_in_colon(token) {
+            // A colon explicitly marks the whole span as a label.
+            if (!prose && !note) || ends_in_colon(token) {
                 end = i + 1;
             }
             open = None;
@@ -1319,6 +1324,8 @@ mod tests {
 
     #[test]
     fn a_leading_label_ends_before_prose_even_when_the_whole_sentence_is_styled() {
+        let paid = |state: &str| format!("**Kauri Lane({state}) paid the invoice.**");
+        assert!(changed(&paid("NSW"), &paid("Vic")).contains_key("name"));
         for label in [
             "**Fees for Kauri Lane(NSW)**:",
             "**Fees** **for** **Kauri Lane(NSW):**",
@@ -1352,6 +1359,10 @@ mod tests {
 
     #[test]
     fn a_styled_label_can_span_several_runs_or_a_link() {
+        for note in ["(preferred)", "(preferred option)"] {
+            let label = |state: &str| format!("**Kauri Lane({state}) {note}** - see the invoice.");
+            assert!(changed(&label("NSW"), &label("Vic")).is_empty());
+        }
         for join in ["**and**", "_or_", "<em>and</em>"] {
             let label = |state: &str| {
                 format!("**Kauri Lane(NSW)** {join} **Totara Row({state})** - see the invoice.")

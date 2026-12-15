@@ -320,13 +320,12 @@ fn ends_in_colon(token: &str) -> bool {
         .ends_with(':')
 }
 
-/// A leading label can span several runs or style each word separately. Mark
-/// only words in the label, so a nearby parenthesised payment stays in prose.
-fn leading_label(tokens: &[&str], first: usize) -> Vec<bool> {
-    let mut words = vec![false; first];
+/// A leading label may style each word separately. A colon confirms a caption.
+/// Otherwise require title words outside any notes and no sentence ending.
+fn leading_label_end(tokens: &[&str], first: usize) -> usize {
     let mut end = first;
     let mut open = None;
-    let (mut prose, mut depth) = (false, 0usize);
+    let (mut label_word, mut prose, mut depth) = (false, false, 0usize);
     for (i, token) in tokens.iter().enumerate().skip(first) {
         let Some(mark) = open.or_else(|| token.chars().next().filter(|c| matches!(c, '*' | '_')))
         else {
@@ -354,16 +353,26 @@ fn leading_label(tokens: &[&str], first: usize) -> Vec<bool> {
             }
         }
         let visible = outside.trim_matches(|c: char| !c.is_alphanumeric());
-        words.push(!visible.is_empty());
+        label_word |= visible.starts_with(char::is_uppercase);
         prose |= visible.starts_with(char::is_lowercase) && !JOINS.contains(&visible);
         let tail = super::without_notes(word.trim_end_matches(['.', ',', ';', ':', '!', '?']));
         if tail.ends_with(mark) {
-            // A colon explicitly marks the whole span as a label.
-            if (!prose && depth == 0) || ends_in_colon(token) {
-                end = i + 1;
+            if ends_in_colon(token) {
+                return i + 1;
             }
-            if word.trim_end_matches(mark).ends_with(['.', '!', '?']) {
-                break;
+            if word
+                .trim_end_matches(mark)
+                .trim_end_matches(')')
+                .ends_with(['.', '!', '?'])
+            {
+                // A single word can introduce a caption ('Fig.'). A later
+                // colon must never turn a completed sentence into a label.
+                if i > first {
+                    break;
+                }
+                label_word = false;
+            } else if label_word && !prose && depth == 0 {
+                end = i + 1;
             }
             open = None;
         } else if word.contains("*(") || word.contains("_(") {
@@ -373,8 +382,7 @@ fn leading_label(tokens: &[&str], first: usize) -> Vec<bool> {
             open = Some(mark);
         }
     }
-    words.truncate(end);
-    words
+    end
 }
 
 /// The names in a plain (markup-unwrapped) sentence: runs of capitalised words that are not
@@ -384,7 +392,7 @@ fn leading_label(tokens: &[&str], first: usize) -> Vec<bool> {
 fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
     let tokens: Vec<_> = sentence.split_whitespace().collect();
     let first = tokens.iter().position(|t| t.contains(char::is_alphabetic));
-    let label_words = leading_label(&tokens, first.unwrap_or(0));
+    let label_end = leading_label_end(&tokens, first.unwrap_or(0));
     let mut out = Vec::new();
     let mut run: Vec<String> = Vec::new();
     let mut after_colon = false;
@@ -393,10 +401,7 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
             let start = end - run.len();
             let initial = Some(start) == first;
             let last = run.len() - 1;
-            let label = after_colon
-                || label_words
-                    .get(start..end)
-                    .is_some_and(|w| w.iter().all(|b| *b));
+            let label = after_colon || end <= label_end;
             let token = tokens[end - 1].trim_start_matches(|c: char| !c.is_alphanumeric());
             let qualifier = super::name_word(token)
                 .strip_prefix(&run[last])
@@ -1351,6 +1356,8 @@ mod tests {
     fn a_label_does_not_cover_a_nearby_payment() {
         for line in [
             "**Approved.** **(We paid Kauri Lane(NSW) today.)**",
+            "**We paid Kauri Lane(NSW).** **Receipt:** see below.",
+            "**(We paid Kauri Lane(NSW).)** **Receipt:** see below.",
             "**(We paid Kauri Lane(NSW)) Monday.**",
             "**(as agreed)—pay Kauri Lane(NSW).**",
             "**(as agreed)(in May)—pay Kauri Lane(NSW).**",
@@ -1385,6 +1392,9 @@ mod tests {
         for label in [
             "**Fees for Kauri Lane(NSW)**:",
             "**Fees** **for** **Kauri Lane(NSW):**",
+            "**Payment Details (for Kauri Lane(NSW)):**",
+            "**Payment Details** *(for Kauri Lane(NSW))*:",
+            "<strong>Payment Details (for Kauri Lane(NSW)):</strong>",
         ] {
             let line = format!("{label} update the address.");
             assert!(changed(&line, &line.replace("NSW", "Vic")).is_empty());
@@ -1440,6 +1450,14 @@ mod tests {
             assert!(changed(&label("NSW"), &label("Vic")).is_empty(), "{join}");
         }
         for (before, after) in [
+            (
+                "**Payment Options (Direct Deposit)** — select a method.",
+                "**Payment Options (Bank Transfer)** — select a method.",
+            ),
+            (
+                "**Fig.** **Payment Schedule:** see the attached summary.",
+                "**Fig.** **Transfer Schedule:** see the attached summary.",
+            ),
             (
                 "**Easy Setup, Instant Results, Fast Service:** Learn more.",
                 "**Easy Setup, Quick Results, Fast Service:** Learn more.",

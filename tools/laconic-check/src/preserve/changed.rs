@@ -349,7 +349,8 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
         let end = token.trim_end_matches(|c: char| !c.is_alphanumeric() && !"*_:".contains(c));
         let marked = token.starts_with(['*', '_']);
         // Markup can wrap any part of a name. Only a wholly emphasised run is a label.
-        if !marked && token.starts_with(|c: char| !c.is_alphanumeric()) {
+        let unmarked = token.trim_matches(['*', '_']);
+        if unmarked.starts_with(|c: char| !c.is_alphanumeric()) {
             close(&mut run, i, after_colon || all_marked);
         }
         let trimmed = token.trim_matches(|c: char| !c.is_alphanumeric());
@@ -374,10 +375,7 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
         } else {
             close(&mut run, i, after_colon || all_marked);
         }
-        if bare.is_some()
-            || cut
-            || token.ends_with(|c: char| !c.is_alphanumeric() && !matches!(c, '*' | '_'))
-        {
+        if bare.is_some() || cut || unmarked.ends_with(|c: char| !c.is_alphanumeric()) {
             close(&mut run, i + 1, after_colon || all_marked);
         }
         emphasis = (emphasis || marked)
@@ -1189,6 +1187,10 @@ mod tests {
             let label =
                 |first: &str| format!("We paid {left}{first}{right} {left}Lane{right} today.");
             assert!(changed(&label("Kauri"), &label("Totara")).is_empty());
+            let list = "We paid Kauri Lane, Totara Row and Rimu Hill.";
+            let styled = format!("We paid {left}Kauri Lane,{right} Totara Row and Rimu Hill.");
+            assert!(changed(list, &styled).is_empty(), "{styled}");
+            assert!(changed(&styled, list).is_empty(), "{styled}");
         }
     }
 

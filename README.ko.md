@@ -220,7 +220,7 @@ Linux(x86_64, 정적), Windows(x86_64), macOS(Apple silicon)용 사전 빌드 �
 scoop install https://github.com/yungSNAT/Laconic/releases/latest/download/laconic-check.json
 ```
 
-Homebrew 포뮬러와 winget 매니페스트는 탭과 winget 카탈로그용으로 첨부되지만, 둘 다 아직 laconic-check를 등록하지 않았습니다.
+[Homebrew 탭](https://github.com/yungSNAT/homebrew-tap)에서 설치하려면 `brew install yungSNAT/tap/laconic-check`를 실행하세요. 각 릴리스에는 winget 매니페스트도 포함됩니다.
 
 [docs/rules.md](docs/rules.md)는 각 규칙을 이름별로 예시, 근거가 되는 Style Manual 페이지와 절(없으면 없다고 표시), 사람이 쓴 산문을 얼마나 자주 지적하는지와 함께 설명하고, 검사기가 다루는 Style Manual 절도 보여 줍니다. 오탐은 [이슈 양식](https://github.com/yungSNAT/Laconic/issues/new?template=false-positive.yml)으로 알려 주세요. [docs/pattern-coverage.md](docs/pattern-coverage.md)는 비슷한 휴머나이저 스킬이 나열하는 패턴 26개 각각을 그것을 다루는 규칙과 산문 스킬 절에 대응시킵니다. 스킬은 26개 모두를 다루고, `lint`는 그중 8개를 어떤 형태로든 지적합니다.
 
@@ -334,7 +334,7 @@ GitHub Actions에서는 복합 Action이 러너(Linux x86_64, Windows x86_64, Ap
 - uses: actions/checkout@v7
 - uses: yungSNAT/Laconic@<commit>
   with:
-    version: 0.9.0     # the laconic-check release; 0.9.0 by default
+    version: 0.12.0    # the laconic-check release; 0.12.0 by default
     files: README.md   # one path a line; default: every .md and .markdown file Git tracks
     args: --warn       # further lint options
 ```

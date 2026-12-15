@@ -220,7 +220,7 @@ Linux（x86_64、静的リンク）、Windows（x86_64）、macOS（Apple silico
 scoop install https://github.com/yungSNAT/Laconic/releases/latest/download/laconic-check.json
 ```
 
-Homebrew のフォーミュラと winget のマニフェストは tap と winget カタログ用に添付していますが、tap と winget カタログにはまだ laconic-check が掲載されていません。
+[Homebrew の tap](https://github.com/yungSNAT/homebrew-tap) からインストールするには、`brew install yungSNAT/tap/laconic-check` を実行します。各リリースには winget 用のマニフェストも含まれています。
 
 [docs/rules.md](docs/rules.md) は各ルールを名前ごとに、例、根拠となる Style Manual のページと節（なければその旨）、人が書いた文章をどのくらいの頻度で指摘するかとともに説明し、チェッカーが扱う Style Manual の節も示します。誤検知は [issue フォーム](https://github.com/yungSNAT/Laconic/issues/new?template=false-positive.yml)で報告してください。[docs/pattern-coverage.md](docs/pattern-coverage.md) は、同種のヒューマナイザースキルが挙げる 26 パターンそれぞれを、それを扱うルールと散文スキルの節に対応付けています。スキルは 26 すべてを扱い、`lint` はそのうち 8 つを何らかの形で指摘します。
 
@@ -334,7 +334,7 @@ GitHub Actions では、コンポジット Action がランナー（Linux x86_64
 - uses: actions/checkout@v7
 - uses: yungSNAT/Laconic@<commit>
   with:
-    version: 0.9.0     # the laconic-check release; 0.9.0 by default
+    version: 0.12.0    # the laconic-check release; 0.12.0 by default
     files: README.md   # one path a line; default: every .md and .markdown file Git tracks
     args: --warn       # further lint options
 ```

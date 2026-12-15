@@ -7,48 +7,26 @@ use crate::root;
 use serde_json::json;
 use std::fs;
 
-const VIOLATION_CASES: [(&str, bool, &str); 8] = [
-    (
-        "pi_fallback_called",
-        true,
-        "Pi fallback must not run when OMP API is available",
-    ),
-    (
-        "omp_same",
-        false,
-        "OMP session-context messages were not returned",
-    ),
-    ("pi_same", false, "Pi context entries were not returned"),
-    (
-        "unsupported_empty",
-        false,
-        "Unsupported session managers must fail open",
-    ),
-    ("failed_empty", false, "Context failures must fail open"),
-    ("omp_order", false, "OMP marker ordering was not preserved"),
-    ("pi_order", true, "Pi marker ordering was not preserved"),
-    (
-        "ordinary",
-        true,
-        "Ordinary messages must not activate the rules",
-    ),
+const FAILURE_CASES: [(&str, &str); 7] = [
+    ("omp_same", "OMP session-context messages were not returned"),
+    ("pi_same", "Pi context entries were not returned"),
+    ("unsupported", "Unsupported session managers must fail open"),
+    ("failed", "Context failures must fail open"),
+    ("omp_order", "OMP marker ordering was not preserved"),
+    ("pi_order", "Pi marker ordering was not preserved"),
+    ("ordinary", "Ordinary messages must not activate the rules"),
 ];
 
 fn node() -> PathBuf {
     crate::pi_check::which("node").expect("node is required on PATH")
 }
 
-fn passing_report() -> Value {
-    json!({
-        "pi_fallback_called": false,
-        "omp_same": true,
-        "pi_same": true,
-        "unsupported_empty": true,
-        "failed_empty": true,
-        "omp_order": true,
-        "pi_order": false,
-        "ordinary": false,
-    })
+fn write_mutation(dir: &TempDir, source: &str, name: &str, from: &str, to: &str) -> PathBuf {
+    let mutated = source.replace(from, to);
+    assert_ne!(mutated, source, "mutation {name} did not change source");
+    let path = dir.0.join(format!("{name}.ts"));
+    fs::write(&path, mutated).unwrap();
+    path
 }
 
 fn assert_mutation_fails(
@@ -59,10 +37,7 @@ fn assert_mutation_fails(
     to: &str,
     expected: &str,
 ) {
-    let mutated = source.replace(from, to);
-    assert_ne!(mutated, source, "mutation {name} did not change source");
-    let path = dir.0.join(format!("{name}.ts"));
-    fs::write(&path, mutated).unwrap();
+    let path = write_mutation(dir, source, name, from, to);
     assert_eq!(
         run_with_node(&node(), &path),
         Err(expected.to_owned()),
@@ -124,32 +99,37 @@ fn probe_runtime_and_json_failures_are_reported() {
 }
 
 #[test]
-fn verify_report_rejects_each_contract_violation_with_its_message() {
+fn verify_report_handles_pass_failures_and_malformed_payloads() {
     assert_eq!(
-        verify_report(&passing_report()),
+        verify_report(&json!({"ok": true, "failed": null})),
         Ok(SUCCESS_MESSAGE.to_owned())
     );
-    for (field, bad_value, expected_message) in VIOLATION_CASES {
-        let mut report = passing_report();
-        report[field] = Value::Bool(bad_value);
+    for (id, expected) in FAILURE_CASES {
         assert_eq!(
-            verify_report(&report),
-            Err(expected_message.to_owned()),
-            "{field}"
+            verify_report(&json!({"ok": false, "failed": id})),
+            Err(expected.to_owned()),
+            "{id}"
         );
-
-        let mut missing = passing_report();
-        missing.as_object_mut().unwrap().remove(field);
-        assert_eq!(
-            verify_report(&missing),
-            Err(expected_message.to_owned()),
-            "missing {field}"
+    }
+    for malformed in [
+        json!({"ok": "true", "failed": null}),
+        json!({"ok": 1, "failed": null}),
+        json!({"ok": null, "failed": null}),
+        json!({"ok": true}),
+        json!({"ok": true, "failed": "unknown"}),
+        json!({"ok": false, "failed": null}),
+        json!({"ok": false, "failed": 0}),
+    ] {
+        let err = verify_report(&malformed).unwrap_err();
+        assert!(
+            err.starts_with("context compatibility probe returned unexpected report:"),
+            "{malformed}: {err}"
         );
     }
 }
 
 #[test]
-fn broken_context_messages_modules_fail_end_to_end() {
+fn broken_context_messages_modules_fail_with_exact_parity() {
     let dir = TempDir::new("laconic-compat-").unwrap();
     let source = crate::lf(&fs::read_to_string(root().join(MODULE)).unwrap());
     let omp_branch = "if (typeof compatible.buildSessionContext === \"function\") {\n      const messages = compatible.buildSessionContext().messages;\n      return Array.isArray(messages) ? messages : [];\n    }";
@@ -161,7 +141,7 @@ fn broken_context_messages_modules_fail_end_to_end() {
             "calls-pi-fallback",
             omp_branch,
             pi_first.as_str(),
-            "Pi fallback must not run when OMP API is available",
+            "OMP session-context messages were not returned",
         ),
         (
             "copies-omp-messages",
@@ -182,14 +162,42 @@ fn broken_context_messages_modules_fail_end_to_end() {
             "Unsupported session managers must fail open",
         ),
         (
-            "failure-throws",
+            "catch-non-empty",
             "} catch {\n    return [];\n  }",
-            "} catch (e) {\n    throw e;\n  }",
+            "} catch {\n    return [{ role: \"custom\" }];\n  }",
             "Context failures must fail open",
         ),
     ] {
         assert_mutation_fails(&dir, &source, name, from, to, expected);
     }
+}
+
+#[test]
+fn uncaught_probe_errors_and_fail_fast_ordering_match_original() {
+    let dir = TempDir::new("laconic-compat-").unwrap();
+    let source = crate::lf(&fs::read_to_string(root().join(MODULE)).unwrap());
+
+    let throws = write_mutation(
+        &dir,
+        &source,
+        "failure-throws",
+        "} catch {\n    return [];\n  }",
+        "} catch (e) {\n    throw e;\n  }",
+    );
+    let err = run_with_node(&node(), &throws).unwrap_err();
+    assert!(err.contains("temporary context failure"), "{err}");
+
+    let masked = dir.0.join("fail-fast.ts");
+    fs::write(
+        &masked,
+        "export function contextMessages() { return []; }\n\
+         export function latestMarkerIsActive() { throw new Error('must not run'); }\n",
+    )
+    .unwrap();
+    assert_eq!(
+        run_with_node(&node(), &masked),
+        Err("OMP session-context messages were not returned".to_owned())
+    );
 }
 
 #[test]
@@ -207,6 +215,12 @@ fn broken_marker_ordering_modules_fail_end_to_end() {
             "pi-order-broken",
             "active = false;\n    }",
             "active = true;\n    }",
+            "Pi marker ordering was not preserved",
+        ),
+        (
+            "boxed-boolean",
+            "return active;",
+            "return new Boolean(active) as unknown as boolean;",
             "Pi marker ordering was not preserved",
         ),
         (

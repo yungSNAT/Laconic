@@ -58,3 +58,18 @@ fn unknown_subcommand_prints_usage_including_check_context_compat() {
     assert!(stderr.starts_with("usage: laconic-tools <"), "{stderr}");
     assert!(stderr.contains("check-context-compat"), "{stderr}");
 }
+
+#[test]
+fn check_context_compat_fails_clearly_when_node_is_missing_from_path() {
+    let out = Command::new(env!("CARGO_BIN_EXE_laconic-tools"))
+        .arg("check-context-compat")
+        .env_remove("PATH")
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(out.stdout.is_empty());
+    assert_eq!(
+        String::from_utf8(out.stderr).unwrap(),
+        "node executable is not available\n"
+    );
+}

@@ -12,31 +12,14 @@ use std::process::Command;
 const MODULE: &str = "extensions/context-compat.ts";
 const SUCCESS_MESSAGE: &str = "Pi/OMP context compatibility checks passed";
 
-const CHECKS: [(&str, bool, &str); 8] = [
-    (
-        "pi_fallback_called",
-        false,
-        "Pi fallback must not run when OMP API is available",
-    ),
-    (
-        "omp_same",
-        true,
-        "OMP session-context messages were not returned",
-    ),
-    ("pi_same", true, "Pi context entries were not returned"),
-    (
-        "unsupported_empty",
-        true,
-        "Unsupported session managers must fail open",
-    ),
-    ("failed_empty", true, "Context failures must fail open"),
-    ("omp_order", true, "OMP marker ordering was not preserved"),
-    ("pi_order", false, "Pi marker ordering was not preserved"),
-    (
-        "ordinary",
-        false,
-        "Ordinary messages must not activate the rules",
-    ),
+const MESSAGES: [(&str, &str); 7] = [
+    ("omp_same", "OMP session-context messages were not returned"),
+    ("pi_same", "Pi context entries were not returned"),
+    ("unsupported", "Unsupported session managers must fail open"),
+    ("failed", "Context failures must fail open"),
+    ("omp_order", "OMP marker ordering was not preserved"),
+    ("pi_order", "Pi marker ordering was not preserved"),
+    ("ordinary", "Ordinary messages must not activate the rules"),
 ];
 
 const PROBE: &str = r#"import { pathToFileURL } from "node:url";
@@ -47,77 +30,78 @@ const { contextMessages, latestMarkerIsActive } = await import(
 const ACTIVE = "laconic-rules";
 const DISABLED = "laconic-disabled";
 
-const ompMessages = [{ role: "custom", customType: ACTIVE }];
-let piFallbackCalled = false;
-const ompResult = contextMessages({
-  buildSessionContext: () => ({ messages: ompMessages }),
-  buildContextEntries: () => {
-    piFallbackCalled = true;
-    throw new Error("Pi fallback must not run when OMP API is available");
-  },
-});
+function runChecks() {
+  const ompMessages = [{ role: "custom", customType: ACTIVE }];
+  const ompManager = {
+    buildSessionContext: () => ({ messages: ompMessages }),
+    buildContextEntries: () => {
+      throw new Error("Pi fallback must not run when OMP API is available");
+    },
+  };
+  if (contextMessages(ompManager) !== ompMessages) return "omp_same";
 
-const piEntries = [{ type: "custom_message", customType: ACTIVE }];
-const piResult = contextMessages({
-  buildContextEntries: () => piEntries,
-});
-
-function isEmptyArrayResult(fn) {
-  try {
-    const value = fn();
-    return Array.isArray(value) && value.length === 0;
-  } catch {
-    return false;
+  const piEntries = [{ type: "custom_message", customType: ACTIVE }];
+  if (contextMessages({ buildContextEntries: () => piEntries }) !== piEntries) {
+    return "pi_same";
   }
+
+  if (contextMessages({}).length !== 0) return "unsupported";
+
+  if (
+    contextMessages({
+      buildSessionContext: () => {
+        throw new Error("temporary context failure");
+      },
+    }).length !== 0
+  ) {
+    return "failed";
+  }
+
+  if (
+    !latestMarkerIsActive(
+      [
+        { role: "custom", customType: ACTIVE },
+        { role: "custom", customType: DISABLED },
+        { role: "custom", customType: ACTIVE },
+      ],
+      ACTIVE,
+      DISABLED,
+    )
+  ) {
+    return "omp_order";
+  }
+
+  if (
+    latestMarkerIsActive(
+      [
+        { type: "custom_message", customType: ACTIVE },
+        { type: "custom_message", customType: DISABLED },
+      ],
+      ACTIVE,
+      DISABLED,
+    )
+  ) {
+    return "pi_order";
+  }
+
+  if (
+    latestMarkerIsActive(
+      [
+        { role: "user", customType: ACTIVE },
+        { type: "message", customType: ACTIVE },
+      ],
+      ACTIVE,
+      DISABLED,
+    )
+  ) {
+    return "ordinary";
+  }
+
+  return null;
 }
 
-const unsupportedEmpty = isEmptyArrayResult(() => contextMessages({}));
-const failedEmpty = isEmptyArrayResult(() =>
-  contextMessages({
-    buildSessionContext: () => {
-      throw new Error("temporary context failure");
-    },
-  }),
-);
-
-const ompOrder = latestMarkerIsActive(
-  [
-    { role: "custom", customType: ACTIVE },
-    { role: "custom", customType: DISABLED },
-    { role: "custom", customType: ACTIVE },
-  ],
-  ACTIVE,
-  DISABLED,
-);
-const piOrder = latestMarkerIsActive(
-  [
-    { type: "custom_message", customType: ACTIVE },
-    { type: "custom_message", customType: DISABLED },
-  ],
-  ACTIVE,
-  DISABLED,
-);
-const ordinary = latestMarkerIsActive(
-  [
-    { role: "user", customType: ACTIVE },
-    { type: "message", customType: ACTIVE },
-  ],
-  ACTIVE,
-  DISABLED,
-);
-
-process.stdout.write(
-  JSON.stringify({
-    pi_fallback_called: piFallbackCalled,
-    omp_same: ompResult === ompMessages,
-    pi_same: piResult === piEntries,
-    unsupported_empty: unsupportedEmpty,
-    failed_empty: failedEmpty,
-    omp_order: ompOrder,
-    pi_order: piOrder,
-    ordinary: ordinary,
-  }),
-);
+const failed = runChecks();
+process.stdout.write(JSON.stringify({ ok: failed === null, failed }));
 "#;
 
 /// Checks `extensions/context-compat.ts` under `root` using `node` from `PATH`.
@@ -159,12 +143,17 @@ fn run_with_node(node: &Path, module: &Path) -> Result<String, String> {
 }
 
 fn verify_report(report: &Value) -> Result<String, String> {
-    for (field, expected, message) in CHECKS {
-        if report.get(field) != Some(&Value::Bool(expected)) {
-            return Err(message.to_owned());
-        }
+    if report.get("ok") == Some(&Value::Bool(true)) && report.get("failed") == Some(&Value::Null) {
+        return Ok(SUCCESS_MESSAGE.to_owned());
     }
-    Ok(SUCCESS_MESSAGE.to_owned())
+    if let Some(id) = report.get("failed").and_then(Value::as_str)
+        && let Some((_, message)) = MESSAGES.iter().find(|(key, _)| *key == id)
+    {
+        return Err((*message).to_owned());
+    }
+    Err(format!(
+        "context compatibility probe returned unexpected report: {report}"
+    ))
 }
 
 #[cfg(test)]

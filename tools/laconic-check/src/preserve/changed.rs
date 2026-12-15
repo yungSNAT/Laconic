@@ -321,23 +321,23 @@ fn names(sentence: &str, heading: bool) -> Vec<Name> {
 fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
     let tokens: Vec<_> = sentence.split_whitespace().collect();
     let first = tokens.iter().position(|t| t.contains(char::is_alphabetic));
-    // A leading label can contain several names separated by commas. Stop at the
-    // closing marker, before an unstyled qualifier but after any styled ones.
-    let label_end = first
-        .and_then(|i| {
-            let mark = tokens[i]
-                .chars()
-                .next()
-                .filter(|c| matches!(c, '*' | '_'))?;
-            let offset = tokens[i..]
-                .iter()
-                .position(|t| t.trim_start_matches(mark).contains(mark))?;
-            let last = i + offset;
-            let end =
-                super::without_notes(tokens[last].trim_end_matches(['.', ',', ';', '!', '?']));
-            Some(last + usize::from(end.ends_with(mark)))
-        })
-        .unwrap_or(0);
+    // A leading label can span several runs or style each word separately.
+    // An unstyled qualifier after the closing marker falls outside the label.
+    let mut label_end = first.unwrap_or(0);
+    while let Some(token) = tokens.get(label_end)
+        && let Some(mark) = token.chars().next().filter(|c| matches!(c, '*' | '_'))
+        && let Some(offset) = tokens[label_end..]
+            .iter()
+            .position(|t| t.trim_start_matches(mark).contains(mark))
+    {
+        label_end += offset;
+        let end =
+            super::without_notes(tokens[label_end].trim_end_matches(['.', ',', ';', '!', '?']));
+        if !end.ends_with(mark) {
+            break;
+        }
+        label_end += 1;
+    }
     let mut out = Vec::new();
     let mut run: Vec<String> = Vec::new();
     let mut after_colon = false;
@@ -1314,6 +1314,15 @@ mod tests {
                 "[<em>Kauri Lane(NSW)</em>](url) paid.",
                 "[<em>Kauri Lane(Vic)</em>](url) paid.",
             ),
+            (
+                "**Kauri** **Lane(NSW)** paid.",
+                "**Kauri** **Lane(Vic)** paid.",
+            ),
+            (
+                "<em>Kauri</em> <em>Lane(NSW)</em> paid.",
+                "<em>Kauri</em> <em>Lane(Vic)</em> paid.",
+            ),
+            ("__Kauri__ _Lane(NSW)_ paid.", "__Kauri__ _Lane(Vic)_ paid."),
         ] {
             assert!(changed(before, after).is_empty(), "{before}");
         }

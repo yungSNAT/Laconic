@@ -91,7 +91,28 @@ fn bash(rules: &[&str]) -> String {
             fi
             ;;
         diff)
-            COMPREPLY=( $(compgen -f -- "$cur") )
+            local i after_dd=0
+            for ((i=2; i<COMP_CWORD; i++)); do
+                if [[ "${{COMP_WORDS[i]}}" == "--" ]]; then
+                    after_dd=1
+                    break
+                fi
+            done
+            if [[ $after_dd -eq 1 ]]; then
+                COMPREPLY=( $(compgen -f -- "$cur") )
+            elif [[ "$cur" == --receipt=* ]]; then
+                COMPREPLY=( $(compgen -W "--receipt=markdown --receipt=json" -- "$cur") )
+            elif [[ "$prev" == "--receipt" && "$cur" == "=" ]]; then
+                COMPREPLY=( $(compgen -W "markdown json" -- "") )
+            elif [[ $COMP_CWORD -ge 3 && "$prev" == "=" && "${{COMP_WORDS[COMP_CWORD-2]}}" == "--receipt" ]]; then
+                COMPREPLY=( $(compgen -W "markdown json" -- "$cur") )
+            elif [[ "$prev" == "--receipt" ]]; then
+                COMPREPLY=( $(compgen -W "markdown json" -- "$cur") $(compgen -f -- "$cur") )
+            elif [[ "$cur" == -* ]]; then
+                COMPREPLY=( $(compgen -W "--receipt" -- "$cur") )
+            else
+                COMPREPLY=( $(compgen -f -- "$cur") )
+            fi
             ;;
         completions)
             if [[ $COMP_CWORD -eq 2 ]]; then
@@ -168,6 +189,7 @@ _laconic-check() {{
                     ;;
                 diff)
                     _arguments \
+                        '--receipt=-[Print a preservation receipt (markdown default, or json)]:format:(markdown json)' \
                         '1:original:_files' \
                         '2:edited:_files'
                     ;;
@@ -224,6 +246,8 @@ complete -c laconic-check -n "__fish_seen_subcommand_from lint" -l config -r -F 
 
 complete -c laconic-check -n "__fish_seen_subcommand_from preserve" -l strict -d "Fail on added items as well as dropped items"
 complete -c laconic-check -n "__fish_seen_subcommand_from preserve" -l loose -d "List lost hedge or frequency words to check"
+
+complete -c laconic-check -n "__fish_seen_subcommand_from diff" -l receipt -a "markdown json" -d "Print a preservation receipt (markdown default, or json)"
 
 complete -c laconic-check -n "__fish_seen_subcommand_from completions; and not __fish_seen_subcommand_from bash zsh fish powershell" -f -a "bash zsh fish powershell" -d "Target shell"
 complete -c laconic-check -n "__fish_seen_subcommand_from instructions; and not __fish_seen_subcommand_from config rules" -f -a "config rules" -d "Topic"
@@ -304,6 +328,24 @@ fn powershell(rules: &[&str]) -> String {
             [System.Management.Automation.CompletionResult]::new('--strict', '--strict', [System.Management.Automation.CompletionResultType]::ParameterName, 'Fail on added items as well as dropped items')
             [System.Management.Automation.CompletionResult]::new('--loose', '--loose', [System.Management.Automation.CompletionResultType]::ParameterName, 'List lost hedge or frequency words to check')
         )
+    }} elseif ($subcommand -eq 'diff') {{
+        $end = if ($wordToComplete -and $tokens[-1] -eq $wordToComplete) {{ $tokens.Count - 2 }} else {{ $tokens.Count - 1 }}
+        $afterDd = $end -ge 2 -and ($tokens[2..$end] -contains '--')
+        if (-not $afterDd) {{
+            if ($wordToComplete -like '--receipt=*') {{
+                $candidates = @('--receipt=markdown', '--receipt=json') | ForEach-Object {{
+                    [System.Management.Automation.CompletionResult]::new($_, $_, [System.Management.Automation.CompletionResultType]::ParameterName, 'Print a preservation receipt')
+                }}
+            }} elseif ($prev -eq '--receipt') {{
+                $candidates = @('markdown', 'json') | ForEach-Object {{
+                    [System.Management.Automation.CompletionResult]::new($_, $_, [System.Management.Automation.CompletionResultType]::ParameterValue, 'Receipt format')
+                }}
+            }} elseif ($wordToComplete -like '-*') {{
+                $candidates = @(
+                    [System.Management.Automation.CompletionResult]::new('--receipt', '--receipt', [System.Management.Automation.CompletionResultType]::ParameterName, 'Print a preservation receipt (markdown default, or json)')
+                )
+            }}
+        }}
     }} elseif ($subcommand -eq 'completions') {{
         if ($tokens.Count -eq 2 -or ($tokens.Count -eq 3 -and $wordToComplete)) {{
             $candidates = @(
@@ -368,6 +410,7 @@ mod tests {
             "config",
             "strict",
             "loose",
+            "receipt",
             "help",
             "version",
         ];

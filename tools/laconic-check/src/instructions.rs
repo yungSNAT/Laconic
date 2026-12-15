@@ -30,9 +30,10 @@ Check prose:
   laconic-check preserve <original> <edited>
                                        fail when an edit dropped a number, date, name, quotation,
                                        URL, inline code or a word such as 'not' or 'must'
-  laconic-check diff <original> <edited>
+  laconic-check diff [--receipt[=markdown|json]] <original> <edited>
                                        show the edit hunks and mark each that dropped or added
-                                       such an item (exit 1 when a hunk or item is marked)
+                                       such an item, or print a structured receipt (exit 1 when
+                                       a hunk or item is marked)
 
 Read a finding: it is a reason to look, not proof of a defect. A finding whose message
 contains '(advisory)', or whose `advisory` field is true with --json, never fails lint;

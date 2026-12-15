@@ -8,6 +8,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### `laconic-check`: added
 
+- `diff --receipt[=markdown|json]` prints a preservation receipt with file names, summary counts (`hunks`, `marked`, `unplaced`) and 1-based original and edited line spans for every dropped, changed or added protected item, matching `diff`'s hunk order and exit status, with shell completions for bash, zsh, fish and PowerShell (#300).
 - `possible-typo`, an opt-in advisory rule, flags a lower-case word of 5 or more letters, used once, that is not in SCOWL's Australian English dictionary but becomes exactly one word in it when a dropped letter is restored or 2 swapped letters are put back ('ledgrs', 'amphibius'). Names, US spellings, compounds and known words with an ending added pass. It flags 3 of the 75 held-out human news articles, 2 of them for real typos, and adds about 450 KB to the binary for the dictionary. Turn it on with `--only possible-typo` or a project file.
 ### Plugin: added
 

@@ -11,7 +11,32 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+use crate::mcp::{self, Json};
 use crate::preserve::{added, changed, missing};
+
+/// Output format for `laconic-check diff --receipt`.
+#[derive(Clone, Copy)]
+pub enum ReceiptFormat {
+    Markdown,
+    Json,
+}
+
+/// One changed, dropped or added protected item recorded in a preservation receipt.
+pub struct ReceiptItem {
+    pub verb: &'static str,
+    pub kind: &'static str,
+    pub item: String,
+    pub original_lines: Option<(usize, usize)>,
+    pub edited_lines: Option<(usize, usize)>,
+}
+
+/// Structured preservation receipt for a pair of texts.
+pub struct Receipt {
+    pub hunks: usize,
+    pub marked: usize,
+    pub unplaced: usize,
+    pub items: Vec<ReceiptItem>,
+}
 
 /// What `diff` prints, and how many hunks or items it marked.
 pub struct Report {
@@ -21,12 +46,21 @@ pub struct Report {
 
 /// A hunk: original lines `a.0..a.1` became edited lines `b.0..b.1`.
 type Hunk = ((usize, usize), (usize, usize));
+type Entry = (&'static str, &'static str, String);
 
 /// The most edits (deleted plus inserted lines) the line matching searches for; beyond it the
 /// lines between the shared head and tail form one hunk, which still marks correctly.
 const MAX_EDITS: usize = 1000;
 
-pub fn report(original: &str, edited: &str) -> Report {
+struct Analysis<'a> {
+    ka: Vec<&'a str>,
+    kb: Vec<&'a str>,
+    hunks: Vec<(Hunk, Vec<Entry>)>,
+    unplaced: Vec<Entry>,
+    marked_hunks: usize,
+}
+
+fn analyse<'a>(original: &'a str, edited: &'a str) -> Analysis<'a> {
     // Raw lines keep their line ends, so a hunk applied alone rebuilds the text exactly; they are
     // compared without them, so a change of line end alone is no hunk.
     let (a, b): (Vec<&str>, Vec<&str>) = (
@@ -37,23 +71,17 @@ pub fn report(original: &str, edited: &str) -> Report {
         a.iter().map(|l| l.trim_end_matches(['\r', '\n'])).collect(),
         b.iter().map(|l| l.trim_end_matches(['\r', '\n'])).collect(),
     );
-    let hunks = hunks(&ka, &kb);
-    let global: Vec<String> = labels("dropped", missing(original, edited))
-        .chain(labels("changed", changed(original, edited)))
-        .chain(labels("added", added(original, edited)))
+    let raw_hunks = hunks(&ka, &kb);
+    let global: Vec<Entry> = entries("dropped", missing(original, edited))
+        .chain(entries("changed", changed(original, edited)))
+        .chain(entries("added", added(original, edited)))
         .collect();
-    // A change of line end alone is no hunk but can still change an item, such as a fenced block.
-    if hunks.is_empty() && global.is_empty() {
-        return Report {
-            lines: vec!["No changes.".to_string()],
-            marked: 0,
-        };
-    }
-    let wanted: HashSet<&str> = global.iter().map(|l| key(l)).collect();
+    let wanted: HashSet<String> = global.iter().map(entry_key).collect();
     let mut placed = HashSet::new();
-    let (mut lines, mut marked) = (Vec::new(), 0);
-    for &((a0, a1), (b0, b1)) in &hunks {
-        let found: Vec<String> = if global.is_empty() {
+    let mut placed_hunks = Vec::with_capacity(raw_hunks.len());
+    let mut marked_hunks = 0;
+    for &hunk @ ((a0, a1), (b0, b1)) in &raw_hunks {
+        let found: Vec<Entry> = if global.is_empty() {
             Vec::new()
         } else {
             let mut text = a[..a0].concat();
@@ -62,47 +90,239 @@ pub fn report(original: &str, edited: &str) -> Report {
                 text.push('\n');
             }
             text.extend(b[b0..b1].iter().chain(&a[a1..]).copied());
-            labels("dropped", missing(original, &text))
-                .chain(labels("changed", changed(original, &text)))
-                .chain(labels("added", added(original, &text)))
-                .filter(|l| wanted.contains(key(l)))
+            entries("dropped", missing(original, &text))
+                .chain(entries("changed", changed(original, &text)))
+                .chain(entries("added", added(original, &text)))
+                .filter(|e| wanted.contains(&entry_key(e)))
                 .collect()
         };
-        placed.extend(found.iter().map(|l| key(l).to_string()));
+        if !found.is_empty() {
+            marked_hunks += 1;
+        }
+        placed.extend(found.iter().map(entry_key));
+        placed_hunks.push((hunk, found));
+    }
+    let unplaced = global
+        .into_iter()
+        .filter(|e| !placed.contains(&entry_key(e)))
+        .collect();
+    Analysis {
+        ka,
+        kb,
+        hunks: placed_hunks,
+        unplaced,
+        marked_hunks,
+    }
+}
+
+pub fn report(original: &str, edited: &str) -> Report {
+    let analysis = analyse(original, edited);
+    // A change of line end alone is no hunk but can still change an item, such as a fenced block.
+    if analysis.hunks.is_empty() && analysis.unplaced.is_empty() {
+        return Report {
+            lines: vec!["No changes.".to_string()],
+            marked: 0,
+        };
+    }
+    let mut lines = Vec::new();
+    for &(((a0, a1), (b0, b1)), ref found) in &analysis.hunks {
         let range =
             |(from, to): (usize, usize)| format!("{},{}", from + usize::from(to > from), to - from);
         let header = format!("@@ -{} +{} @@", range((a0, a1)), range((b0, b1)));
         if found.is_empty() {
             lines.push(header);
         } else {
-            marked += 1;
-            lines.push(format!("! {header} {}", one_line(&found.join("; "))));
+            let joined = found.iter().map(entry_label).collect::<Vec<_>>().join("; ");
+            lines.push(format!("! {header} {}", one_line(&joined)));
         }
-        lines.extend(ka[a0..a1].iter().map(|l| format!("- {l}")));
-        lines.extend(kb[b0..b1].iter().map(|l| format!("+ {l}")));
+        lines.extend(analysis.ka[a0..a1].iter().map(|l| format!("- {l}")));
+        lines.extend(analysis.kb[b0..b1].iter().map(|l| format!("+ {l}")));
     }
-    let unplaced: Vec<&String> = global.iter().filter(|l| !placed.contains(key(l))).collect();
-    lines.extend(unplaced.iter().map(|l| format!("! {}", one_line(l))));
-    let n = hunks.len();
+    lines.extend(
+        analysis
+            .unplaced
+            .iter()
+            .map(|e| format!("! {}", one_line(&entry_label(e)))),
+    );
+    let n = analysis.hunks.len();
     lines.push(format!(
-        "{n} hunk{}, {marked} marked, {} unplaced.",
+        "{n} hunk{}, {} marked, {} unplaced.",
         if n == 1 { "" } else { "s" },
-        unplaced.len()
+        analysis.marked_hunks,
+        analysis.unplaced.len()
     ));
     Report {
         lines,
-        marked: marked + unplaced.len(),
+        marked: analysis.marked_hunks + analysis.unplaced.len(),
     }
 }
 
-/// One `dropped kind: item` label for each item.
-fn labels(
+/// Builds a structured preservation receipt for an original and edited text pair.
+pub fn receipt(original: &str, edited: &str) -> Receipt {
+    let analysis = analyse(original, edited);
+    let span = |(from, to): (usize, usize)| (to > from).then_some((from + 1, to));
+    let mut items = Vec::new();
+    for ((a_range, b_range), found) in analysis.hunks.iter() {
+        let orig = span(*a_range);
+        let edit = span(*b_range);
+        for (verb, kind, item) in found {
+            items.push(ReceiptItem {
+                verb,
+                kind,
+                item: item.clone(),
+                original_lines: orig,
+                edited_lines: edit,
+            });
+        }
+    }
+    for (verb, kind, item) in &analysis.unplaced {
+        items.push(ReceiptItem {
+            verb,
+            kind,
+            item: item.clone(),
+            original_lines: None,
+            edited_lines: None,
+        });
+    }
+    Receipt {
+        hunks: analysis.hunks.len(),
+        marked: analysis.marked_hunks,
+        unplaced: analysis.unplaced.len(),
+        items,
+    }
+}
+
+impl Receipt {
+    /// Renders the receipt in the requested format.
+    pub fn format(&self, format: ReceiptFormat, original_path: &str, edited_path: &str) -> String {
+        match format {
+            ReceiptFormat::Markdown => self.to_markdown(original_path, edited_path),
+            ReceiptFormat::Json => self.to_json(original_path, edited_path),
+        }
+    }
+
+    fn to_markdown(&self, original_path: &str, edited_path: &str) -> String {
+        let mut out = format!(
+            "# Preservation receipt\n\n- Original: {}\n- Edited: {}\n- Summary: {} hunk{}, {} marked, {} unplaced\n",
+            md_code(original_path, false),
+            md_code(edited_path, false),
+            self.hunks,
+            if self.hunks == 1 { "" } else { "s" },
+            self.marked,
+            self.unplaced
+        );
+        if self.items.is_empty() {
+            out.push_str("\nNo protected items changed.\n");
+            return out;
+        }
+        out.push_str(
+            "\n| Change | Kind | Item | Original | Edited |\n| --- | --- | --- | --- | --- |\n",
+        );
+        for item in &self.items {
+            out.push_str(&format!(
+                "| {} | {} | {} | {} | {} |\n",
+                item.verb,
+                item.kind,
+                md_code(&item.item, true),
+                fmt_span(item.original_lines),
+                fmt_span(item.edited_lines)
+            ));
+        }
+        out
+    }
+
+    fn to_json(&self, original_path: &str, edited_path: &str) -> String {
+        let span_json = |s: Option<(usize, usize)>| match s {
+            Some((from, to)) => Json::Array(vec![
+                Json::Number(from.to_string()),
+                Json::Number(to.to_string()),
+            ]),
+            None => Json::Null,
+        };
+        let items: Vec<Json> = self
+            .items
+            .iter()
+            .map(|i| {
+                mcp::object(vec![
+                    ("change", mcp::text(i.verb)),
+                    ("kind", mcp::text(i.kind)),
+                    ("item", mcp::text(&i.item)),
+                    ("original_lines", span_json(i.original_lines)),
+                    ("edited_lines", span_json(i.edited_lines)),
+                    (
+                        "unplaced",
+                        Json::Bool(i.original_lines.is_none() && i.edited_lines.is_none()),
+                    ),
+                ])
+            })
+            .collect();
+        let doc = mcp::object(vec![
+            ("original", mcp::text(original_path)),
+            ("edited", mcp::text(edited_path)),
+            (
+                "summary",
+                mcp::object(vec![
+                    ("hunks", Json::Number(self.hunks.to_string())),
+                    ("marked", Json::Number(self.marked.to_string())),
+                    ("unplaced", Json::Number(self.unplaced.to_string())),
+                ]),
+            ),
+            ("items", Json::Array(items)),
+        ]);
+        mcp::to_string(&doc)
+    }
+}
+
+/// Wraps `text` in a CommonMark inline code span after reversibly escaping backslashes,
+/// carriage returns and newlines (and pipes when `table_cell` is true).
+fn md_code(text: &str, table_cell: bool) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '\\' => escaped.push_str("\\\\"),
+            '\r' => escaped.push_str("\\r"),
+            '\n' => escaped.push_str("\\n"),
+            '|' if table_cell => escaped.push_str("\\|"),
+            _ => escaped.push(ch),
+        }
+    }
+    let (mut max_ticks, mut run) = (0usize, 0usize);
+    for ch in escaped.chars() {
+        if ch == '`' {
+            run += 1;
+            max_ticks = max_ticks.max(run);
+        } else {
+            run = 0;
+        }
+    }
+    let fence = "`".repeat(max_ticks + 1);
+    if max_ticks > 0 || escaped.starts_with(' ') || escaped.ends_with(' ') {
+        format!("{fence} {escaped} {fence}")
+    } else {
+        format!("{fence}{escaped}{fence}")
+    }
+}
+
+fn fmt_span(span: Option<(usize, usize)>) -> String {
+    match span {
+        None => "-".into(),
+        Some((s, e)) if s == e => format!("L{s}"),
+        Some((s, e)) => format!("L{s}-L{e}"),
+    }
+}
+
+/// Structured `(verb, kind, item)` entries for each changed protected item.
+fn entries(
     verb: &'static str,
     items: BTreeMap<&'static str, Vec<String>>,
-) -> impl Iterator<Item = String> {
+) -> impl Iterator<Item = Entry> {
     items
         .into_iter()
-        .flat_map(move |(kind, list)| list.into_iter().map(move |i| format!("{verb} {kind}: {i}")))
+        .flat_map(move |(kind, list)| list.into_iter().map(move |i| (verb, kind, i)))
+}
+
+fn entry_label((verb, kind, item): &Entry) -> String {
+    format!("{verb} {kind}: {item}")
 }
 
 /// An item that spans lines, such as a fenced block, written on one line.
@@ -111,12 +331,14 @@ fn one_line(text: &str) -> String {
 }
 
 /// A label without a meaning word's counts, which differ between a hunk and the whole pair.
-fn key(label: &str) -> &str {
-    if label.starts_with("dropped meaning word: ") || label.starts_with("added meaning word: ") {
-        label.rsplit_once(" (").map_or(label, |(word, _)| word)
+fn entry_key((verb, kind, item): &Entry) -> String {
+    let body = if *kind == "meaning word" && (*verb == "dropped" || *verb == "added") {
+        item.rsplit_once(" (")
+            .map_or(item.as_str(), |(word, _)| word)
     } else {
-        label
-    }
+        item.as_str()
+    };
+    format!("{verb} {kind}: {body}")
 }
 
 /// Runs of changed lines between the shared head and tail.

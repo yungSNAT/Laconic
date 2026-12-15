@@ -325,41 +325,32 @@ fn ends_in_colon(token: &str) -> bool {
 fn leading_label_end(tokens: &[&str], first: usize) -> usize {
     let mut end = first;
     let mut open = None;
-    let (mut prose, mut note) = (false, None);
-    let prose_word = |token: &&str| {
-        let word = token.trim_matches(|c: char| !c.is_alphanumeric());
-        word.starts_with(char::is_lowercase) && !JOINS.contains(&word)
-    };
+    let (mut label_word, mut prose, mut depth) = (false, false, 0usize);
     for (i, token) in tokens.iter().enumerate().skip(first) {
         let Some(mark) = open.or_else(|| token.chars().next().filter(|c| matches!(c, '*' | '_')))
         else {
             break;
         };
         let word = token.trim_start_matches(mark);
-        if word.starts_with('(') {
-            note.get_or_insert(i);
-        }
-        // Ignore a label annotation such as '(under review)'. Once a run of
-        // capitalised words appears inside it, check that clause as prose.
-        if let Some(start) = note {
-            if i > start
-                && tokens[i - 1..=i].iter().all(|t| {
-                    t.trim_start_matches(|c: char| !c.is_alphanumeric())
-                        .starts_with(char::is_uppercase)
-                })
-            {
-                prose |= tokens[start..=i].iter().any(prose_word);
-                note = None;
-            } else if word.contains(')') {
-                note = None;
+        // Look for label words outside balanced notes, which can contain names
+        // and notes of their own. A parenthesised sentence alone has no label.
+        if depth != 0 || word.starts_with('(') {
+            for c in word.chars() {
+                match c {
+                    '(' => depth += 1,
+                    ')' => depth = depth.saturating_sub(1),
+                    _ => {}
+                }
             }
         } else {
-            prose |= prose_word(token);
+            let visible = word.trim_matches(|c: char| !c.is_alphanumeric());
+            label_word |= visible.starts_with(char::is_uppercase);
+            prose |= visible.starts_with(char::is_lowercase) && !JOINS.contains(&visible);
         }
         let tail = super::without_notes(word.trim_end_matches(['.', ',', ';', ':', '!', '?']));
         if tail.ends_with(mark) {
             // A colon explicitly marks the whole span as a label.
-            if (!prose && note.is_none()) || ends_in_colon(token) {
+            if (label_word && !prose && depth == 0) || ends_in_colon(token) {
                 end = i + 1;
             }
             open = None;
@@ -1387,7 +1378,12 @@ mod tests {
 
     #[test]
     fn a_styled_label_can_span_several_runs_or_a_link() {
-        for note in ["(draft)", "(under review)"] {
+        for note in [
+            "(draft)",
+            "(under review)",
+            "(for NSW Office)",
+            "(under review (draft) until further notice)",
+        ] {
             let label =
                 |state: &str| format!("**{note} Kauri Lane({state})** - update the address.");
             assert!(changed(&label("NSW"), &label("Vic")).is_empty());

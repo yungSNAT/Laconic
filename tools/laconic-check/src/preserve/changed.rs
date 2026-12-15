@@ -693,19 +693,23 @@ impl Pairing {
         // A sentence can move and gain formatting at once. Reserve all
         // matches that keep the branches before looking for changed ones.
         for (e, fixed) in edited.iter().zip(&mut exact) {
-            if fixed.is_none()
-                && !e.names.is_empty()
-                && let Some(i) = original.iter().enumerate().position(|(i, o)| {
-                    !taken[i]
-                        && o.wording == e.wording
-                        && o.names
-                            .iter()
-                            .map(|n| (&n.words, &n.qualifier, n.clear))
-                            .eq(e.names.iter().map(|n| (&n.words, &n.qualifier, n.clear)))
-                })
-            {
-                taken[i] = true;
-                *fixed = Some(Some(i));
+            if fixed.is_some() || e.names.is_empty() {
+                continue;
+            }
+            for (i, o) in original.iter().enumerate() {
+                if o.wording == e.wording
+                    && o.names
+                        .iter()
+                        .map(|n| (&n.words, &n.qualifier, n.clear))
+                        .eq(e.names.iter().map(|n| (&n.words, &n.qualifier, n.clear)))
+                {
+                    // A styled copy gets the same treatment as a verbatim one.
+                    *fixed = Some((!taken[i]).then_some(i));
+                    if !taken[i] {
+                        taken[i] = true;
+                        break;
+                    }
+                }
             }
         }
         let pairs = edited
@@ -1383,6 +1387,10 @@ mod tests {
         );
         assert!(changed(branches, &format!("{twice} We paid **Kauri Lane(NSW)**.")).is_empty());
         assert!(changed("We paid Kauri Lane(Vic).", twice).is_empty());
+        let different = "We paid Kauri Lane(NSW) $50. We paid Kauri Lane(Vic) £50.";
+        let styled = "We paid Kauri Lane(Vic) £50. We paid **Kauri Lane(Vic)** £50.";
+        assert!(!changed(different, styled).contains_key("name"));
+        assert!(changed(&different.replace('$', "£"), styled).contains_key("name"));
     }
 
     #[test]

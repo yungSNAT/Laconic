@@ -320,38 +320,50 @@ fn ends_in_colon(token: &str) -> bool {
         .ends_with(':')
 }
 
-/// A leading label can span several runs or style each word separately. Lower-case
-/// prose distinguishes a styled sentence from a label with a parenthetical note.
-fn leading_label_end(tokens: &[&str], first: usize) -> usize {
+/// A leading label can span several runs or style each word separately. Mark
+/// only words in the label, so a nearby parenthesised payment stays in prose.
+fn leading_label(tokens: &[&str], first: usize) -> Vec<bool> {
+    let mut words = vec![false; first];
     let mut end = first;
     let mut open = None;
-    let (mut label_word, mut prose, mut depth) = (false, false, 0usize);
+    let (mut prose, mut depth) = (false, 0usize);
     for (i, token) in tokens.iter().enumerate().skip(first) {
         let Some(mark) = open.or_else(|| token.chars().next().filter(|c| matches!(c, '*' | '_')))
         else {
             break;
         };
         let word = token.trim_start_matches(mark);
-        // Look for label words outside balanced notes, which can contain names
-        // and notes of their own. A parenthesised sentence alone has no label.
+        // A note may contain nested parentheses. Keep any prose after its
+        // closing parenthesis, even when a dash joins it to the next word.
+        let mut outside = word;
         if depth != 0 || word.starts_with('(') {
-            for c in word.chars() {
+            outside = "";
+            for (j, c) in word.char_indices() {
                 match c {
                     '(' => depth += 1,
-                    ')' => depth = depth.saturating_sub(1),
+                    ')' => depth -= 1,
                     _ => {}
                 }
+                if depth == 0 {
+                    outside = &word[j + c.len_utf8()..];
+                    if !outside.starts_with('(') {
+                        break;
+                    }
+                    outside = "";
+                }
             }
-        } else {
-            let visible = word.trim_matches(|c: char| !c.is_alphanumeric());
-            label_word |= visible.starts_with(char::is_uppercase);
-            prose |= visible.starts_with(char::is_lowercase) && !JOINS.contains(&visible);
         }
+        let visible = outside.trim_matches(|c: char| !c.is_alphanumeric());
+        words.push(!visible.is_empty());
+        prose |= visible.starts_with(char::is_lowercase) && !JOINS.contains(&visible);
         let tail = super::without_notes(word.trim_end_matches(['.', ',', ';', ':', '!', '?']));
         if tail.ends_with(mark) {
             // A colon explicitly marks the whole span as a label.
-            if (label_word && !prose && depth == 0) || ends_in_colon(token) {
+            if (!prose && depth == 0) || ends_in_colon(token) {
                 end = i + 1;
+            }
+            if word.trim_end_matches(mark).ends_with(['.', '!', '?']) {
+                break;
             }
             open = None;
         } else if word.contains("*(") || word.contains("_(") {
@@ -361,7 +373,8 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
             open = Some(mark);
         }
     }
-    end
+    words.truncate(end);
+    words
 }
 
 /// The names in a plain (markup-unwrapped) sentence: runs of capitalised words that are not
@@ -371,7 +384,7 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
 fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
     let tokens: Vec<_> = sentence.split_whitespace().collect();
     let first = tokens.iter().position(|t| t.contains(char::is_alphabetic));
-    let label_end = leading_label_end(&tokens, first.unwrap_or(0));
+    let label_words = leading_label(&tokens, first.unwrap_or(0));
     let mut out = Vec::new();
     let mut run: Vec<String> = Vec::new();
     let mut after_colon = false;
@@ -380,7 +393,10 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
             let start = end - run.len();
             let initial = Some(start) == first;
             let last = run.len() - 1;
-            let label = after_colon || end <= label_end;
+            let label = after_colon
+                || label_words
+                    .get(start..end)
+                    .is_some_and(|w| w.iter().all(|b| *b));
             let token = tokens[end - 1].trim_start_matches(|c: char| !c.is_alphanumeric());
             let qualifier = super::name_word(token)
                 .strip_prefix(&run[last])
@@ -1328,6 +1344,29 @@ mod tests {
         assert!(changed(&fees("NSW"), &fees("Vic")).contains_key("name"));
         assert!(
             changed("We paid A*STAR Research.", "We paid ASTAR Research.").contains_key("name")
+        );
+    }
+
+    #[test]
+    fn a_label_does_not_cover_a_nearby_payment() {
+        for line in [
+            "**Approved.** **(We paid Kauri Lane(NSW) today.)**",
+            "**(We paid Kauri Lane(NSW)) Monday.**",
+            "**(as agreed)—pay Kauri Lane(NSW).**",
+            "**(as agreed)(in May)—pay Kauri Lane(NSW).**",
+            "**Fees (we paid Kauri Lane(NSW)) Monday.**",
+        ] {
+            assert!(
+                changed(line, &line.replace("NSW", "Vic")).contains_key("name"),
+                "{line}"
+            );
+        }
+        assert!(
+            changed(
+                "**(We paid Kauri Lane) Monday.**",
+                "**(We paid Totara Row) Monday.**"
+            )
+            .contains_key("name")
         );
     }
 

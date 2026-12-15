@@ -149,6 +149,29 @@ fn unwrap_markup(sentence: &str) -> String {
     let mut brackets: Vec<usize> = Vec::new();
     let mut i = 0;
     while i < chars.len() {
+        // Inside a word, paired stars style letters (N**S**W). Keep lone
+        // stars in names such as A*STAR and whole-word marks for labels.
+        if chars[i] == '*' {
+            let stars = |at: usize| at + chars[at..].iter().take_while(|&&c| c == '*').count();
+            let start = stars(i);
+            let end = start
+                + chars[start..]
+                    .iter()
+                    .take_while(|c| c.is_alphanumeric())
+                    .count();
+            let after = stars(end);
+            if after - end == start - i
+                && (chars[..i].last().is_some_and(|c| c.is_alphanumeric())
+                    || chars.get(after).is_some_and(|c| c.is_alphanumeric()))
+            {
+                out.extend_from_slice(&chars[start..end]);
+                i = after;
+            } else {
+                out.extend_from_slice(&chars[i..start]);
+                i = start;
+            }
+            continue;
+        }
         if chars[i] == '<'
             && let Some((end, mark)) = html_markup_end(&chars, i)
         {
@@ -1485,7 +1508,12 @@ mod tests {
         );
         for styled in [
             "Kauri L<em>an</em>e(NSW)",
+            "Kauri L**an**e(NSW)",
             "Kauri Lane(N<i>S</i>W)",
+            "Kauri Lane(N**S**W)",
+            "Kauri Lane(N*S*W)",
+            "Kauri Lane(**NS**W)",
+            "Kauri Lane(N**SW**)",
             "Kauri Lane(<i>NSW</i>)",
             "Kauri Lane(**NSW**)",
             "Kauri Lane(_NSW_)",

@@ -271,6 +271,17 @@ pub fn names(original: &str, edited: &str) -> Vec<String> {
         .collect()
 }
 
+/// Ignore trailing numeric notes when locating the end of a name or styled label.
+fn without_notes(mut token: &str) -> &str {
+    while let Some((before, note)) = token.strip_suffix(')').and_then(|s| s.rsplit_once('('))
+        && !note.is_empty()
+        && note.bytes().all(|b| b.is_ascii_digit())
+    {
+        token = before;
+    }
+    token
+}
+
 /// Keep a single parenthesised word attached to a name, including its closing mark.
 fn name_word(token: &str) -> &str {
     if let Some((base, tail)) = token.split_once('(')
@@ -285,8 +296,9 @@ fn name_word(token: &str) -> &str {
         let marks = rest
             .strip_prefix("'s")
             .or_else(|| rest.strip_prefix("\u{2019}s"))
-            .unwrap_or(rest);
-        if !marks.contains(char::is_alphanumeric) {
+            .unwrap_or(rest)
+            .trim_end_matches(|c: char| !c.is_alphanumeric() && c != ')');
+        if !without_notes(marks).contains(char::is_alphanumeric) {
             return token.strip_suffix(rest).unwrap_or(token);
         }
     }

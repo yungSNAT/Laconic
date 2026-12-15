@@ -310,7 +310,8 @@ fn bad_arguments_print_diff_usage_and_unreadable_files_exit_2() {
         let out = Command::new(bin).args(args).output().unwrap();
         assert_eq!(out.status.code(), Some(2));
         assert!(
-            String::from_utf8_lossy(&out.stderr).contains("laconic-check diff <original> <edited>")
+            String::from_utf8_lossy(&out.stderr)
+                .contains("laconic-check diff [--receipt[=markdown|json]] <original> <edited>")
         );
     }
     let missing = Command::new(bin)
@@ -345,4 +346,159 @@ fn a_changed_party_marks_its_hunk() {
         ),
         "{out}"
     );
+}
+
+fn diff_with(extra: &[&str], name: &str, original: &str, edited: &str) -> (i32, String, String) {
+    let (o, e) = common::files("laconic-check-diff-rcpt", name, original, edited);
+    let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
+        .arg("diff")
+        .args(extra)
+        .arg(o)
+        .arg(e)
+        .output()
+        .unwrap();
+    (
+        out.status.code().unwrap(),
+        String::from_utf8(out.stdout).unwrap(),
+        String::from_utf8(out.stderr).unwrap(),
+    )
+}
+
+#[test]
+fn receipt_markdown_clean_edit_exits_0() {
+    let (code, out, err) = diff_with(
+        &["--receipt"],
+        "rcpt-clean",
+        "Refund the fee.\n",
+        "Return the fee.\n",
+    );
+    assert_eq!(code, 0, "{err}");
+    assert!(out.starts_with("# Preservation receipt\n"), "{out}");
+    assert!(
+        out.contains("- Summary: 1 hunk, 0 marked, 0 unplaced\n"),
+        "{out}"
+    );
+    assert!(out.ends_with("\nNo protected items changed.\n"), "{out}");
+}
+
+#[test]
+fn receipt_markdown_lists_placed_multiline_and_unplaced_items() {
+    let (code, out, _) = diff_with(
+        &["--receipt=markdown"],
+        "rcpt-md",
+        "5\nkeep\n5\nmid\nalpha\nbeta `a|b`\nend\n",
+        "keep\nmid\nalpha2\nbeta2 `c`\nend\nIt costs 9.\n",
+    );
+    assert_eq!(code, 1);
+    assert!(
+        out.contains("- Summary: 4 hunks, 2 marked, 1 unplaced\n"),
+        "{out}"
+    );
+    assert!(
+        out.contains(
+            "| Change | Kind | Item | Original | Edited |\n| --- | --- | --- | --- | --- |\n"
+        ),
+        "{out}"
+    );
+    assert!(
+        out.contains("| dropped | code | a\\|b | L5-L6 | L3-L4 |\n"),
+        "{out}"
+    );
+    assert!(
+        out.contains("| added | code | c | L5-L6 | L3-L4 |\n"),
+        "{out}"
+    );
+    assert!(out.contains("| added | number | 9 | - | L6 |\n"), "{out}");
+    assert!(out.contains("| dropped | number | 5 | - | - |\n"), "{out}");
+}
+
+#[test]
+fn receipt_markdown_handles_single_line_and_multiline_code_escape() {
+    let (code, out, _) = diff_with(
+        &["--receipt", "markdown"],
+        "rcpt-single",
+        "Fee is $47.\n```sh\r\nrun a\r\n```\r\n",
+        "Fee is $48.\n```sh\nrun b\n```\n",
+    );
+    assert_eq!(code, 1);
+    assert!(
+        out.contains("| dropped | number | $47 | L1 | L1 |\n"),
+        "{out}"
+    );
+    assert!(
+        out.contains("| added | number | $48 | L1 | L1 |\n"),
+        "{out}"
+    );
+    assert!(out.contains("run a"), "{out}");
+}
+
+#[test]
+fn receipt_json_contains_structured_summary_and_spans() {
+    let (code, out, _) = diff_with(
+        &["--receipt=json"],
+        "rcpt-json",
+        "5\nx\n5\nmid\nFee is $47.\nend\n",
+        "x\nmid\nFee is $48.\nend\nIt costs 9.\n",
+    );
+    assert_eq!(code, 1);
+    assert!(out.ends_with('\n'), "{out}");
+    assert!(
+        out.contains("\"summary\":{\"hunks\":4,\"marked\":2,\"unplaced\":1}"),
+        "{out}"
+    );
+    assert!(
+        out.contains("{\"change\":\"dropped\",\"kind\":\"number\",\"item\":\"$47\",\"original_lines\":[5,5],\"edited_lines\":[3,3],\"unplaced\":false}"),
+        "{out}"
+    );
+    assert!(
+        out.contains("{\"change\":\"added\",\"kind\":\"number\",\"item\":\"9\",\"original_lines\":null,\"edited_lines\":[5,5],\"unplaced\":false}"),
+        "{out}"
+    );
+    assert!(
+        out.contains("{\"change\":\"dropped\",\"kind\":\"number\",\"item\":\"5\",\"original_lines\":null,\"edited_lines\":null,\"unplaced\":true}"),
+        "{out}"
+    );
+}
+
+#[test]
+fn receipt_space_json_and_double_dash_and_unknown_format() {
+    let (code, out, _) = diff_with(
+        &["--receipt", "json", "--"],
+        "rcpt-space-json",
+        "Fee is $1.\n",
+        "Fee is $2.\n",
+    );
+    assert_eq!(code, 1);
+    assert!(out.contains("\"item\":\"$1\""), "{out}");
+    assert!(out.contains("\"item\":\"$2\""), "{out}");
+
+    let (code, out, err) = diff_with(
+        &["--receipt=xml"],
+        "rcpt-bad",
+        "Fee is $1.\n",
+        "Fee is $2.\n",
+    );
+    assert_eq!(code, 2);
+    assert!(out.is_empty());
+    assert!(err.contains("unknown receipt format 'xml'"), "{err}");
+}
+
+#[test]
+fn receipt_does_not_consume_filename_named_markdown() {
+    let dir = std::env::temp_dir().join("laconic-check-diff-rcpt-named");
+    let _ = std::fs::create_dir_all(&dir);
+    let a = dir.join("markdown");
+    let b = dir.join("edited.md");
+    std::fs::write(&a, "Fee is $1.\n").unwrap();
+    std::fs::write(&b, "Fee is $1.\n").unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
+        .current_dir(&dir)
+        .args(["diff", "--receipt", "markdown", "edited.md"])
+        .output()
+        .unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(out.status.code(), Some(0));
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(stdout.contains("- Original: `markdown`\n"), "{stdout}");
+    assert!(stdout.contains("No protected items changed.\n"), "{stdout}");
 }

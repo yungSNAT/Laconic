@@ -29,7 +29,7 @@ fn usage_text() -> String {
         .map(|r| r.name)
         .collect();
     format!(
-        "usage:\n  laconic-check lint [options] <file.md | ->...\n  laconic-check preserve [--strict] [--loose] <original> <edited>\n  laconic-check diff <original> <edited>\n  laconic-check mcp\n  laconic-check lsp\n  laconic-check hook\n  laconic-check completions <bash|zsh|fish|powershell>\n  laconic-check instructions [config|rules]\n\n\
+        "usage:\n  laconic-check lint [options] <file.md | ->...\n  laconic-check preserve [--strict] [--loose] <original> <edited>\n  laconic-check diff [--receipt[=markdown|json]] <original> <edited>\n  laconic-check mcp\n  laconic-check lsp\n  laconic-check hook\n  laconic-check completions <bash|zsh|fish|powershell>\n  laconic-check instructions [config|rules]\n\n\
          lint options:\n  \
            --format <name>     output format: text (default), json or sarif\n  \
            --json              print one JSON document instead of a line a finding\n  \
@@ -55,8 +55,10 @@ fn usage_text() -> String {
          fails on.\n\
          A clean result does not check meaning.\n\
          diff prints the edit hunks of 2 texts by line and marks each that holds an item preserve\n\
-         reports dropped or added; it exits 1 when a hunk or item is marked, so it is stricter than preserve\n\
-         without --strict, which ignores additions. A moved line shows as a deletion and an insertion.\n\
+         reports dropped or added; with --receipt (markdown by default, or json) it prints a\n\
+         structured preservation receipt with file names and line spans. It exits 1 when a hunk\n\
+         or item is marked, so it is stricter than preserve without --strict, which ignores\n\
+         additions. A moved line shows as a deletion and an insertion.\n\
          mcp serves lint and preserve as MCP tools over standard input and output; its\n\
          lint applies the laconic.toml or .laconic-check file in the directory it runs in.\n\
          lsp is a language server over standard input and output: it publishes lint's\n\
@@ -404,18 +406,65 @@ fn main() -> ExitCode {
             }
         }
         Some("diff") => {
-            let [original, edited] = &args[1..] else {
+            let (mut receipt_fmt, mut options, mut files) = (None, true, Vec::new());
+            let mut rest = args[1..].iter().peekable();
+            while let Some(arg) = rest.next() {
+                if options && arg == "--" {
+                    options = false;
+                } else if options && arg == "--receipt" {
+                    let has_extra = files.len() + rest.len() > 2;
+                    let fmt = match rest.peek().filter(|_| has_extra).map(|s| s.as_str()) {
+                        Some("markdown") => {
+                            rest.next();
+                            diff::ReceiptFormat::Markdown
+                        }
+                        Some("json") => {
+                            rest.next();
+                            diff::ReceiptFormat::Json
+                        }
+                        _ => diff::ReceiptFormat::Markdown,
+                    };
+                    receipt_fmt = Some(fmt);
+                } else if let Some(val) = options.then(|| arg.strip_prefix("--receipt=")).flatten()
+                {
+                    receipt_fmt = match val {
+                        "markdown" => Some(diff::ReceiptFormat::Markdown),
+                        "json" => Some(diff::ReceiptFormat::Json),
+                        _ => {
+                            eprintln!(
+                                "laconic-check: unknown receipt format '{val}'; expected markdown or json"
+                            );
+                            return ExitCode::from(2);
+                        }
+                    };
+                } else {
+                    files.push(arg);
+                }
+            }
+            let [original_path, edited_path] = files[..] else {
                 return usage();
             };
-            let (original, edited) = match read_pair(original, edited) {
+            let (original, edited) = match read_pair(original_path, edited_path) {
                 Ok(pair) => pair,
                 Err(code) => return code,
             };
-            let report = diff::report(&original, &edited);
-            for line in &report.lines {
-                println!("{line}");
-            }
-            if report.marked > 0 {
+            let marked = if let Some(fmt) = receipt_fmt {
+                let r = diff::receipt(&original, &edited);
+                let formatted = r.format(fmt, original_path, edited_path);
+                if matches!(fmt, diff::ReceiptFormat::Json) {
+                    println!("{formatted}");
+                } else {
+                    print!("{formatted}");
+                }
+                r.marked + r.unplaced
+            } else {
+                let report = diff::report(&original, &edited);
+                for line in &report.lines {
+                    println!("{line}");
+                }
+                report.marked
+            };
+            if marked > 0 {
                 ExitCode::from(1)
             } else {
                 ExitCode::SUCCESS

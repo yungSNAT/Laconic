@@ -91,7 +91,15 @@ fn bash(rules: &[&str]) -> String {
             fi
             ;;
         diff)
-            COMPREPLY=( $(compgen -f -- "$cur") )
+            if [[ "$prev" == "--receipt" ]]; then
+                COMPREPLY=( $(compgen -W "markdown json" -- "$cur") )
+                return
+            fi
+            if [[ "$cur" == -* ]]; then
+                COMPREPLY=( $(compgen -W "--receipt" -- "$cur") )
+            else
+                COMPREPLY=( $(compgen -f -- "$cur") )
+            fi
             ;;
         completions)
             if [[ $COMP_CWORD -eq 2 ]]; then
@@ -168,6 +176,7 @@ _laconic-check() {{
                     ;;
                 diff)
                     _arguments \
+                        '--receipt=-[Print a structured preservation receipt]:format:(markdown json)' \
                         '1:original:_files' \
                         '2:edited:_files'
                     ;;
@@ -224,6 +233,8 @@ complete -c laconic-check -n "__fish_seen_subcommand_from lint" -l config -r -F 
 
 complete -c laconic-check -n "__fish_seen_subcommand_from preserve" -l strict -d "Fail on added items as well as dropped items"
 complete -c laconic-check -n "__fish_seen_subcommand_from preserve" -l loose -d "List lost hedge or frequency words to check"
+
+complete -c laconic-check -n "__fish_seen_subcommand_from diff" -l receipt -f -a "markdown json" -d "Print a structured preservation receipt"
 
 complete -c laconic-check -n "__fish_seen_subcommand_from completions; and not __fish_seen_subcommand_from bash zsh fish powershell" -f -a "bash zsh fish powershell" -d "Target shell"
 complete -c laconic-check -n "__fish_seen_subcommand_from instructions; and not __fish_seen_subcommand_from config rules" -f -a "config rules" -d "Topic"
@@ -304,6 +315,16 @@ fn powershell(rules: &[&str]) -> String {
             [System.Management.Automation.CompletionResult]::new('--strict', '--strict', [System.Management.Automation.CompletionResultType]::ParameterName, 'Fail on added items as well as dropped items')
             [System.Management.Automation.CompletionResult]::new('--loose', '--loose', [System.Management.Automation.CompletionResultType]::ParameterName, 'List lost hedge or frequency words to check')
         )
+    }} elseif ($subcommand -eq 'diff') {{
+        if ($prev -eq '--receipt') {{
+            $candidates = @('markdown', 'json') | ForEach-Object {{
+                [System.Management.Automation.CompletionResult]::new($_, $_, [System.Management.Automation.CompletionResultType]::ParameterValue, 'Receipt format')
+            }}
+        }} elseif ($wordToComplete -like '-*') {{
+            $candidates = @(
+                [System.Management.Automation.CompletionResult]::new('--receipt', '--receipt', [System.Management.Automation.CompletionResultType]::ParameterName, 'Print a structured preservation receipt (markdown or json)')
+            )
+        }}
     }} elseif ($subcommand -eq 'completions') {{
         if ($tokens.Count -eq 2 -or ($tokens.Count -eq 3 -and $wordToComplete)) {{
             $candidates = @(
@@ -368,6 +389,7 @@ mod tests {
             "config",
             "strict",
             "loose",
+            "receipt",
             "help",
             "version",
         ];

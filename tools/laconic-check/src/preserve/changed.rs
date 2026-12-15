@@ -325,7 +325,8 @@ fn ends_in_colon(token: &str) -> bool {
 fn leading_label_end(tokens: &[&str], first: usize) -> usize {
     let mut end = first;
     let mut open = None;
-    let mut annotated = false;
+    let mut note_prose = false;
+    let prose_word = |s: &str| s.starts_with(char::is_lowercase) && !JOINS.contains(&s);
     let (mut label_word, mut prose, mut depth) = (false, false, 0usize);
     for (i, token) in tokens.iter().enumerate().skip(first) {
         let Some(mark) = open.or_else(|| token.chars().next().filter(|c| matches!(c, '*' | '_')))
@@ -337,7 +338,6 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
         // closing parenthesis, even when a dash joins it to the next word.
         let mut outside = word;
         if depth != 0 || word.starts_with('(') {
-            annotated = true;
             outside = "";
             for (j, c) in word.char_indices() {
                 match c {
@@ -353,10 +353,15 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
                     outside = "";
                 }
             }
+            // An interior lower-case word suggests prose. At either edge
+            // recognise payment verbs too, as in '(Kauri Lane paid.)'.
+            let inner = word.trim_matches(|c: char| !c.is_alphanumeric());
+            note_prose |= (depth != 0 && prose_word(word))
+                || payment_action(&inner.to_ascii_lowercase()).is_some();
         }
         let visible = outside.trim_matches(|c: char| !c.is_alphanumeric());
         label_word |= visible.starts_with(char::is_uppercase);
-        prose |= visible.starts_with(char::is_lowercase) && !JOINS.contains(&visible);
+        prose |= prose_word(visible);
         let tail = super::without_notes(word.trim_end_matches(['.', ',', ';', ':', '!', '?']));
         if tail.ends_with(mark) {
             if ends_in_colon(token) {
@@ -365,16 +370,11 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
             let stop = tail
                 .trim_end_matches(|c: char| !c.is_alphanumeric() && !matches!(c, '.' | '!' | '?'))
                 .ends_with(['.', '!', '?']);
-            // A single word can introduce a caption ('Fig.'). A full stop in
-            // a closing note ('etc.)') belongs to the note. A sentence after
-            // the note ('(We paid Kauri Lane) Monday.') is still prose.
+            // A single word can introduce a caption ('Fig.'). A punctuated
+            // clause in a note is prose, unlike a list ending in 'etc.'.
             if stop && i == first {
                 label_word = false;
-            } else if label_word
-                && !prose
-                && depth == 0
-                && (!stop || !annotated || visible.is_empty())
-            {
+            } else if label_word && !prose && depth == 0 && !(stop && note_prose) {
                 end = i + 1;
             }
             if stop && i > first {
@@ -779,13 +779,17 @@ fn payment_parties<'a>(before: &[&'a str]) -> Option<(&'a str, &'a str, &'a str)
         _ => return None,
     };
     let name = |s: &str| capitalised_name(s) && s.chars().all(char::is_alphabetic);
-    let action = match action {
-        "pay" | "pays" | "paid" => "pay",
-        "owe" | "owes" | "owed" => "owe",
-        "refund" | "refunds" | "refunded" => "refund",
-        _ => return None,
-    };
+    let action = payment_action(action)?;
     (from != to && name(from) && name(to)).then_some((from, action, to))
+}
+
+fn payment_action(word: &str) -> Option<&'static str> {
+    match word {
+        "pay" | "pays" | "paid" => Some("pay"),
+        "owe" | "owes" | "owed" => Some("owe"),
+        "refund" | "refunds" | "refunded" => Some("refund"),
+        _ => None,
+    }
 }
 
 fn payment_year(word: &str) -> Option<&str> {
@@ -1366,6 +1370,10 @@ mod tests {
             "**(We paid Kauri Lane(NSW).)** **Receipt:** see below.",
             "**“We paid Kauri Lane(NSW) today.”** **Receipt:** see below.",
             "**We paid Kauri Lane(NSW) today.**(1) **Receipt:** see below.",
+            "**Payment Details (We paid Kauri Lane(NSW) today.)**",
+            "**Payment Details (Kauri Lane(NSW) paid.)**",
+            "**Payment Details (Pay Kauri Lane(NSW).)**",
+            "**Payment Details (We met Kauri Lane(NSW).)**",
             "**(We paid Kauri Lane(NSW)) Monday.**",
             "**(as agreed)—pay Kauri Lane(NSW).**",
             "**(as agreed)(in May)—pay Kauri Lane(NSW).**",

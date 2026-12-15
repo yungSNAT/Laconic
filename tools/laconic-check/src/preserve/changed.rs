@@ -321,10 +321,11 @@ fn ends_in_colon(token: &str) -> bool {
 }
 
 /// A leading label may style each word separately. A colon confirms a caption.
-/// Otherwise require title words outside any notes and no sentence ending.
+/// Otherwise look for title words outside notes and stop at a sentence end.
 fn leading_label_end(tokens: &[&str], first: usize) -> usize {
     let mut end = first;
     let mut open = None;
+    let mut annotated = false;
     let (mut label_word, mut prose, mut depth) = (false, false, 0usize);
     for (i, token) in tokens.iter().enumerate().skip(first) {
         let Some(mark) = open.or_else(|| token.chars().next().filter(|c| matches!(c, '*' | '_')))
@@ -336,6 +337,7 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
         // closing parenthesis, even when a dash joins it to the next word.
         let mut outside = word;
         if depth != 0 || word.starts_with('(') {
+            annotated = true;
             outside = "";
             for (j, c) in word.char_indices() {
                 match c {
@@ -360,19 +362,23 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
             if ends_in_colon(token) {
                 return i + 1;
             }
-            if word
-                .trim_end_matches(mark)
-                .trim_end_matches(')')
-                .ends_with(['.', '!', '?'])
-            {
-                // A single word can introduce a caption ('Fig.'). A later
-                // colon must never turn a completed sentence into a label.
-                if i > first {
-                    break;
-                }
+            let stop = tail
+                .trim_end_matches(|c: char| !c.is_alphanumeric() && !matches!(c, '.' | '!' | '?'))
+                .ends_with(['.', '!', '?']);
+            // A single word can introduce a caption ('Fig.'). A full stop in
+            // a closing note ('etc.)') belongs to the note. A sentence after
+            // the note ('(We paid Kauri Lane) Monday.') is still prose.
+            if stop && i == first {
                 label_word = false;
-            } else if label_word && !prose && depth == 0 {
+            } else if label_word
+                && !prose
+                && depth == 0
+                && (!stop || !annotated || visible.is_empty())
+            {
                 end = i + 1;
+            }
+            if stop && i > first {
+                break;
             }
             open = None;
         } else if word.contains("*(") || word.contains("_(") {
@@ -1358,6 +1364,8 @@ mod tests {
             "**Approved.** **(We paid Kauri Lane(NSW) today.)**",
             "**We paid Kauri Lane(NSW).** **Receipt:** see below.",
             "**(We paid Kauri Lane(NSW).)** **Receipt:** see below.",
+            "**“We paid Kauri Lane(NSW) today.”** **Receipt:** see below.",
+            "**We paid Kauri Lane(NSW) today.**(1) **Receipt:** see below.",
             "**(We paid Kauri Lane(NSW)) Monday.**",
             "**(as agreed)—pay Kauri Lane(NSW).**",
             "**(as agreed)(in May)—pay Kauri Lane(NSW).**",
@@ -1450,6 +1458,11 @@ mod tests {
             assert!(changed(&label("NSW"), &label("Vic")).is_empty(), "{join}");
         }
         for (before, after) in [
+            ("**Kauri Lane(NSW).**", "**Kauri Lane(Vic).**"),
+            (
+                "**Payment Options (Kauri Lane etc.)** — choose a method.",
+                "**Payment Options (Totara Row etc.)** — choose a method.",
+            ),
             (
                 "**Payment Options (Direct Deposit)** — select a method.",
                 "**Payment Options (Bank Transfer)** — select a method.",

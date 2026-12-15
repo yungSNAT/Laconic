@@ -26,6 +26,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Test the documentation gate
+        run: bash .github/scripts/test-docs-only.sh
       - name: Install the Rust toolchain rust-toolchain.toml pins
         run: rustup toolchain install
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -145,19 +147,23 @@ jobs:
         working-directory: tools/laconic-tools
         run: cargo run --quiet --locked -- check-context-compat
 
-  # Whether a pull request changes macOS-specific files or this workflow, from the merge commit's first parent.
+  # Compare the tested merge with its trusted base. Keep Linux tests and coverage on every PR.
   changes:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       macos: ${{ steps.diff.outputs.macos }}
+      docs: ${{ steps.diff.outputs.docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
       - id: diff
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           changed=$(git diff --name-only HEAD^1 HEAD)
           if grep -qE '(^\.github/workflows/tests\.yml$|macos|darwin)' <<< "$changed"; then
@@ -166,13 +172,20 @@ jobs:
             echo macos=false >> "$GITHUB_OUTPUT"
           fi
 
-  # The Cargo tests on Windows and macOS. Windows runs on every change (CRLF checkout coverage);
-  # macOS runs on main pushes, manual runs, and PRs touching macOS-specific or workflow files so
-  # routine PRs do not hold one of the account's 5 shared macOS runners.
+          # A new, missing or failing classifier cannot skip any tests.
+          script="$RUNNER_TEMP/docs-only.sh"
+          if [[ $(git rev-parse HEAD^1) == "$BASE_SHA" ]] &&
+             git show "$BASE_SHA:.github/scripts/docs-only.sh" > "$script" 2>/dev/null &&
+             docs=$(git diff --raw --no-renames -z HEAD^1 HEAD | bash "$script") &&
+             [[ $docs == true ]]; then
+            echo docs=true >> "$GITHUB_OUTPUT"
+          fi
+
+  # Windows covers CRLF checkouts. Also run macOS on main and on relevant PRs.
   cargo-test:
     name: cargo test (${{ matrix.os }})
     needs: changes
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docs != 'true') }}
     strategy:
       fail-fast: false
       matrix:

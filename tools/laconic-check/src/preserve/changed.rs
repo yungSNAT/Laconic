@@ -376,11 +376,21 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
         .iter()
         .skip(first)
         .map(|s| s.trim_matches(['*', '_']));
+    let [lead, second, third] = std::array::from_fn(|_| words.next().unwrap_or_default());
+    // A command can start with a capital and end with a colon just like a label.
+    if (lead.eq_ignore_ascii_case("pay") || lead.eq_ignore_ascii_case("refund"))
+        && (second.starts_with(currency_mark)
+            || second.starts_with(char::is_numeric)
+            || matches!(second, "to" | "for")
+            || (capitalised_name(second) && capitalised_name(third)))
+    {
+        return first;
+    }
     let passive = matches!(
-        words.next().map(|s| s.trim_end_matches('s')),
-        Some("Fee" | "Amount" | "Payment" | "Refund" | "Cost")
-    ) && matches!(words.next(), Some("paid" | "owed" | "refunded"))
-        && matches!(words.next(), Some("to" | "by" | "from" | "for"));
+        lead.trim_end_matches('s'),
+        "Fee" | "Amount" | "Payment" | "Refund" | "Cost"
+    ) && matches!(second, "paid" | "owed" | "refunded")
+        && matches!(third, "to" | "by" | "from" | "for");
     let prose_word = |s: &str| s.starts_with(char::is_lowercase) && !JOINS.contains(&s);
     let (mut label_word, mut prose, mut depth) = (false, false, 0usize);
     for (i, token) in tokens.iter().enumerate().skip(first) {
@@ -426,12 +436,16 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
         label_word |= visible.starts_with(char::is_uppercase);
         prose |= prose_word(visible);
         payment |= payment_action(visible).is_some() && !(passive && i == first + 1);
-        let tail = super::without_notes(word.trim_end_matches(['.', ',', ';', ':', '!', '?']));
+        let tail = super::without_notes(
+            word.trim_end_matches(['.', ',', ';', ':', '!', '?', '-', '–', '—']),
+        );
         let outside_qualifier = word.contains("*(") || word.contains("_(");
+        let caption_dash = passive
+            && (word.trim_end_matches(mark).ends_with(['-', '–', '—'])
+                || matches!(tokens.get(i + 1).copied(), Some("-" | "–" | "—")));
         if !payment
             && (tail.ends_with(mark) || outside_qualifier)
-            && (ends_in_colon(token)
-                || (passive && matches!(tokens.get(i + 1).copied(), Some("-" | "–" | "—"))))
+            && (ends_in_colon(token) || caption_dash)
         {
             return i + 1;
         }
@@ -1568,6 +1582,12 @@ mod tests {
             "**We paid Kauri Lane**(NSW): the invoice was overdue.",
             "**We paid Kauri Lane(NSW):** see the invoice.",
             "**We paid for Kauri Lane(NSW)**: see the invoice.",
+            "**Pay Kauri Lane(NSW):** see the invoice.",
+            "**PAY Kauri Lane(NSW).**",
+            "**Refund Kauri Lane(NSW)** — see the invoice.",
+            "**Pay $50 to Kauri Lane(NSW):** see the invoice.",
+            "**Pay 50 to Kauri Lane(NSW):** see the invoice.",
+            "**Pay for Kauri Lane(NSW):** see the invoice.",
             "**We paid for Kauri Lane(NSW)** — see the invoice.",
             "**Fees were paid to Kauri Lane(NSW)** — see the invoice.",
             "**Fees paid to Kauri Lane(NSW)** were returned.",
@@ -1613,6 +1633,10 @@ mod tests {
             "**Fees for Kauri Lane(NSW)**:",
             "**Fees owed to Kauri Lane(NSW):**",
             "**Fees paid to Kauri Lane(NSW)** —",
+            "**Fees paid to Kauri Lane(NSW) —**",
+            "**Fees paid to Kauri Lane(NSW)—**",
+            "**Fees paid to Kauri Lane(NSW)**—",
+            "**Refund Details for Kauri Lane(NSW):**",
             "**Amount owed to Kauri Lane(NSW)** -",
             "_Amounts refunded by Kauri Lane(NSW)_ –",
             "**Amounts paid to Kauri Lane(NSW):**",

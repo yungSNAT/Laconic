@@ -325,30 +325,41 @@ fn ends_in_colon(token: &str) -> bool {
 fn leading_label_end(tokens: &[&str], first: usize) -> usize {
     let mut end = first;
     let mut open = None;
-    let (mut prose, mut note) = (false, false);
+    let (mut prose, mut note) = (false, None);
+    let prose_word = |token: &&str| {
+        let word = token.trim_matches(|c: char| !c.is_alphanumeric());
+        word.starts_with(char::is_lowercase) && !JOINS.contains(&word)
+    };
     for (i, token) in tokens.iter().enumerate().skip(first) {
         let Some(mark) = open.or_else(|| token.chars().next().filter(|c| matches!(c, '*' | '_')))
         else {
             break;
         };
         let word = token.trim_start_matches(mark);
-        let visible = word.trim_matches(|c: char| !c.is_alphanumeric());
-        // A leading note closes before the name. Parentheses around the whole
-        // styled sentence must not hide the verb, even with a nested qualifier.
-        if i == first && word.starts_with('(') {
-            let text = tokens[i..].join(" ");
-            let chars: Vec<_> = text.trim_start_matches(mark).chars().collect();
-            note = paren_end(&chars, 0).is_some_and(|end| chars.get(end) == Some(&' '));
+        if word.starts_with('(') {
+            note.get_or_insert(i);
         }
-        if note || (i > first && word.starts_with('(')) {
-            note = !word.contains(')');
+        // Ignore a label annotation such as '(under review)'. Once a run of
+        // capitalised words appears inside it, check that clause as prose.
+        if let Some(start) = note {
+            if i > start
+                && tokens[i - 1..=i].iter().all(|t| {
+                    t.trim_start_matches(|c: char| !c.is_alphanumeric())
+                        .starts_with(char::is_uppercase)
+                })
+            {
+                prose |= tokens[start..=i].iter().any(prose_word);
+                note = None;
+            } else if word.contains(')') {
+                note = None;
+            }
         } else {
-            prose |= visible.starts_with(char::is_lowercase) && !JOINS.contains(&visible);
+            prose |= prose_word(token);
         }
         let tail = super::without_notes(word.trim_end_matches(['.', ',', ';', ':', '!', '?']));
         if tail.ends_with(mark) {
             // A colon explicitly marks the whole span as a label.
-            if (!prose && !note) || ends_in_colon(token) {
+            if (!prose && note.is_none()) || ends_in_colon(token) {
                 end = i + 1;
             }
             open = None;
@@ -1331,6 +1342,14 @@ mod tests {
 
     #[test]
     fn a_leading_label_ends_before_prose_even_when_the_whole_sentence_is_styled() {
+        for (left, right) in [("**", "**"), ("<em>", "</em>")] {
+            let receipt = |name: &str| format!("{left}(We paid {name}) (see receipt).{right}");
+            assert!(changed(&receipt("Kauri Lane"), &receipt("Totara Row")).contains_key("name"));
+            assert!(
+                changed(&receipt("Kauri Lane(NSW)"), &receipt("Kauri Lane(Vic)"))
+                    .contains_key("name")
+            );
+        }
         let paid = |state: &str| format!("**Kauri Lane({state}) paid the invoice.**");
         assert!(changed(&paid("NSW"), &paid("Vic")).contains_key("name"));
         for label in [

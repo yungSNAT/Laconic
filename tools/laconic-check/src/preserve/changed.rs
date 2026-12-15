@@ -346,12 +346,11 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
     for (i, token) in tokens.iter().enumerate() {
         let end = token.trim_end_matches(|c: char| !c.is_alphanumeric() && !"*_:".contains(c));
         let marked = token.starts_with(['*', '_']);
-        // Emphasis on one word of a name does not split it, as in 'Ngaio **Trust**'.
+        // An emphasised ending still belongs to the name, as in 'Ngaio **Super Fund**'.
         let single = marked && end.ends_with(['*', '_']) && token.contains(char::is_alphanumeric);
-        if !single && token.starts_with(|c: char| !c.is_alphanumeric()) {
+        if !marked && token.starts_with(|c: char| !c.is_alphanumeric()) {
             close(&mut run, i, after_colon || emphasis);
         }
-        emphasis |= marked && !single;
         let trimmed = token.trim_matches(|c: char| !c.is_alphanumeric());
         // A bracket ends the word. Closing the run collects any attached qualifier.
         let word = trimmed[..trimmed
@@ -373,6 +372,7 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
         } else {
             close(&mut run, i, after_colon || emphasis);
         }
+        emphasis |= marked && !single;
         if bare.is_some()
             || cut
             || token
@@ -1183,6 +1183,11 @@ mod tests {
             ["'Mr Grey' to 'Mr Green'"]
         );
         for (left, right) in [("<em>", "</em>"), ("**", "**")] {
+            let fund = |party: &str| format!("We paid {party} {left}Super Fund{right}.");
+            assert_eq!(
+                changed(&fund("Ngaio"), &fund("Rimu"))["name"],
+                ["'Ngaio Super Fund' to 'Rimu Super Fund'"]
+            );
             for party in [
                 format!("Ngaio {left}Trust{right}"),
                 format!("{left}Ngaio{right} Trust"),

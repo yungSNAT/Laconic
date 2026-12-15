@@ -7,6 +7,7 @@
 //! clean result does not prove the meaning survived; it only rules out these losses. An
 //! addition is a reason to check the edit invented nothing, not proof that it did.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 
 mod changed;
@@ -271,6 +272,60 @@ pub fn names(original: &str, edited: &str) -> Vec<String> {
         .collect()
 }
 
+/// Ignore trailing numeric notes when locating the end of a name or styled label.
+fn without_notes(mut token: &str) -> &str {
+    while let Some((before, note)) = token.strip_suffix(')').and_then(|s| s.rsplit_once('('))
+        && !note.is_empty()
+        && note.bytes().all(|b| b.is_ascii_digit())
+    {
+        token = before;
+    }
+    token
+}
+
+/// Strip paired emphasis around a whole qualifier, retaining literal punctuation.
+fn qualifier_text(mut value: &str) -> &str {
+    while let Some(mark @ ('*' | '_')) = value.chars().next()
+        && let Some(inner) = value[1..].strip_suffix(mark)
+    {
+        value = inner;
+    }
+    value
+}
+
+/// Keep a single parenthesised word attached to a name, including its closing mark.
+fn name_word(token: &str) -> Cow<'_, str> {
+    if let Some((base, tail)) = token.split_once('(')
+        && let stem = base.trim_end_matches(['*', '_'])
+        && stem.ends_with(char::is_alphanumeric)
+        && let Some((raw, rest)) = tail.split_once(')')
+        && let value = qualifier_text(raw)
+        && !value.eq_ignore_ascii_case("s")
+        && value.chars().any(char::is_alphabetic)
+        && value.chars().all(char::is_alphanumeric)
+    {
+        let suffix = rest.trim_start_matches(['*', '_']);
+        let marks = suffix
+            .strip_prefix("'s")
+            .or_else(|| suffix.strip_prefix("\u{2019}s"))
+            .unwrap_or(suffix)
+            .trim_end_matches(|c: char| !c.is_alphanumeric() && c != ')');
+        if marks
+            .split(['*', '_'])
+            .all(|s| !without_notes(s).contains(char::is_alphanumeric))
+        {
+            return if value == raw && stem == base {
+                token.strip_suffix(rest).unwrap_or(token).into()
+            } else {
+                format!("{stem}({value})").into()
+            };
+        }
+    }
+    token
+        .trim_end_matches(|c: char| !c.is_alphanumeric())
+        .into()
+}
+
 /// Every run of 2 or 3 words in `text` as a name in it would read, so looking up a name
 /// takes constant time: the first word without opening marks, as in '(Priya', and the last
 /// without closing marks or what follows a mark inside it, as in 'Nair's' and 'Nair-Smith'.
@@ -283,7 +338,8 @@ fn word_runs(text: &str) -> HashSet<String> {
     let words: Vec<&str> = text.split_whitespace().collect();
     let mut runs = HashSet::new();
     for (i, last) in words.iter().enumerate() {
-        let whole = last.trim_end_matches(|c: char| !c.is_alphanumeric());
+        let normalized = name_word(last.trim_start_matches(['*', '_']));
+        let whole = normalized.as_ref();
         let stem = &whole[..whole
             .find(|c: char| !c.is_alphanumeric())
             .unwrap_or(whole.len())];
@@ -291,6 +347,7 @@ fn word_runs(text: &str) -> HashSet<String> {
             .strip_suffix("'s")
             .or_else(|| whole.strip_suffix("\u{2019}s"))
             .unwrap_or(whole);
+        // A new qualifier still keeps the original stem. Losing one drops the qualified name.
         let lasts = [whole, stem, possessive];
         if i >= 1 {
             let first = open(words[i - 1]);
@@ -313,11 +370,12 @@ fn name_runs(text: &str) -> Vec<String> {
     };
     for line in text.lines().filter(|line| !is_label(line)) {
         let line = prose(line);
-        let mut run: Vec<&str> = Vec::new();
+        let mut run: Vec<Cow<'_, str>> = Vec::new();
         let mut tokens = line.split_whitespace().peekable();
         while let Some(token) = tokens.next() {
-            let word = token.trim_matches(|c: char| !c.is_alphanumeric());
-            let capital = word.starts_with(char::is_uppercase) && !NOT_NAME_WORDS.contains(&word);
+            let word = name_word(token.trim_start_matches(|c: char| !c.is_alphanumeric()));
+            let capital =
+                word.starts_with(char::is_uppercase) && !NOT_NAME_WORDS.contains(&word.as_ref());
             if capital {
                 run.push(word);
             }
@@ -1895,6 +1953,19 @@ mod tests {
 
     #[test]
     fn names_are_advisory_and_ignore_a_leading_common_word() {
+        for line in ["We paid Kauri **Lane**(NSW).", "We paid Kauri _Lane_(NSW)."] {
+            assert!(names(line, line).is_empty(), "{line}");
+        }
+        assert_eq!(
+            names("We paid Kauri Lane(NSW).", "We paid Kauri Lane(Vic)."),
+            ["Kauri Lane(NSW)"]
+        );
+        assert!(names("We paid Kauri Lane(NSW).", "Kauri Lane(NSW)'s fee.").is_empty());
+        assert!(names("We paid Kauri Lane(NSW).", "Kauri Lane(NSW)\u{2019}s fee.").is_empty());
+        let east = "We paid Kauri Lane(NSW)(East).";
+        let west = "We paid Kauri Lane(NSW)(West).";
+        assert!(!names(east, west).is_empty());
+        assert!(!names(west, east).is_empty());
         assert_eq!(
             names(
                 "Priya Nair approved it. The Audit Committee met.",

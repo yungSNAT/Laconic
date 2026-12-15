@@ -1,0 +1,23 @@
+# Review before publication and leave the author's PR description intact.
+[github_app]
+pr_commands = ["/agentic_review"]
+feedback_on_draft_pr = true
+handle_push_trigger = true
+push_commands = ["/agentic_review"]
+
+[review_agent]
+enable_incremental_review = true
+enable_fix_loop_optimization = true
+persistent_comment_notification = false
+smart_router_extra_instructions = "Treat changes to fact preservation, CLI exit status, evaluation scoring and release automation as high risk."
+issues_user_guidelines = """
+Check the current diff and its callers against the base revision. Distinguish new regressions from existing limitations.
+For a behaviour finding, give a minimal input, the expected and actual results and the contract that supports them. State when a result is inferred.
+For a preservation change, check both preserve and diff. Pair a meaningful change with an unchanged or formatting-only control. Distinguish blocking diagnostics from advisory checks.
+Group examples with the same root cause and identify the earliest point where the behaviour diverges.
+"""
+
+[review_agent.comments_routing]
+action_required = "both"
+remediation_recommended = "summary"
+informational = "summary"

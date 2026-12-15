@@ -333,7 +333,13 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
         };
         let word = token.trim_start_matches(mark);
         let visible = word.trim_matches(|c: char| !c.is_alphanumeric());
-        // A note follows a label. Parentheses around the sentence itself are prose.
+        // A leading note closes before the name. Parentheses around the whole
+        // styled sentence must not hide the verb, even with a nested qualifier.
+        if i == first && word.starts_with('(') {
+            let text = tokens[i..].join(" ");
+            let chars: Vec<_> = text.trim_start_matches(mark).chars().collect();
+            note = paren_end(&chars, 0).is_some_and(|end| chars.get(end) == Some(&' '));
+        }
         if note || (i > first && word.starts_with('(')) {
             note = !word.contains(')');
         } else {
@@ -1362,6 +1368,13 @@ mod tests {
 
     #[test]
     fn a_styled_label_can_span_several_runs_or_a_link() {
+        for note in ["(draft)", "(under review)"] {
+            let label =
+                |state: &str| format!("**{note} Kauri Lane({state})** - update the address.");
+            assert!(changed(&label("NSW"), &label("Vic")).is_empty());
+        }
+        let sentence = |state: &str| format!("**(We paid Kauri Lane({state}) today.)**");
+        assert!(changed(&sentence("NSW"), &sentence("Vic")).contains_key("name"));
         for note in ["(preferred)", "(preferred option)"] {
             let label = |state: &str| format!("**Kauri Lane({state}) {note}** - see the invoice.");
             assert!(changed(&label("NSW"), &label("Vic")).is_empty());

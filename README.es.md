@@ -220,7 +220,7 @@ Las versiones desde 0.4.0 también llevan una atestación de procedencia de comp
 scoop install https://github.com/yungSNAT/Laconic/releases/latest/download/laconic-check.json
 ```
 
-La fórmula de Homebrew y los manifiestos de winget se adjuntan para un tap y el catálogo de winget, que aún no incluyen laconic-check.
+Para instalar desde el [tap de Homebrew](https://github.com/yungSNAT/homebrew-tap), ejecuta `brew install yungSNAT/tap/laconic-check`. Cada versión también incluye los manifiestos de winget.
 
 [docs/rules.md](docs/rules.md) describe cada regla bajo su nombre, con ejemplos, la página y la sección del Style Manual que la respaldan (o que no tiene ninguna) y con qué frecuencia marca prosa humana; también muestra qué secciones del Style Manual cubre el comprobador. Informa de un falso positivo con el [formulario de incidencias](https://github.com/yungSNAT/Laconic/issues/new?template=false-positive.yml). [docs/pattern-coverage.md](docs/pattern-coverage.md) relaciona cada uno de los 26 patrones que enumera una skill humanizadora comparable con la regla y la sección de la skill de prosa que lo cubren: la skill cubre los 26, y `lint` marca alguna forma de 8.
 
@@ -334,7 +334,7 @@ En GitHub Actions, la Action compuesta descarga una versión de laconic-check pa
 - uses: actions/checkout@v7
 - uses: yungSNAT/Laconic@<commit>
   with:
-    version: 0.9.0     # the laconic-check release; 0.9.0 by default
+    version: 0.12.0    # the laconic-check release; 0.12.0 by default
     files: README.md   # one path a line; default: every .md and .markdown file Git tracks
     args: --warn       # further lint options
 ```

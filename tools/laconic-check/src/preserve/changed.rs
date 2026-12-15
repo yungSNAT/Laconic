@@ -52,6 +52,8 @@ struct Name {
     end: usize,
     /// It starts the sentence, so its first word may be capitalised only for that.
     initial: bool,
+    /// An unqualified opening in prose may match the same name with a qualifier.
+    plain_opening: bool,
     /// It clearly names a party, so replacing it fails: it has a title or an entity's ending,
     /// or it is outside a label in prose and either non-initial or qualified.
     clear: bool,
@@ -99,6 +101,12 @@ impl Name {
     fn shown(&self) -> String {
         self.words.join(" ") + &self.qualifier
     }
+
+    fn clear_in<'a>(&self, mut paired: impl Iterator<Item = &'a Name>) -> bool {
+        self.clear
+            || (self.plain_opening
+                && paired.any(|n| n.clear && !n.qualifier.is_empty() && n.core() == self.core()))
+    }
 }
 
 /// Whether 2 name forms name one party: equal, or a person with and without a given name or
@@ -140,8 +148,9 @@ fn unwrap_markup(sentence: &str) -> String {
     let mut i = 0;
     while i < chars.len() {
         if chars[i] == '<'
-            && let Some(end) = html_markup_end(&chars, i)
+            && let Some((end, mark)) = html_markup_end(&chars, i)
         {
+            out.extend(mark);
             i = end;
             continue;
         }
@@ -156,6 +165,9 @@ fn unwrap_markup(sentence: &str) -> String {
         {
             if out[open..].starts_with(&['[', '^']) && chars.get(i + 1) != Some(&':') {
                 out.truncate(open);
+                if chars.get(i + 1) == Some(&'(') {
+                    out.push(' ');
+                }
                 i += 1;
                 continue;
             }
@@ -234,7 +246,7 @@ fn is_footnote_marker(inner: &str) -> bool {
                 .all(|c| matches!(c, '*' | '\u{2020}' | '\u{2021}' | '\u{00a7}' | '\u{00b6}')))
 }
 
-fn html_markup_end(chars: &[char], i: usize) -> Option<usize> {
+fn html_markup_end(chars: &[char], i: usize) -> Option<(usize, Option<char>)> {
     let closing = chars.get(i + 1) == Some(&'/');
     let mut j = i + 1 + usize::from(closing);
     if !chars.get(j).is_some_and(char::is_ascii_alphabetic) {
@@ -272,10 +284,13 @@ fn html_markup_end(chars: &[char], i: usize) -> Option<usize> {
                     if let Some(pos) = rest.to_ascii_lowercase().find("</sup>")
                         && is_footnote_marker(&rest[..pos])
                     {
-                        return Some(tag_end + rest[..pos].chars().count() + "</sup>".len());
+                        let end = tag_end + rest[..pos].chars().count() + "</sup>".len();
+                        return Some((end, (chars.get(end) == Some(&'(')).then_some(' ')));
                     }
                 }
-                return Some(tag_end);
+                // Keep the same label boundary as Markdown emphasis.
+                let emphasis = matches!(name.as_str(), "em" | "strong" | "b" | "i");
+                return Some((tag_end, emphasis.then_some('*')));
             }
             _ => {}
         }
@@ -322,16 +337,21 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
                 start,
                 end,
                 initial,
+                plain_opening: initial && !heading && !label && !clear,
                 clear,
             });
         }
         run.clear();
     };
     for (i, token) in tokens.iter().enumerate() {
-        if token.starts_with(|c: char| !c.is_alphanumeric()) {
+        let end = token.trim_end_matches(|c: char| !c.is_alphanumeric() && !"*_:".contains(c));
+        let marked = token.starts_with(['*', '_']);
+        // Emphasis on one word of a name does not split it, as in 'Ngaio **Trust**'.
+        let single = marked && end.ends_with(['*', '_']) && token.contains(char::is_alphanumeric);
+        if !single && token.starts_with(|c: char| !c.is_alphanumeric()) {
             close(&mut run, i, after_colon || emphasis);
         }
-        emphasis |= token.starts_with(['*', '_']);
+        emphasis |= marked && !single;
         let trimmed = token.trim_matches(|c: char| !c.is_alphanumeric());
         // A bracket ends the word. Closing the run collects any attached qualifier.
         let word = trimmed[..trimmed
@@ -353,10 +373,13 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
         } else {
             close(&mut run, i, after_colon || emphasis);
         }
-        if bare.is_some() || cut || token.ends_with(|c: char| !c.is_alphanumeric()) {
+        if bare.is_some()
+            || cut
+            || token
+                .ends_with(|c: char| !c.is_alphanumeric() && !(single && matches!(c, '*' | '_')))
+        {
             close(&mut run, i + 1, after_colon || emphasis);
         }
-        let end = token.trim_end_matches(|c: char| !c.is_alphanumeric() && !"*_:".contains(c));
         emphasis &= !end.ends_with(['*', '_']);
         after_colon |= end.trim_end_matches(['*', '_']).ends_with(':');
     }
@@ -532,16 +555,15 @@ pub fn changed(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<Strin
         {
             items.push(("quantifier", format!("narrowed in {}", quote(&e.text))));
         }
-        // Only clear names count as lost or new; any name can show a party kept.
+        // A qualifier on one side can identify the same opening name on the other.
+        let edited_names = || group.iter().flat_map(|e| &e.names);
         let lost = o
             .names
             .iter()
-            .filter(|n| n.clear)
-            .find(|n| !group.iter().any(|e| e.names.iter().any(|m| m.same(n))));
-        let new = group
-            .iter()
-            .flat_map(|e| &e.names)
-            .filter(|m| m.clear)
+            .filter(|n| n.clear_in(edited_names()))
+            .find(|n| !edited_names().any(|m| m.same(n)));
+        let new = edited_names()
+            .filter(|m| m.clear_in(o.names.iter()))
             .find(|m| !p.original.iter().any(|s| s.names.iter().any(|n| n.same(m))));
         if let (Some(lost), Some(new)) = (lost, new) {
             items.push(("name", format!("'{}' to '{}'", lost.shown(), new.shown())));
@@ -985,6 +1007,7 @@ mod tests {
             start: 0,
             end: 0,
             initial,
+            plain_opening: false,
             clear: true,
         }
     }
@@ -1125,6 +1148,58 @@ mod tests {
             assert!(
                 changed("We paid Kauri Lane today.", &edited).is_empty(),
                 "{edited}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_qualifier_identifies_only_the_same_plain_opening() {
+        let plain = "Kauri Lane paid.";
+        let qualified = "Kauri Lane(NSW) paid.";
+        assert!(changed(qualified, plain).contains_key("name"));
+        assert!(changed(plain, qualified).contains_key("name"));
+        for other in [
+            "Rock Creek paid.",
+            "# Kauri Lane paid.",
+            "**Kauri Lane** paid.",
+        ] {
+            assert!(changed(qualified, other).is_empty(), "{other}");
+            assert!(changed(other, qualified).is_empty(), "{other}");
+        }
+    }
+
+    #[test]
+    fn markup_and_note_numbers_do_not_identify_a_party() {
+        for mark in ["<sup>1</sup>", "[^1]"] {
+            let line = |state: &str| format!("We paid Kauri Lane{mark}({state}) today.");
+            assert!(changed(&line("NSW"), &line("Vic")).is_empty(), "{mark}");
+        }
+        for tag in ["em", "strong", "i", "b"] {
+            let line = |state: &str| format!("We paid <{tag}>Kauri Lane({state})</{tag}> today.");
+            assert!(changed(&line("NSW"), &line("Vic")).is_empty(), "{tag}");
+        }
+        assert_eq!(
+            changed("We paid Mr <em>Grey</em>.", "We paid Mr <em>Green</em>.")["name"],
+            ["'Mr Grey' to 'Mr Green'"]
+        );
+        for (left, right) in [("<em>", "</em>"), ("**", "**")] {
+            for party in [
+                format!("Ngaio {left}Trust{right}"),
+                format!("{left}Ngaio{right} Trust"),
+            ] {
+                let before = format!("We paid {party}.");
+                let after = before.replace("Ngaio", "Rimu");
+                assert_eq!(
+                    changed(&before, &after)["name"],
+                    ["'Ngaio Trust' to 'Rimu Trust'"]
+                );
+            }
+        }
+        for suffix in ["(s)", "(1)", "(25)"] {
+            let line = format!("We paid Kauri Lane{suffix} today.");
+            assert!(
+                changed("We paid Kauri Lane today.", &line).is_empty(),
+                "{line}"
             );
         }
     }

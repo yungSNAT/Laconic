@@ -276,7 +276,8 @@ fn name_word(token: &str) -> &str {
     if let Some((base, tail)) = token.split_once('(')
         && base.ends_with(char::is_alphanumeric)
         && let Some((value, rest)) = tail.split_once(')')
-        && !value.is_empty()
+        && !value.eq_ignore_ascii_case("s")
+        && value.chars().any(char::is_alphabetic)
         && value.chars().all(char::is_alphanumeric)
     {
         let marks = rest

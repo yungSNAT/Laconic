@@ -8,7 +8,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### `laconic-check`: fixed
 
-- `preserve` and `diff` now report a changed name when 'Kauri Lane(NSW)' becomes 'Kauri Lane(Vic)' in a sentence. An attached qualifier can identify a name even at the start of a sentence. It must be a single word of letters or digits in parentheses. A space before the opening parenthesis keeps the aside separate.
+- `preserve` and `diff` now report a changed name when 'Kauri Lane(NSW)' becomes 'Kauri Lane(Vic)' in a sentence. An attached qualifier can identify a name even at the start of a sentence. It must be one word of letters or digits with at least one letter. Plural '(s)' and numeric notes do not count. A space before the opening parenthesis keeps the aside separate.
 
 ### `laconic-check`: added
 

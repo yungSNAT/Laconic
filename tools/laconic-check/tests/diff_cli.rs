@@ -649,7 +649,7 @@ fn bash_diff_completion_handles_receipt_forms_and_double_dash() {
 
     let harness = format!(
         "{script}\n\
-         COMP_WORDS=(laconic-check diff --receipt \"=\" \"\"); COMP_CWORD=4; _laconic_check; echo \"split_empty=${{COMPREPLY[*]}}\"\n\
+         COMP_WORDS=(laconic-check diff --receipt \"=\"); COMP_CWORD=3; _laconic_check; echo \"split_empty=${{COMPREPLY[*]}}\"\n\
          COMP_WORDS=(laconic-check diff --receipt \"=\" \"j\"); COMP_CWORD=4; _laconic_check; echo \"split_j=${{COMPREPLY[*]}}\"\n\
          COMP_WORDS=(laconic-check diff --receipt=); COMP_CWORD=2; _laconic_check; echo \"unsplit_empty=${{COMPREPLY[*]}}\"\n\
          COMP_WORDS=(laconic-check diff --receipt=j); COMP_CWORD=2; _laconic_check; echo \"unsplit_j=${{COMPREPLY[*]}}\"\n\

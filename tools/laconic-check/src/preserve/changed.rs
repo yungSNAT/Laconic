@@ -673,16 +673,14 @@ struct Pairing {
 }
 
 impl Pairing {
-    /// An edit sentence the original has word for word pairs with it, and a further copy pairs
-    /// with none; only the others are compared with every original sentence.
+    /// Reserve verbatim matches before comparing the remaining sentences.
     fn new(original: &str, edited: &str) -> Self {
         let (original, edited) = (parse(original), parse(edited));
         let mut unchanged: HashMap<&str, VecDeque<usize>> = HashMap::new();
         for (i, o) in original.iter().enumerate() {
             unchanged.entry(o.text.trim()).or_default().push_back(i);
         }
-        // Reserve verbatim matches first, even those later in the edit.
-        // An extra copy of an unchanged sentence still pairs with none.
+        // Some(None) marks a further copy after all verbatim matches are taken.
         let mut taken = vec![false; original.len()];
         let mut exact: Vec<_> = edited
             .iter()
@@ -714,8 +712,8 @@ impl Pairing {
             .iter()
             .zip(exact)
             .map(|(e, fixed)| {
-                if let Some(pair) = fixed {
-                    return pair;
+                if let Some(Some(i)) = fixed {
+                    return Some(i);
                 }
                 // Among payments with the same wording, keep as many of
                 // the other parties' branches as possible, then prefer order.
@@ -724,7 +722,9 @@ impl Pairing {
                         .iter()
                         .enumerate()
                         .filter(|(i, o)| {
-                            !taken[*i] && (o.wording == e.wording || o.tokens == e.tokens)
+                            !taken[*i]
+                                && (o.wording == e.wording
+                                    || (fixed.is_none() && o.tokens == e.tokens))
                         })
                         .max_by_key(|(i, o)| {
                             let kept = o
@@ -738,6 +738,11 @@ impl Pairing {
                 {
                     taken[i] = true;
                     return Some(i);
+                }
+                // Changing NSW to Vic can produce a second copy of a Vic payment.
+                // Without the same wording in an unused original, it is just a copy.
+                if fixed.is_some() {
+                    return None;
                 }
                 let (shared, i) = original
                     .iter()
@@ -1370,6 +1375,14 @@ mod tests {
         );
         assert!(changed(original, edited).is_empty());
         assert!(changed("", "Ms Hika paid.").is_empty());
+        let branches = "We paid Kauri Lane(NSW). We paid Kauri Lane(Vic).";
+        let twice = "We paid Kauri Lane(Vic). We paid Kauri Lane(Vic).";
+        assert_eq!(
+            changed(branches, twice)["name"],
+            ["'Kauri Lane(NSW)' to 'Kauri Lane(Vic)'"]
+        );
+        assert!(changed(branches, &format!("{twice} We paid **Kauri Lane(NSW)**.")).is_empty());
+        assert!(changed("We paid Kauri Lane(Vic).", twice).is_empty());
     }
 
     #[test]

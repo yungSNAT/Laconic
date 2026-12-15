@@ -371,6 +371,16 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
     let mut open = None;
     let (mut note_subject, mut note_verb, mut clause) = (false, false, false);
     let mut payment = false;
+    // A preposition alone cannot distinguish 'Fees paid to' from 'We paid for'.
+    let mut words = tokens
+        .iter()
+        .skip(first)
+        .map(|s| s.trim_matches(['*', '_']));
+    let passive = matches!(
+        words.next().map(|s| s.trim_end_matches('s')),
+        Some("Fee" | "Amount" | "Payment" | "Refund" | "Cost")
+    ) && matches!(words.next(), Some("paid" | "owed" | "refunded"))
+        && matches!(words.next(), Some("to" | "by" | "from" | "for"));
     let prose_word = |s: &str| s.starts_with(char::is_lowercase) && !JOINS.contains(&s);
     let (mut label_word, mut prose, mut depth) = (false, false, 0usize);
     for (i, token) in tokens.iter().enumerate().skip(first) {
@@ -415,16 +425,14 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
         let visible = outside.trim_matches(|c: char| !c.is_alphanumeric());
         label_word |= visible.starts_with(char::is_uppercase);
         prose |= prose_word(visible);
-        // A passive caption such as 'Fees owed to Kauri Lane:' still ends
-        // at the colon. An active payment can give the amount first.
-        payment |= payment_action(visible).is_some()
-            && !matches!(
-                tokens.get(i + 1).map(|s| s.trim_matches(['*', '_'])),
-                Some("to" | "by" | "from" | "for")
-            );
+        payment |= payment_action(visible).is_some() && !(passive && i == first + 1);
         let tail = super::without_notes(word.trim_end_matches(['.', ',', ';', ':', '!', '?']));
         let outside_qualifier = word.contains("*(") || word.contains("_(");
-        if !payment && (tail.ends_with(mark) || outside_qualifier) && ends_in_colon(token) {
+        if !payment
+            && (tail.ends_with(mark) || outside_qualifier)
+            && (ends_in_colon(token)
+                || (passive && matches!(tokens.get(i + 1).copied(), Some("-" | "–" | "—"))))
+        {
             return i + 1;
         }
         if tail.ends_with(mark) {
@@ -1559,6 +1567,10 @@ mod tests {
             "**Payment History (Kauri Lane(NSW) paid.) (approved).**",
             "**We paid Kauri Lane**(NSW): the invoice was overdue.",
             "**We paid Kauri Lane(NSW):** see the invoice.",
+            "**We paid for Kauri Lane(NSW)**: see the invoice.",
+            "**We paid for Kauri Lane(NSW)** — see the invoice.",
+            "**Fees were paid to Kauri Lane(NSW)** — see the invoice.",
+            "**Fees paid to Kauri Lane(NSW)** were returned.",
             "**We paid $50 to Kauri Lane(NSW):** see the invoice.",
             "**We paid $ 50 to Kauri Lane(NSW):** see the invoice.",
             "**Payment History (We met Kauri Lane(NSW) and discussed pricing, delivery, etc.)**",
@@ -1600,6 +1612,9 @@ mod tests {
         for label in [
             "**Fees for Kauri Lane(NSW)**:",
             "**Fees owed to Kauri Lane(NSW):**",
+            "**Fees paid to Kauri Lane(NSW)** —",
+            "**Amount owed to Kauri Lane(NSW)** -",
+            "_Amounts refunded by Kauri Lane(NSW)_ –",
             "**Amounts paid to Kauri Lane(NSW):**",
             "**Payments owed by Kauri Lane(NSW):**",
             "**Kauri Lane**(NSW):",

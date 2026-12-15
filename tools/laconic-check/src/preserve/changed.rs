@@ -327,7 +327,10 @@ fn sentence_stop(token: &str) -> bool {
     let end = super::without_notes(inner)
         .trim_end_matches(|c: char| !c.is_alphanumeric() && !matches!(c, '.' | '!' | '?'));
     if let Some(stem) = end.strip_suffix('.') {
-        return !stem.contains('.') || !stem.split('.').all(|part| part.chars().count() == 1);
+        return !stem.contains('.')
+            || !stem
+                .split('.')
+                .all(|part| part.chars().count() == 1 && part.starts_with(char::is_alphabetic));
     }
     end.ends_with(['!', '?'])
 }
@@ -479,6 +482,9 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
 
 struct Sentence {
     text: String,
+    /// Ordered wording for matching named sentences. Keep amounts and their
+    /// symbols intact, even when a currency sign stands alone.
+    wording: String,
     /// Lower-case words without marks or branch qualifiers, in sentence order.
     tokens: Vec<String>,
     content: HashSet<String>,
@@ -527,6 +533,17 @@ fn parse(text: &str) -> Vec<Sentence> {
                     tokens[n.end - 1] = n.words[n.words.len() - 1].to_lowercase();
                 }
             }
+            let mut wording = String::new();
+            if !names.is_empty() {
+                for (i, word) in plain.split_whitespace().enumerate() {
+                    wording.push_str(if in_name[i] {
+                        &tokens[i]
+                    } else {
+                        word.trim_matches(['*', '_'])
+                    });
+                    wording.push(' ');
+                }
+            }
             let non_name_tokens: HashSet<String> = tokens
                 .iter()
                 .zip(in_name)
@@ -544,6 +561,7 @@ fn parse(text: &str) -> Vec<Sentence> {
                 .collect();
             Sentence {
                 tokens,
+                wording,
                 content: content(&words(&plain))
                     .into_iter()
                     .map(str::to_owned)
@@ -593,11 +611,11 @@ impl Pairing {
                 && !e.names.is_empty()
                 && let Some(i) = original.iter().enumerate().position(|(i, o)| {
                     !taken[i]
-                        && o.tokens == e.tokens
+                        && o.wording == e.wording
                         && o.names
                             .iter()
-                            .map(|n| (n.end, &n.qualifier))
-                            .eq(e.names.iter().map(|n| (n.end, &n.qualifier)))
+                            .map(|n| (n.end, &n.qualifier, n.clear))
+                            .eq(e.names.iter().map(|n| (n.end, &n.qualifier, n.clear)))
                 })
             {
                 taken[i] = true;
@@ -617,7 +635,7 @@ impl Pairing {
                     && let Some(i) = original
                         .iter()
                         .enumerate()
-                        .position(|(i, o)| !taken[i] && o.tokens == e.tokens)
+                        .position(|(i, o)| !taken[i] && o.wording == e.wording)
                 {
                     taken[i] = true;
                     return Some(i);
@@ -1432,6 +1450,8 @@ mod tests {
             "**Reference: approved.(1)** We paid Kauri Lane(NSW).",
             "**Reference: approved.**(1) We paid Kauri Lane(NSW).",
             "**Reference: approved.(1)**(2) We paid Kauri Lane(NSW).",
+            "**Rate: 1.2.** We paid Kauri Lane(NSW).",
+            "**Reference: 3.5.** **We paid Kauri Lane(NSW).**",
             "_Reference: approved!_ _We paid Kauri Lane(NSW) today._",
             "<b>Reference: approved.</b> <b>We paid Kauri Lane(NSW) today.</b>",
             "**We paid Kauri Lane(NSW).** **Receipt:** see below.",
@@ -1621,6 +1641,16 @@ mod tests {
 
     #[test]
     fn a_branch_change_is_local_to_the_paired_sentence() {
+        let currencies = "We paid Kauri Lane(NSW) $50. We paid Kauri Lane(Vic) £50.";
+        let switched = "We paid Kauri Lane(Vic) $50. We paid Kauri Lane(NSW) £50.";
+        assert_eq!(changed(currencies, switched)["name"].len(), 2);
+        assert_eq!(
+            changed(
+                "We paid Kauri Lane(NSW). We paid: Kauri Lane(Vic).",
+                "We paid **Kauri Lane(Vic)**. We paid: **Kauri Lane(Vic)**."
+            )["name"],
+            ["'Kauri Lane(NSW)' to 'Kauri Lane(Vic)'"]
+        );
         let nsw = "We paid Kauri Lane(NSW).";
         let vic = "We paid Kauri Lane(Vic).";
         let qld = "We paid Kauri Lane(QLD).";

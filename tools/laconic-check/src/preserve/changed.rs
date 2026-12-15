@@ -392,7 +392,13 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
         let visible = outside.trim_matches(|c: char| !c.is_alphanumeric());
         label_word |= visible.starts_with(char::is_uppercase);
         prose |= prose_word(visible);
-        payment |= payment_action(visible).is_some();
+        // A passive caption such as 'Fees owed to Kauri Lane:' still ends
+        // at the colon. An active payment can give the amount first.
+        payment |= payment_action(visible).is_some()
+            && !matches!(
+                tokens.get(i + 1).map(|s| s.trim_matches(['*', '_'])),
+                Some("to" | "by" | "from" | "for")
+            );
         let tail = super::without_notes(word.trim_end_matches(['.', ',', ';', ':', '!', '?']));
         let outside_qualifier = word.contains("*(") || word.contains("_(");
         if !payment && (tail.ends_with(mark) || outside_qualifier) && ends_in_colon(token) {
@@ -551,7 +557,20 @@ fn parse(text: &str) -> Vec<Sentence> {
             }
             let mut wording = String::new();
             if !names.is_empty() {
-                for (i, word) in plain.split_whitespace().enumerate() {
+                let mut words = plain.split_whitespace().enumerate().peekable();
+                while let Some((i, word)) = words.next() {
+                    // Keep the currency attached for the same comparison
+                    // whether the amount is written '$50' or '$ 50'.
+                    let joined;
+                    let word = if word.ends_with(currency_mark)
+                        && let Some((_, value)) = words
+                            .next_if(|(_, next)| next.starts_with(|c: char| c.is_ascii_digit()))
+                    {
+                        joined = format!("{word}{value}");
+                        &joined
+                    } else {
+                        word
+                    };
                     let word = word
                         .trim_start_matches(['*', '_'])
                         .trim_end_matches(['*', '_', '.', '!', '?']);
@@ -638,8 +657,8 @@ impl Pairing {
                         && o.wording == e.wording
                         && o.names
                             .iter()
-                            .map(|n| (n.end, &n.qualifier, n.clear))
-                            .eq(e.names.iter().map(|n| (n.end, &n.qualifier, n.clear)))
+                            .map(|n| (&n.words, &n.qualifier, n.clear))
+                            .eq(e.names.iter().map(|n| (&n.words, &n.qualifier, n.clear)))
                 })
             {
                 taken[i] = true;
@@ -667,7 +686,7 @@ impl Pairing {
                                 .names
                                 .iter()
                                 .zip(&e.names)
-                                .filter(|(a, b)| a.end == b.end && a.qualifier == b.qualifier)
+                                .filter(|(a, b)| a.words == b.words && a.qualifier == b.qualifier)
                                 .count();
                             (o.wording == e.wording, kept, Reverse(*i))
                         })
@@ -1511,6 +1530,9 @@ mod tests {
             "**Payment Details (Kauri Lane(NSW) paid.)**",
             "**Payment History (Kauri Lane(NSW) paid.) (approved).**",
             "**We paid Kauri Lane**(NSW): the invoice was overdue.",
+            "**We paid Kauri Lane(NSW):** see the invoice.",
+            "**We paid $50 to Kauri Lane(NSW):** see the invoice.",
+            "**We paid $ 50 to Kauri Lane(NSW):** see the invoice.",
             "**Payment History (We met Kauri Lane(NSW) and discussed pricing, delivery, etc.)**",
             "**Payment Details (Pay Kauri Lane(NSW).)**",
             "We checked **Kauri Lane(NSW)**'s invoice.",
@@ -1549,6 +1571,9 @@ mod tests {
         assert!(changed(&paid("NSW"), &paid("Vic")).contains_key("name"));
         for label in [
             "**Fees for Kauri Lane(NSW)**:",
+            "**Fees owed to Kauri Lane(NSW):**",
+            "**Amounts paid to Kauri Lane(NSW):**",
+            "**Payments owed by Kauri Lane(NSW):**",
             "**Kauri Lane**(NSW):",
             "**Payment Options (available from Kauri Lane(NSW), etc.)** —",
             "**Fees** **for** **Kauri Lane(NSW):**",
@@ -1748,6 +1773,15 @@ mod tests {
         let currencies = "We paid Kauri Lane(NSW) $50. We paid Kauri Lane(Vic) £50.";
         let switched = "We paid Kauri Lane(Vic) $50. We paid Kauri Lane(NSW) £50.";
         assert_eq!(changed(currencies, switched)["name"].len(), 2);
+        let spaced = "We paid Kauri Lane(Vic) $ 50. We paid Kauri Lane(NSW) £ 50.";
+        assert_eq!(changed(currencies, spaced)["name"].len(), 2);
+        assert!(
+            changed(
+                "We paid $50 to Kauri Lane(NSW). We paid £50 to Kauri Lane(Vic).",
+                "We paid £ 50 to Kauri Lane(Vic). We paid $ 50 to Kauri Lane(NSW)."
+            )
+            .is_empty()
+        );
         assert_eq!(
             changed(
                 "We paid Kauri Lane(NSW). We paid: Kauri Lane(Vic).",

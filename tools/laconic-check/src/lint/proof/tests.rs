@@ -152,6 +152,27 @@ fn spacing_flags_gaps_and_misplaced_spaces_with_fixes() {
 }
 
 #[test]
+fn comma_spacing_reads_a_long_word_in_linear_time() {
+    // With a backward scan at every letter, 8 times as many letters took 64 times as long.
+    let fastest = |len: usize| {
+        let text = format!("{},and", "a".repeat(len));
+        (0..3)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                let findings = found("spacing", &text);
+                let elapsed = start.elapsed();
+                assert_eq!(findings.len(), 1);
+                assert_eq!(findings[0].0, len + 1);
+                elapsed
+            })
+            .min()
+            .unwrap()
+    };
+    let (small, large) = (fastest(2_000), fastest(16_000));
+    assert!(large < small * 24, "spacing took {small:?} then {large:?}");
+}
+
+#[test]
 fn layout_code_and_abbreviations_are_not_spacing_faults() {
     for text in [
         "| Name   | Value  |\n| --- | --- |\n| a      | b |",

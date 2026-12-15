@@ -8,8 +8,8 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### `laconic-check`: fixed
 
-- `preserve` and `diff` now report a changed name when 'Kauri Lane(NSW)' becomes 'Kauri Lane(Vic)' in a sentence, even if both branches appear elsewhere. An attached qualifier can identify a name at the start of a sentence. It must be one word of letters or digits with at least one letter. Plural '(s)' and numeric notes do not count. A space before the opening parenthesis keeps the aside separate.
-- A payee in running prose stays protected in bold or italics. A styled label at the start of a sentence stays advisory unless a title or entity ending identifies a party.
+- `preserve` and `diff` now report a changed name when 'Kauri Lane(NSW)' becomes 'Kauri Lane(Vic)' in a matched sentence that did not already name the Vic branch. An attached qualifier can identify a name at the start of a sentence. It must be one word of letters or digits with at least one letter. Plural '(s)' and numeric notes do not count. A space before the opening parenthesis keeps the aside separate.
+- A payee in running prose stays protected in bold or italics. A styled label at the start of a sentence and a name after a colon stay advisory unless a title or entity ending identifies a party.
 
 ### `laconic-check`: added
 

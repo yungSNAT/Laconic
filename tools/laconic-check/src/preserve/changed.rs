@@ -85,12 +85,13 @@ impl Name {
         forms
     }
 
-    /// Whether both name one party. 2 cores cut at the start of a sentence are not compared:
-    /// 'Ngata Family Trust' and 'Hika Family Trust' would both leave 'Family Trust'.
     fn same(&self, other: &Name) -> bool {
-        if self.qualifier != other.qualifier {
-            return false;
-        }
+        self.qualifier == other.qualifier && self.same_base(other)
+    }
+
+    /// Compare names without the branch. 2 cores cut at the start of a sentence are not
+    /// compared: 'Ngata Family Trust' and 'Hika Family Trust' would both leave 'Family Trust'.
+    fn same_base(&self, other: &Name) -> bool {
         self.forms().iter().enumerate().any(|(i, a)| {
             other.forms().iter().enumerate().any(|(j, b)| {
                 (i == 0 || j == 0) && same_party(a, self.company(), b, other.company())
@@ -294,9 +295,9 @@ fn html_markup_end(chars: &[char], i: usize) -> Option<(usize, Option<char>)> {
                     && if closing {
                         chars
                             .get(tag_end)
-                            .is_none_or(|c| c.is_whitespace() || ".,;:!?(".contains(*c))
+                            .is_none_or(|c| c.is_whitespace() || ".,;:!?(]".contains(*c))
                     } else {
-                        i == 0 || chars[i - 1].is_whitespace()
+                        i == 0 || chars[i - 1].is_whitespace() || chars[i - 1] == '['
                     };
                 return Some((tag_end, emphasis.then_some('*')));
             }
@@ -320,6 +321,23 @@ fn names(sentence: &str, heading: bool) -> Vec<Name> {
 fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
     let tokens: Vec<_> = sentence.split_whitespace().collect();
     let first = tokens.iter().position(|t| t.contains(char::is_alphabetic));
+    // A leading label can contain several names separated by commas. Stop at the
+    // closing marker, before an unstyled qualifier but after any styled ones.
+    let label_end = first
+        .and_then(|i| {
+            let mark = tokens[i]
+                .chars()
+                .next()
+                .filter(|c| matches!(c, '*' | '_'))?;
+            let offset = tokens[i..]
+                .iter()
+                .position(|t| t.trim_start_matches(mark).contains(mark))?;
+            let last = i + offset;
+            let end =
+                super::without_notes(tokens[last].trim_end_matches(['.', ',', ';', '!', '?']));
+            Some(last + usize::from(end.ends_with(mark)))
+        })
+        .unwrap_or(0);
     let mut out = Vec::new();
     let mut run: Vec<String> = Vec::new();
     let mut after_colon = false;
@@ -328,13 +346,7 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
             let start = end - run.len();
             let initial = Some(start) == first;
             let last = run.len() - 1;
-            let end_mark =
-                super::without_notes(tokens[end - 1].trim_end_matches(['.', ',', ';', '!', '?']));
-            let label = after_colon
-                || end_mark.trim_end_matches(['*', '_']).ends_with(':')
-                || (initial
-                    && tokens[start].starts_with(['*', '_'])
-                    && end_mark.ends_with(['*', '_']));
+            let label = after_colon || end <= label_end;
             let token = tokens[end - 1].trim_start_matches(|c: char| !c.is_alphanumeric());
             let qualifier = super::name_word(token)
                 .strip_prefix(&run[last])
@@ -387,7 +399,9 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
         if bare.is_some() || cut || unmarked.ends_with(|c: char| !c.is_alphanumeric()) {
             close(&mut run, i + 1, after_colon);
         }
-        after_colon |= unmarked.ends_with(':');
+        after_colon |= token
+            .trim_end_matches(|c: char| !c.is_alphanumeric() && c != ':')
+            .ends_with(':');
     }
     close(&mut run, tokens.len(), after_colon);
     out
@@ -569,23 +583,25 @@ pub fn changed(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<Strin
             .filter(|n| n.clear_in(edited_names()))
             .filter(|n| !edited_names().any(|m| m.same(n)))
             .collect();
-        let replacement = edited_names()
+        let added: Vec<_> = edited_names()
             .filter(|m| m.clear_in(o.names.iter()))
-            .find_map(|m| {
-                let first = *lost.first()?;
-                if o.names.iter().any(|n| n.same(m)) {
-                    return None;
-                }
-                // Branches can trade sentences without introducing a new name.
-                if let Some(n) = lost
-                    .iter()
-                    .find(|n| n.qualifier != m.qualifier && n.core() == m.core())
-                {
-                    return Some((*n, m));
-                }
-                (!p.original.iter().any(|s| s.names.iter().any(|n| n.same(m))))
-                    .then_some((first, m))
-            });
+            .filter(|m| !o.names.iter().any(|n| n.same(m)))
+            .collect();
+        // Prefer the same party with a different branch over an unrelated new name.
+        // Both branches may already appear elsewhere in the document.
+        let branch = lost.iter().find_map(|n| {
+            added
+                .iter()
+                .find(|m| n.qualifier != m.qualifier && n.same_base(m))
+                .map(|m| (n, m))
+        });
+        let replacement = branch.or_else(|| {
+            let n = lost.first()?;
+            let m = added
+                .iter()
+                .find(|m| !p.original.iter().any(|s| s.names.iter().any(|n| n.same(m))))?;
+            Some((n, m))
+        });
         if let Some((lost, new)) = replacement {
             items.push(("name", format!("'{}' to '{}'", lost.shown(), new.shown())));
         }
@@ -1284,9 +1300,38 @@ mod tests {
     }
 
     #[test]
+    fn a_styled_label_can_span_several_runs_or_a_link() {
+        for (before, after) in [
+            (
+                "**Easy Setup, Instant Results, Fast Service:** Learn more.",
+                "**Easy Setup, Quick Results, Fast Service:** Learn more.",
+            ),
+            (
+                "“Payee:” Kauri Lane appears on the receipt.",
+                "“Payee:” Totara Row appears on the receipt.",
+            ),
+            (
+                "[<em>Kauri Lane(NSW)</em>](url) paid.",
+                "[<em>Kauri Lane(Vic)</em>](url) paid.",
+            ),
+        ] {
+            assert!(changed(before, after).is_empty(), "{before}");
+        }
+        let exposed = |state: &str| format!("**Kauri Lane**({state}) paid.");
+        assert!(changed(&exposed("NSW"), &exposed("Vic")).contains_key("name"));
+    }
+
+    #[test]
     fn a_numeric_note_does_not_erase_the_qualifier_before_it() {
         let label = |state: &str| format!("**Kauri Lane({state})**(1) paid.");
         assert!(changed(&label("NSW"), &label("Vic")).is_empty());
+        assert!(
+            changed(
+                "We paid **Kauri Lane(NSW)(1)(2)** today.",
+                "We paid **Kauri Lane(NSW)(1)**(2) today."
+            )
+            .is_empty()
+        );
         for suffix in ["(1)", "(2)(34)"] {
             let line = |state: &str| format!("We paid Kauri Lane({state}){suffix}.");
             assert_eq!(
@@ -1295,6 +1340,25 @@ mod tests {
             );
             assert!(changed(&line("NSW"), "We paid Kauri Lane(NSW).").is_empty());
         }
+    }
+
+    #[test]
+    fn a_branch_change_survives_reordering_and_another_new_party() {
+        let other = " Kauri Lane Pty Ltd(Vic) leases a car.";
+        let before = format!(
+            "Before Kauri Lane Pty Ltd(NSW) receives the invoice, we verify the payment details.{other}"
+        );
+        let after = format!(
+            "We verify the payment details before Kauri Lane Pty Ltd(Vic) receives the invoice.{other}"
+        );
+        assert!(changed(&before, &after).contains_key("name"));
+        assert_eq!(
+            changed(
+                "We paid Kauri Lane(NSW) for office supplies.",
+                "We contacted Totara Row and paid Kauri Lane(Vic) for office supplies."
+            )["name"],
+            ["'Kauri Lane(NSW)' to 'Kauri Lane(Vic)'"]
+        );
     }
 
     #[test]

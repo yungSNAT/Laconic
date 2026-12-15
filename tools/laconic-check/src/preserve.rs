@@ -298,7 +298,10 @@ fn name_word(token: &str) -> &str {
             .or_else(|| rest.strip_prefix("\u{2019}s"))
             .unwrap_or(rest)
             .trim_end_matches(|c: char| !c.is_alphanumeric() && c != ')');
-        if !without_notes(marks).contains(char::is_alphanumeric) {
+        if marks
+            .split(['*', '_'])
+            .all(|s| !without_notes(s).contains(char::is_alphanumeric))
+        {
             return token.strip_suffix(rest).unwrap_or(token);
         }
     }

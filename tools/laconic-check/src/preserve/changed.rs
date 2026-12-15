@@ -333,7 +333,8 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
         };
         let word = token.trim_start_matches(mark);
         let visible = word.trim_matches(|c: char| !c.is_alphanumeric());
-        if note || word.starts_with('(') {
+        // A note follows a label. Parentheses around the sentence itself are prose.
+        if note || (i > first && word.starts_with('(')) {
             note = !word.contains(')');
         } else {
             prose |= visible.starts_with(char::is_lowercase) && !JOINS.contains(&visible);
@@ -1335,6 +1336,8 @@ mod tests {
         }
         for (left, right) in [("**", "**"), ("<em>", "</em>"), ("_", "_")] {
             let sentence = |name: &str| format!("{left}We paid {name} today.{right}");
+            let aside = |name: &str| format!("{left}(We paid {name} today.){right}");
+            assert!(changed(&aside("Kauri Lane"), &aside("Totara Row")).contains_key("name"));
             assert!(changed(&sentence("Kauri Lane"), &sentence("Totara Row")).contains_key("name"));
         }
         for label in [

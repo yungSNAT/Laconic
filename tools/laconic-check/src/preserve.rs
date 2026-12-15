@@ -296,28 +296,28 @@ fn qualifier_text(mut value: &str) -> &str {
 /// Keep a single parenthesised word attached to a name, including its closing mark.
 fn name_word(token: &str) -> Cow<'_, str> {
     if let Some((base, tail)) = token.split_once('(')
-        && base
-            .trim_end_matches(['*', '_'])
-            .ends_with(char::is_alphanumeric)
+        && let stem = base.trim_end_matches(['*', '_'])
+        && stem.ends_with(char::is_alphanumeric)
         && let Some((raw, rest)) = tail.split_once(')')
         && let value = qualifier_text(raw)
         && !value.eq_ignore_ascii_case("s")
         && value.chars().any(char::is_alphabetic)
         && value.chars().all(char::is_alphanumeric)
     {
-        let marks = rest
+        let suffix = rest.trim_start_matches(['*', '_']);
+        let marks = suffix
             .strip_prefix("'s")
-            .or_else(|| rest.strip_prefix("\u{2019}s"))
-            .unwrap_or(rest)
+            .or_else(|| suffix.strip_prefix("\u{2019}s"))
+            .unwrap_or(suffix)
             .trim_end_matches(|c: char| !c.is_alphanumeric() && c != ')');
         if marks
             .split(['*', '_'])
             .all(|s| !without_notes(s).contains(char::is_alphanumeric))
         {
-            return if value == raw {
+            return if value == raw && stem == base {
                 token.strip_suffix(rest).unwrap_or(token).into()
             } else {
-                format!("{base}({value})").into()
+                format!("{stem}({value})").into()
             };
         }
     }
@@ -338,7 +338,7 @@ fn word_runs(text: &str) -> HashSet<String> {
     let words: Vec<&str> = text.split_whitespace().collect();
     let mut runs = HashSet::new();
     for (i, last) in words.iter().enumerate() {
-        let normalized = name_word(last);
+        let normalized = name_word(last.trim_start_matches(['*', '_']));
         let whole = normalized.as_ref();
         let stem = &whole[..whole
             .find(|c: char| !c.is_alphanumeric())
@@ -1953,6 +1953,9 @@ mod tests {
 
     #[test]
     fn names_are_advisory_and_ignore_a_leading_common_word() {
+        for line in ["We paid Kauri **Lane**(NSW).", "We paid Kauri _Lane_(NSW)."] {
+            assert!(names(line, line).is_empty(), "{line}");
+        }
         assert_eq!(
             names("We paid Kauri Lane(NSW).", "We paid Kauri Lane(Vic)."),
             ["Kauri Lane(NSW)"]

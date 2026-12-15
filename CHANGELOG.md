@@ -10,6 +10,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 - `preserve` and `diff` now report a changed name when 'Kauri Lane(NSW)' becomes 'Kauri Lane(Vic)' in a matched sentence that did not already name the Vic branch. An attached qualifier can identify a name at the start of a sentence. It must be one word of letters or digits with at least one letter. Plural '(s)' and numeric notes do not count. A space before the opening parenthesis keeps the aside separate.
 - A payee in running prose stays protected in bold or italics. A styled label at the start of a sentence and a name after a colon stay advisory unless a title or entity ending identifies a party.
+- The titled name check in #270 applies to sentences such as 'Pay Mr Smith.' A line without a full stop, question mark or exclamation mark counts as a heading, where a changed name stays advisory.
 
 ### `laconic-check`: added
 
@@ -102,7 +103,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Fixed
 
-- `preserve` and `diff` now split a sentence-opening verb before a titled name ('Pay Mr Smith.' to 'Pay Mr Jones.'), match on non-name words when a short sentence holds a clear name and unwrap inline link, reference, footnote and HTML markup around name words (#270). Lines without a full stop, question mark or exclamation mark still count as headings, where name changes are advisory.
+- `preserve` and `diff` now split a sentence-opening verb before a titled name (such as 'Pay Mr Smith' to 'Pay Mr Jones'), match on non-name words when a short sentence holds a clear name, and unwrap inline link, reference, footnote and HTML markup around name words (#270).
 - `serial-comma` treats introductory prepositional phrases (such as 'Based on ...'), closed parenthetical titled appositives and trailing ', and not ...' contrast clauses as non-list punctuation instead of failing comma splices (#270).
 - `date` in `laconic-check` flags all-numeric `d/m/yyyy` and `m/d/yyyy` calendar dates in prose paragraphs whilst skipping headings, pipe tables, paths, fractions and versions; `vale/Laconic/date.yml` flags the same numeric forms without Gregorian calendar or heading and table exclusions, and `vale/README.md` lists it (#270).
 

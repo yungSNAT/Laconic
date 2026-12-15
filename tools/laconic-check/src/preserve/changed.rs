@@ -9,6 +9,7 @@
 //! words when they share at least half of the shorter one's. A sentence with no pair is new
 //! and what it adds fails only under `--strict`.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use super::reversal::{QUOTED, SKIP, content, sentences, words};
@@ -341,6 +342,7 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
     let mut end = first;
     let mut open = None;
     let mut note_prose = false;
+    let mut note_payment = false;
     let prose_word = |s: &str| s.starts_with(char::is_lowercase) && !JOINS.contains(&s);
     let (mut label_word, mut prose, mut depth) = (false, false, 0usize);
     for (i, token) in tokens.iter().enumerate().skip(first) {
@@ -371,30 +373,33 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
             // An interior lower-case word suggests prose. At either edge
             // recognise payment verbs too, as in '(Kauri Lane paid.)'.
             let inner = word.trim_matches(|c: char| !c.is_alphanumeric());
-            note_prose |= (depth != 0 && prose_word(word))
-                || payment_action(&inner.to_ascii_lowercase()).is_some();
+            note_prose |= depth != 0 && prose_word(word);
+            note_payment |= payment_action(&inner.to_ascii_lowercase()).is_some();
         }
         let visible = outside.trim_matches(|c: char| !c.is_alphanumeric());
         label_word |= visible.starts_with(char::is_uppercase);
         prose |= prose_word(visible);
         let tail = super::without_notes(word.trim_end_matches(['.', ',', ';', ':', '!', '?']));
+        let outside_qualifier = word.contains("*(") || word.contains("_(");
+        if (tail.ends_with(mark) || outside_qualifier) && ends_in_colon(token) {
+            return i + 1;
+        }
         if tail.ends_with(mark) {
-            if ends_in_colon(token) {
-                return i + 1;
-            }
             let stop = sentence_stop(tail);
+            let list = tail.trim_end_matches(mark).eq_ignore_ascii_case("etc.)");
+            let clause = note_payment || (note_prose && !list);
             // A single word can introduce a caption ('Fig.'). A punctuated
             // clause in a note is prose, unlike a list ending in 'etc.'.
             if stop && i == first {
                 label_word = false;
-            } else if label_word && !prose && depth == 0 && !(stop && note_prose) {
+            } else if label_word && !prose && depth == 0 && !(stop && clause) {
                 end = i + 1;
             }
             if stop && i > first {
                 break;
             }
             open = None;
-        } else if word.contains("*(") || word.contains("_(") {
+        } else if outside_qualifier {
             // The qualifier is outside the emphasis.
             break;
         } else {
@@ -425,7 +430,6 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
             let word = super::name_word(token);
             let qualifier = word
                 .strip_prefix(&run[last])
-                .map(|tail| tail.trim_start_matches(['*', '_']))
                 .filter(|s| s.starts_with('(') && s.ends_with(')'))
                 .unwrap_or_default();
             let clear = !heading
@@ -539,7 +543,8 @@ fn parse(text: &str) -> Vec<Sentence> {
                     wording.push_str(if in_name[i] {
                         &tokens[i]
                     } else {
-                        word.trim_matches(['*', '_'])
+                        word.trim_start_matches(['*', '_'])
+                            .trim_end_matches(['*', '_', ',', '.', ';', '!', '?'])
                     });
                     wording.push(' ');
                 }
@@ -629,13 +634,22 @@ impl Pairing {
                 if let Some(pair) = fixed {
                     return pair;
                 }
-                // Another payment may already mention the new branch. Prefer
-                // an unused sentence with the same words in the same order.
+                // Among payments with the same wording, keep as many of
+                // the other parties' branches as possible, then prefer order.
                 if !e.names.is_empty()
-                    && let Some(i) = original
+                    && let Some((i, _)) = original
                         .iter()
                         .enumerate()
-                        .position(|(i, o)| !taken[i] && o.wording == e.wording)
+                        .filter(|(i, o)| !taken[*i] && o.wording == e.wording)
+                        .max_by_key(|(i, o)| {
+                            let kept = o
+                                .names
+                                .iter()
+                                .zip(&e.names)
+                                .filter(|(a, b)| a.end == b.end && a.qualifier == b.qualifier)
+                                .count();
+                            (kept, Reverse(*i))
+                        })
                 {
                     taken[i] = true;
                     return Some(i);
@@ -1455,12 +1469,17 @@ mod tests {
             "_Reference: approved!_ _We paid Kauri Lane(NSW) today._",
             "<b>Reference: approved.</b> <b>We paid Kauri Lane(NSW) today.</b>",
             "**We paid Kauri Lane(NSW).** **Receipt:** see below.",
+            "**We paid Kauri Lane(NSW) for supplies etc.** **Receipt:** see below.",
+            "**(We paid Kauri Lane(NSW) for supplies etc.)** **Receipt:** see below.",
+            "**Payment Details (We paid Kauri Lane(NSW) for supplies etc.)**",
             "**(We paid Kauri Lane(NSW).)** **Receipt:** see below.",
             "**“We paid Kauri Lane(NSW) today.”** **Receipt:** see below.",
             "**We paid Kauri Lane(NSW) today.**(1) **Receipt:** see below.",
             "**Payment Details (We paid Kauri Lane(NSW) today.)**",
             "**Payment Details (Kauri Lane(NSW) paid.)**",
             "**Payment Details (Pay Kauri Lane(NSW).)**",
+            "We checked **Kauri Lane(NSW)**'s invoice.",
+            "We checked **Kauri Lane(NSW)**’s invoice.",
             "**Payment Details (We met Kauri Lane(NSW).)**",
             "**(We paid Kauri Lane(NSW)) Monday.**",
             "**(as agreed)—pay Kauri Lane(NSW).**",
@@ -1495,6 +1514,8 @@ mod tests {
         assert!(changed(&paid("NSW"), &paid("Vic")).contains_key("name"));
         for label in [
             "**Fees for Kauri Lane(NSW)**:",
+            "**Kauri Lane**(NSW):",
+            "**Payment Options (available from Kauri Lane(NSW), etc.)** —",
             "**Fees** **for** **Kauri Lane(NSW):**",
             "**Payment Details (for Kauri Lane(NSW)):**",
             "**Payment Details** *(for Kauri Lane(NSW))*:",
@@ -1641,6 +1662,30 @@ mod tests {
 
     #[test]
     fn a_branch_change_is_local_to_the_paired_sentence() {
+        assert!(
+            changed(
+                "We checked Kauri Lane(NSW)'s invoice.",
+                "We checked **Kauri Lane(NSW)**'s invoice."
+            )
+            .is_empty()
+        );
+        assert_eq!(
+            changed(
+                "Today we paid Kauri Lane(Vic) $50. Today, we paid Kauri Lane(NSW) $100.",
+                "Today we paid Kauri Lane(Vic) $50. Today we paid Kauri Lane(Vic) $100."
+            )["name"],
+            ["'Kauri Lane(NSW)' to 'Kauri Lane(Vic)'"]
+        );
+        assert_eq!(
+            changed(
+                "We paid Kauri Lane(NSW) and Totara Row(QLD). We paid Kauri Lane(Vic) and Totara Row(WA).",
+                "We paid Kauri Lane(TAS) and Totara Row(WA). We paid Kauri Lane(SA) and Totara Row(QLD)."
+            )["name"],
+            [
+                "'Kauri Lane(NSW)' to 'Kauri Lane(SA)'",
+                "'Kauri Lane(Vic)' to 'Kauri Lane(TAS)'"
+            ]
+        );
         let currencies = "We paid Kauri Lane(NSW) $50. We paid Kauri Lane(Vic) £50.";
         let switched = "We paid Kauri Lane(Vic) $50. We paid Kauri Lane(NSW) £50.";
         assert_eq!(changed(currencies, switched)["name"].len(), 2);

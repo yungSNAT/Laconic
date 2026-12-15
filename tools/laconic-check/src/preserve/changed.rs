@@ -314,6 +314,41 @@ fn names(sentence: &str, heading: bool) -> Vec<Name> {
     names_in(&unwrap_markup(sentence), heading)
 }
 
+fn ends_in_colon(token: &str) -> bool {
+    token
+        .trim_end_matches(|c: char| !c.is_alphanumeric() && c != ':')
+        .ends_with(':')
+}
+
+/// A leading label can span several runs or style each word separately. A lower-case
+/// word other than a join suggests prose unless a colon explicitly ends the label.
+fn leading_label_end(tokens: &[&str], first: usize) -> usize {
+    let mut end = first;
+    let mut open = None;
+    let mut prose = false;
+    for (i, token) in tokens.iter().enumerate().skip(first) {
+        let Some(mark) = open.or_else(|| token.chars().next().filter(|c| matches!(c, '*' | '_')))
+        else {
+            break;
+        };
+        let word = token.trim_start_matches(mark);
+        prose |= word.starts_with(char::is_lowercase) && !JOINS.contains(&word);
+        let tail = super::without_notes(word.trim_end_matches(['.', ',', ';', ':', '!', '?']));
+        if tail.ends_with(mark) {
+            if !prose || ends_in_colon(token) {
+                end = i + 1;
+            }
+            open = None;
+        } else if word.contains("*(") || word.contains("_(") {
+            // The qualifier is outside the emphasis.
+            break;
+        } else {
+            open = Some(mark);
+        }
+    }
+    end
+}
+
 /// The names in a plain (markup-unwrapped) sentence: runs of capitalised words that are not
 /// month or day names or in `NOT_NAME_WORDS`, ended by a possessive or a mark after a word
 /// or before one. Only a title or an entity ending can make a label clear. Emphasis marks a
@@ -321,23 +356,7 @@ fn names(sentence: &str, heading: bool) -> Vec<Name> {
 fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
     let tokens: Vec<_> = sentence.split_whitespace().collect();
     let first = tokens.iter().position(|t| t.contains(char::is_alphabetic));
-    // A leading label can span several runs or style each word separately.
-    // An unstyled qualifier after the closing marker falls outside the label.
-    let mut label_end = first.unwrap_or(0);
-    while let Some(token) = tokens.get(label_end)
-        && let Some(mark) = token.chars().next().filter(|c| matches!(c, '*' | '_'))
-        && let Some(offset) = tokens[label_end..]
-            .iter()
-            .position(|t| t.trim_start_matches(mark).contains(mark))
-    {
-        label_end += offset;
-        let end =
-            super::without_notes(tokens[label_end].trim_end_matches(['.', ',', ';', '!', '?']));
-        if !end.ends_with(mark) {
-            break;
-        }
-        label_end += 1;
-    }
+    let label_end = leading_label_end(&tokens, first.unwrap_or(0));
     let mut out = Vec::new();
     let mut run: Vec<String> = Vec::new();
     let mut after_colon = false;
@@ -399,9 +418,7 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
         if bare.is_some() || cut || unmarked.ends_with(|c: char| !c.is_alphanumeric()) {
             close(&mut run, i + 1, after_colon);
         }
-        after_colon |= token
-            .trim_end_matches(|c: char| !c.is_alphanumeric() && c != ':')
-            .ends_with(':');
+        after_colon |= ends_in_colon(token);
     }
     close(&mut run, tokens.len(), after_colon);
     out
@@ -1296,6 +1313,39 @@ mod tests {
         assert!(changed(&fees("NSW"), &fees("Vic")).contains_key("name"));
         assert!(
             changed("We paid A*STAR Research.", "We paid ASTAR Research.").contains_key("name")
+        );
+    }
+
+    #[test]
+    fn a_leading_label_ends_before_prose_even_when_the_whole_sentence_is_styled() {
+        for label in [
+            "**Fees for Kauri Lane(NSW)**:",
+            "**Fees** **for** **Kauri Lane(NSW):**",
+        ] {
+            let line = format!("{label} update the address.");
+            assert!(changed(&line, &line.replace("NSW", "Vic")).is_empty());
+        }
+        for (left, right) in [("**", "**"), ("<em>", "</em>"), ("_", "_")] {
+            let sentence = |name: &str| format!("{left}We paid {name} today.{right}");
+            assert!(changed(&sentence("Kauri Lane"), &sentence("Totara Row")).contains_key("name"));
+        }
+        for label in [
+            "**Kauri Lane(NSW)**:",
+            "__A_STAR Research(NSW)__",
+            "**A*STAR Research(NSW)**",
+        ] {
+            let line = format!("{label} update the address.");
+            assert!(
+                changed(&line, &line.replace("NSW", "Vic")).is_empty(),
+                "{line}"
+            );
+        }
+        assert!(
+            changed(
+                "**Easy Setup and Instant Results**: contact us.",
+                "**Easy Setup and Quick Results**: contact us."
+            )
+            .is_empty()
         );
     }
 

@@ -46,12 +46,14 @@ const JOINS: &[&str] = &["and", "or", "nor", "but"];
 /// A run of 2 or more capitalised words in a sentence, `start..end` in its tokens.
 struct Name {
     words: Vec<String>,
+    /// An attached qualifier such as '(Vic)', separate so 'Ltd' still ends a company name.
+    qualifier: String,
     start: usize,
     end: usize,
     /// It starts the sentence, so its first word may be capitalised only for that.
     initial: bool,
     /// It clearly names a party, so replacing it fails: it has a title or an entity's ending,
-    /// or it is a run inside a sentence, not after a colon, on a line that is no heading.
+    /// or it is outside a label in prose and either non-initial or qualified.
     clear: bool,
 }
 
@@ -84,6 +86,9 @@ impl Name {
     /// Whether both name one party. 2 cores cut at the start of a sentence are not compared:
     /// 'Ngata Family Trust' and 'Hika Family Trust' would both leave 'Family Trust'.
     fn same(&self, other: &Name) -> bool {
+        if self.qualifier != other.qualifier {
+            return false;
+        }
         self.forms().iter().enumerate().any(|(i, a)| {
             other.forms().iter().enumerate().any(|(j, b)| {
                 (i == 0 || j == 0) && same_party(a, self.company(), b, other.company())
@@ -92,7 +97,7 @@ impl Name {
     }
 
     fn shown(&self) -> String {
-        self.words.join(" ")
+        self.words.join(" ") + &self.qualifier
     }
 }
 
@@ -301,12 +306,18 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
             let start = end - run.len();
             let initial = Some(start) == first;
             let last = run.len() - 1;
+            let token = tokens[end - 1].trim_start_matches(|c: char| !c.is_alphanumeric());
+            let qualifier = super::name_word(token)
+                .strip_prefix(&run[last])
+                .filter(|s| s.starts_with('(') && s.ends_with(')'))
+                .unwrap_or_default();
             let clear = !heading
                 && (TITLES.contains(&run[0].as_str())
                     || ENTITY_ENDINGS.contains(&run[last].as_str())
                     || run[last - 1..] == ["Super", "Fund"]
-                    || !(initial || label));
+                    || (!label && (!initial || !qualifier.is_empty())));
             out.push(Name {
+                qualifier: qualifier.to_owned(),
                 words: std::mem::take(run),
                 start,
                 end,
@@ -322,8 +333,7 @@ fn names_in(sentence: &str, heading: bool) -> Vec<Name> {
         }
         emphasis |= token.starts_with(['*', '_']);
         let trimmed = token.trim_matches(|c: char| !c.is_alphanumeric());
-        // A word ends at its first bracket, so a non-link suffix such as 'Kauri Lane(NSW)' is no
-        // part of a name.
+        // A bracket ends the word. Closing the run collects any attached qualifier.
         let word = trimmed[..trimmed
             .find(['[', ']', '(', ')', '<', '>'])
             .unwrap_or(trimmed.len())]
@@ -971,6 +981,7 @@ mod tests {
     fn name(words: &str, initial: bool) -> Name {
         Name {
             words: words.split(' ').map(String::from).collect(),
+            qualifier: String::new(),
             start: 0,
             end: 0,
             initial,
@@ -1079,6 +1090,43 @@ mod tests {
             quote(&"word ".repeat(30)),
             format!("{:?}", "word ".repeat(16) + "...")
         );
+    }
+
+    #[test]
+    fn attached_qualifiers_preserve_name_boundaries() {
+        assert_eq!(
+            changed("Ngaio Trust(NZ) paid.", "Ngaio Trust(NSW) paid.")["name"],
+            ["'Ngaio Trust(NZ)' to 'Ngaio Trust(NSW)'"]
+        );
+        assert_eq!(
+            changed("Kauri Lane(NSW) paid.", "Kauri Lane(Vic) paid.")["name"],
+            ["'Kauri Lane(NSW)' to 'Kauri Lane(Vic)'"]
+        );
+        for (prefix, suffix) in [("# ", ""), ("Payee: ", ""), ("**", "**")] {
+            let line = |state: &str| format!("{prefix}Kauri Lane({state}){suffix}.");
+            assert!(changed(&line("NSW"), &line("Vic")).is_empty(), "{prefix}");
+        }
+        assert_eq!(
+            changed(
+                "We paid [Tui Rōpū(Ōtautahi)](https://example.org) today.",
+                "We paid Tui Rōpū(Tāmaki) today."
+            )["name"],
+            ["'Tui Rōpū(Ōtautahi)' to 'Tui Rōpū(Tāmaki)'"]
+        );
+        let full = "We paid Kauri Lane Pty Ltd(NSW).";
+        let short = "We paid Kauri Lane(NSW).";
+        let plain = "We paid Kauri Lane.";
+        assert!(changed(full, short).is_empty());
+        assert!(changed(short, full).is_empty());
+        assert!(changed(plain, short).contains_key("name"));
+        assert!(changed(short, plain).contains_key("name"));
+        for suffix in [" (Vic)", "(Vic", "()", "(*)", "[note]", "(Vic)more"] {
+            let edited = format!("We paid Kauri Lane{suffix} today.");
+            assert!(
+                changed("We paid Kauri Lane today.", &edited).is_empty(),
+                "{edited}"
+            );
+        }
     }
 
     #[test]

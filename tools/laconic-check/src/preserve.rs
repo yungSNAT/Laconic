@@ -271,6 +271,25 @@ pub fn names(original: &str, edited: &str) -> Vec<String> {
         .collect()
 }
 
+/// Keep a single parenthesised word attached to a name, including its closing mark.
+fn name_word(token: &str) -> &str {
+    if let Some((base, tail)) = token.split_once('(')
+        && base.ends_with(char::is_alphanumeric)
+        && let Some((value, rest)) = tail.split_once(')')
+        && !value.is_empty()
+        && value.chars().all(char::is_alphanumeric)
+    {
+        let marks = rest
+            .strip_prefix("'s")
+            .or_else(|| rest.strip_prefix("\u{2019}s"))
+            .unwrap_or(rest);
+        if !marks.contains(char::is_alphanumeric) {
+            return token.strip_suffix(rest).unwrap_or(token);
+        }
+    }
+    token.trim_end_matches(|c: char| !c.is_alphanumeric())
+}
+
 /// Every run of 2 or 3 words in `text` as a name in it would read, so looking up a name
 /// takes constant time: the first word without opening marks, as in '(Priya', and the last
 /// without closing marks or what follows a mark inside it, as in 'Nair's' and 'Nair-Smith'.
@@ -283,7 +302,7 @@ fn word_runs(text: &str) -> HashSet<String> {
     let words: Vec<&str> = text.split_whitespace().collect();
     let mut runs = HashSet::new();
     for (i, last) in words.iter().enumerate() {
-        let whole = last.trim_end_matches(|c: char| !c.is_alphanumeric());
+        let whole = name_word(last);
         let stem = &whole[..whole
             .find(|c: char| !c.is_alphanumeric())
             .unwrap_or(whole.len())];
@@ -316,7 +335,7 @@ fn name_runs(text: &str) -> Vec<String> {
         let mut run: Vec<&str> = Vec::new();
         let mut tokens = line.split_whitespace().peekable();
         while let Some(token) = tokens.next() {
-            let word = token.trim_matches(|c: char| !c.is_alphanumeric());
+            let word = name_word(token.trim_start_matches(|c: char| !c.is_alphanumeric()));
             let capital = word.starts_with(char::is_uppercase) && !NOT_NAME_WORDS.contains(&word);
             if capital {
                 run.push(word);
@@ -1895,6 +1914,16 @@ mod tests {
 
     #[test]
     fn names_are_advisory_and_ignore_a_leading_common_word() {
+        assert_eq!(
+            names("We paid Kauri Lane(NSW).", "We paid Kauri Lane(Vic)."),
+            ["Kauri Lane(NSW)"]
+        );
+        assert!(names("We paid Kauri Lane(NSW).", "Kauri Lane(NSW)'s fee.").is_empty());
+        assert!(names("We paid Kauri Lane(NSW).", "Kauri Lane(NSW)\u{2019}s fee.").is_empty());
+        let east = "We paid Kauri Lane(NSW)(East).";
+        let west = "We paid Kauri Lane(NSW)(West).";
+        assert!(!names(east, west).is_empty());
+        assert!(!names(west, east).is_empty());
         assert_eq!(
             names(
                 "Priya Nair approved it. The Audit Committee met.",

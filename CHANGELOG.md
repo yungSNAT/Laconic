@@ -6,6 +6,10 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ## [Unreleased]
 
+### `laconic-check`: fixed
+
+- `preserve` and `diff` now report a changed name when 'Kauri Lane(NSW)' becomes 'Kauri Lane(Vic)' in a sentence. An attached qualifier can identify a name even at the start of a sentence. It must be a single word of letters or digits in parentheses. A space before the opening parenthesis keeps the aside separate.
+
 ### `laconic-check`: added
 
 - `diff --receipt[=markdown|json]` prints a preservation receipt with file names, summary counts (`hunks`, `marked`, `unplaced`) and 1-based original and edited line spans for every dropped, changed or added protected item, matching `diff`'s hunk order and exit status, with shell completions for bash, zsh, fish and PowerShell (#300).
@@ -97,7 +101,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Fixed
 
-- `preserve` and `diff` now split a sentence-opening verb before a titled name (such as 'Pay Mr Smith' to 'Pay Mr Jones'), match on non-name words when a short sentence holds a clear name, and unwrap inline link, reference, footnote and HTML markup around name words (#270).
+- `preserve` and `diff` now split a sentence-opening verb before a titled name ('Pay Mr Smith.' to 'Pay Mr Jones.'), match on non-name words when a short sentence holds a clear name and unwrap inline link, reference, footnote and HTML markup around name words (#270). Lines without a full stop, question mark or exclamation mark still count as headings, where name changes are advisory.
 - `serial-comma` treats introductory prepositional phrases (such as 'Based on ...'), closed parenthetical titled appositives and trailing ', and not ...' contrast clauses as non-list punctuation instead of failing comma splices (#270).
 - `date` in `laconic-check` flags all-numeric `d/m/yyyy` and `m/d/yyyy` calendar dates in prose paragraphs whilst skipping headings, pipe tables, paths, fractions and versions; `vale/Laconic/date.yml` flags the same numeric forms without Gregorian calendar or heading and table exclusions, and `vale/README.md` lists it (#270).
 

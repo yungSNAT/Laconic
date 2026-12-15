@@ -369,6 +369,7 @@ fn a_name_in_a_heading_label_or_sentence_opening_is_only_listed() {
             "Paid to Totara Row on time\n",
         ),
         ("capitals", "KAURI LANE PAID.", "TOTARA ROW PAID."),
+        ("title-label", "Pay Mr Smith $30", "Pay Mr Jones $30"),
         (
             "opening",
             "Dear Hiring Manager, thank you.",
@@ -482,6 +483,24 @@ fn a_link_or_footnote_mark_on_a_name_changes_no_party() {
                 "plain-to-linked-party",
                 "We paid Kauri Lane on 3 May.",
                 "We paid [Totara Row](https://example.com/pay) on 3 May.",
+                "changed name: 'Kauri Lane' to 'Totara Row'",
+            ),
+            (
+                "qualified-party",
+                "We paid Kauri Lane(NSW) on 3 May.",
+                "We paid Kauri Lane(Vic) on 3 May.",
+                "changed name: 'Kauri Lane(NSW)' to 'Kauri Lane(Vic)'",
+            ),
+            (
+                "slash-party",
+                "We paid Kauri/Totara Row on 3 May.",
+                "We paid Kauri/Rimu Row on 3 May.",
+                "changed name: 'Kauri/Totara Row' to 'Kauri/Rimu Row'",
+            ),
+            (
+                "tagged-party",
+                "We paid Kauri <span>Lane</span> on 3 May.",
+                "We paid Totara <span>Row</span> on 3 May.",
                 "changed name: 'Kauri Lane' to 'Totara Row'",
             ),
             (

@@ -107,7 +107,7 @@ impl Name {
     fn clear_in<'a>(&self, mut paired: impl Iterator<Item = &'a Name>) -> bool {
         self.clear
             || (self.plain_opening
-                && paired.any(|n| n.clear && !n.qualifier.is_empty() && n.core() == self.core()))
+                && paired.any(|n| n.clear && !n.qualifier.is_empty() && n.same_base(self)))
     }
 }
 
@@ -294,9 +294,14 @@ fn html_markup_end(chars: &[char], i: usize) -> Option<(usize, Option<char>)> {
                 // qualifier must not insert a literal asterisk into its spelling.
                 let emphasis = matches!(name.as_str(), "em" | "strong" | "b" | "i")
                     && if closing {
-                        chars
-                            .get(tag_end)
-                            .is_none_or(|c| c.is_whitespace() || ".,;:!?(]".contains(*c))
+                        chars.get(tag_end).is_none_or(|c| {
+                            c.is_whitespace()
+                                || "(]".contains(*c)
+                                || (".,;:!?".contains(*c)
+                                    && !chars
+                                        .get(tag_end + 1)
+                                        .is_some_and(|next| next.is_alphanumeric()))
+                        })
                     } else {
                         i == 0 || chars[i - 1].is_whitespace() || chars[i - 1] == '['
                     };
@@ -341,8 +346,8 @@ fn sentence_stop(token: &str) -> bool {
 fn leading_label_end(tokens: &[&str], first: usize) -> usize {
     let mut end = first;
     let mut open = None;
-    let mut note_prose = false;
-    let mut note_payment = false;
+    let (mut note_subject, mut note_verb, mut clause) = (false, false, false);
+    let mut payment = false;
     let prose_word = |s: &str| s.starts_with(char::is_lowercase) && !JOINS.contains(&s);
     let (mut label_word, mut prose, mut depth) = (false, false, 0usize);
     for (i, token) in tokens.iter().enumerate().skip(first) {
@@ -355,6 +360,11 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
         // closing parenthesis, even when a dash joins it to the next word.
         let mut outside = word;
         if depth != 0 || word.starts_with('(') {
+            // A name in one note and a status in the next are not a clause.
+            if depth == 0 {
+                note_subject = false;
+                note_verb = false;
+            }
             outside = "";
             for (j, c) in word.char_indices() {
                 match c {
@@ -370,24 +380,26 @@ fn leading_label_end(tokens: &[&str], first: usize) -> usize {
                     outside = "";
                 }
             }
-            // An interior lower-case word suggests prose. At either edge
-            // recognise payment verbs too, as in '(Kauri Lane paid.)'.
+            // A status like '(paid)' has no subject. In a clause, look for
+            // prose following a subject, or a payment verb on either side.
             let inner = word.trim_matches(|c: char| !c.is_alphanumeric());
-            note_prose |= depth != 0 && prose_word(word);
-            note_payment |= payment_action(&inner.to_ascii_lowercase()).is_some();
+            let verb = payment_action(&inner.to_ascii_lowercase()).is_some();
+            clause |= note_subject && depth != 0 && prose_word(inner);
+            note_subject |= !verb && inner.starts_with(char::is_uppercase);
+            note_verb |= verb;
+            clause |= note_subject && note_verb;
         }
         let visible = outside.trim_matches(|c: char| !c.is_alphanumeric());
         label_word |= visible.starts_with(char::is_uppercase);
         prose |= prose_word(visible);
+        payment |= payment_action(visible).is_some();
         let tail = super::without_notes(word.trim_end_matches(['.', ',', ';', ':', '!', '?']));
         let outside_qualifier = word.contains("*(") || word.contains("_(");
-        if (tail.ends_with(mark) || outside_qualifier) && ends_in_colon(token) {
+        if !payment && (tail.ends_with(mark) || outside_qualifier) && ends_in_colon(token) {
             return i + 1;
         }
         if tail.ends_with(mark) {
             let stop = sentence_stop(tail);
-            let list = tail.trim_end_matches(mark).eq_ignore_ascii_case("etc.)");
-            let clause = note_payment || (note_prose && !list);
             // A single word can introduce a caption ('Fig.'). A punctuated
             // clause in a note is prose, unlike a list ending in 'etc.'.
             if stop && i == first {
@@ -540,12 +552,19 @@ fn parse(text: &str) -> Vec<Sentence> {
             let mut wording = String::new();
             if !names.is_empty() {
                 for (i, word) in plain.split_whitespace().enumerate() {
-                    wording.push_str(if in_name[i] {
-                        &tokens[i]
+                    let word = word
+                        .trim_start_matches(['*', '_'])
+                        .trim_end_matches(['*', '_', '.', '!', '?']);
+                    if in_name[i] {
+                        wording.push_str(&tokens[i]);
+                    } else if let Some(mark) = word.find(currency_mark)
+                        && let Some(amount) = payment_key(&word[mark..])
+                    {
+                        wording.push_str(&word[..mark]);
+                        wording.push_str(&amount);
                     } else {
-                        word.trim_start_matches(['*', '_'])
-                            .trim_end_matches(['*', '_', ',', '.', ';', '!', '?'])
-                    });
+                        wording.push_str(word);
+                    }
                     wording.push(' ');
                 }
             }
@@ -640,7 +659,9 @@ impl Pairing {
                     && let Some((i, _)) = original
                         .iter()
                         .enumerate()
-                        .filter(|(i, o)| !taken[*i] && o.wording == e.wording)
+                        .filter(|(i, o)| {
+                            !taken[*i] && (o.wording == e.wording || o.tokens == e.tokens)
+                        })
                         .max_by_key(|(i, o)| {
                             let kept = o
                                 .names
@@ -648,7 +669,7 @@ impl Pairing {
                                 .zip(&e.names)
                                 .filter(|(a, b)| a.end == b.end && a.qualifier == b.qualifier)
                                 .count();
-                            (kept, Reverse(*i))
+                            (o.wording == e.wording, kept, Reverse(*i))
                         })
                 {
                     taken[i] = true;
@@ -1342,6 +1363,10 @@ mod tests {
 
     #[test]
     fn a_qualifier_identifies_only_the_same_plain_opening() {
+        let early = "Yesterday Kauri Lane(NSW) paid the invoice.";
+        let late = "Kauri Lane paid the invoice yesterday.";
+        assert!(changed(early, late).contains_key("name"));
+        assert!(changed(late, early).contains_key("name"));
         let plain = "Kauri Lane paid.";
         let qualified = "Kauri Lane(NSW) paid.";
         assert!(changed(qualified, plain).contains_key("name"));
@@ -1432,6 +1457,13 @@ mod tests {
 
     #[test]
     fn markup_within_words_or_before_a_name_does_not_change_its_identity() {
+        assert!(
+            changed(
+                "We paid J.P.Morgan Group.",
+                "We paid <em>J</em>.P.Morgan Group."
+            )
+            .is_empty()
+        );
         for styled in [
             "Kauri L<em>an</em>e(NSW)",
             "Kauri Lane(N<i>S</i>W)",
@@ -1477,6 +1509,9 @@ mod tests {
             "**We paid Kauri Lane(NSW) today.**(1) **Receipt:** see below.",
             "**Payment Details (We paid Kauri Lane(NSW) today.)**",
             "**Payment Details (Kauri Lane(NSW) paid.)**",
+            "**Payment History (Kauri Lane(NSW) paid.) (approved).**",
+            "**We paid Kauri Lane**(NSW): the invoice was overdue.",
+            "**Payment History (We met Kauri Lane(NSW) and discussed pricing, delivery, etc.)**",
             "**Payment Details (Pay Kauri Lane(NSW).)**",
             "We checked **Kauri Lane(NSW)**'s invoice.",
             "We checked **Kauri Lane(NSW)**’s invoice.",
@@ -1552,6 +1587,20 @@ mod tests {
 
     #[test]
     fn a_styled_label_can_span_several_runs_or_a_link() {
+        assert!(
+            changed(
+                "**Payment History (Kauri Lane) (paid).**",
+                "**Payment History (Totara Row) (paid).**"
+            )
+            .is_empty()
+        );
+        for status in ["paid", "Paid", "refunded"] {
+            let line = format!("**Kauri Lane(NSW) ({status}).**");
+            assert!(
+                changed(&line, &line.replace("NSW", "Vic")).is_empty(),
+                "{line}"
+            );
+        }
         for example in ["**e.g.**", "_i.e._"] {
             let line = format!("Payment options: {example} Kauri Lane(NSW) or direct deposit.");
             assert!(changed(&line, &line.replace("NSW", "Vic")).is_empty());
@@ -1662,6 +1711,16 @@ mod tests {
 
     #[test]
     fn a_branch_change_is_local_to_the_paired_sentence() {
+        let shipping = "For shipping only, we paid Kauri Lane(NSW). For shipping, only we paid Kauri Lane(Vic).";
+        let switched = "For shipping only, we paid Kauri Lane(Vic). For shipping, only we paid Kauri Lane(NSW).";
+        assert_eq!(changed(shipping, switched)["name"].len(), 2);
+        assert_eq!(
+            changed(
+                "We paid Kauri Lane(Vic) $50. We paid Kauri Lane(NSW) $1,000.",
+                "We paid Kauri Lane(Vic) $50. We paid Kauri Lane(Vic) $1000."
+            )["name"],
+            ["'Kauri Lane(NSW)' to 'Kauri Lane(Vic)'"]
+        );
         assert!(
             changed(
                 "We checked Kauri Lane(NSW)'s invoice.",

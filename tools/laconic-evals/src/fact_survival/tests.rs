@@ -233,6 +233,11 @@ fn normalising_folds_with_python_3_15s_unicode_17_data() {
         let text = char::from_u32(code).unwrap().to_string();
         assert_eq!(normalise(&text), text, "U+{code:04X}");
     }
+    assert_eq!(
+        normalise("Straße\u{A7DD}\u{1DF95}Σ  FINE"),
+        "strasse\u{A7DD}\u{1DF95}σ fine"
+    );
+    assert_eq!(normalise("  KEEP\tThe Quote!  "), "keep the quote!");
 }
 
 #[test]

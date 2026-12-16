@@ -192,10 +192,52 @@ pub fn normalise(text: &str) -> String {
             other => other,
         })
         .collect();
-    let joined = py::words(&straight).collect::<Vec<_>>().join(" ");
-    icu_casemap::CaseMapper::new()
-        .fold_string(&joined)
-        .into_owned()
+    let mut joined = py::words(&straight).collect::<Vec<_>>().join(" ");
+    if joined.is_ascii() {
+        joined.make_ascii_lowercase();
+        return joined;
+    }
+    // Python 3.15 uses Unicode 17. Only these 21 scalars gained folds in Unicode 18.
+    // Full default folding is context independent, so fold the spans between them.
+    let map = icu_casemap::CaseMapper::new();
+    let mut result = String::new();
+    let mut start = 0;
+    for (i, c) in joined.char_indices() {
+        if matches!(
+            c as u32,
+            0xA7DD
+                | 0xA7E2
+                | 0xAB6C
+                | 0xAB6D
+                | 0x1DF40
+                | 0x1DF48
+                | 0x1DF4A
+                | 0x1DF4D
+                | 0x1DF51
+                | 0x1DF68
+                | 0x1DF6A
+                | 0x1DF6C
+                | 0x1DF6E
+                | 0x1DF72
+                | 0x1DF74
+                | 0x1DF76
+                | 0x1DF78
+                | 0x1DF7A
+                | 0x1DF7C
+                | 0x1DF7E
+                | 0x1DF95
+        ) {
+            result.push_str(&map.fold_string(&joined[start..i]));
+            result.push(c);
+            start = i + c.len_utf8();
+        }
+    }
+    let tail = map.fold_string(&joined[start..]);
+    if start == 0 {
+        return tail.into_owned();
+    }
+    result.push_str(&tail);
+    result
 }
 
 /// The reply's ids mapped to their rows, as `{row.get("id"): row for row in parsed["items"]}`.

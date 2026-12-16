@@ -10,8 +10,8 @@ publish = false
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 fancy-regex = "0.21.0"
-# ~2.3: Unicode 17 case folding, as Python 3.15's casefold; 2.4 has Unicode 18.
-icu_casemap = "~2.3.0"
+# Keep the Unicode version stable until Python's casefold mappings are compared again.
+icu_casemap = "~2.4.0"
 jiff = { version = "1.0.0", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 num-bigint = "0.5.1"
 serde_json = { version = "1", features = ["preserve_order"] }

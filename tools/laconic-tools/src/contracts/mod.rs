@@ -211,6 +211,27 @@ fn re(pattern: &str) -> regex::Regex {
 }
 
 #[test]
+fn release_installers_have_distinct_concurrency_groups() {
+    // Both calls inherit the release workflow's github.workflow and github.run_id.
+    let mut groups = std::collections::BTreeSet::new();
+    for name in [
+        "laconic-check-release",
+        "laconic-check-action",
+        "scoop-install",
+    ] {
+        let workflow = read(&root().join(format!(".github/workflows/{name}.yml")));
+        let group = workflow
+            .lines()
+            .find_map(|line| line.strip_prefix("  group: "))
+            .unwrap_or_else(|| panic!("missing concurrency group in {name}"));
+        assert!(
+            groups.insert(group.to_ascii_lowercase()),
+            "{name} reuses {group}"
+        );
+    }
+}
+
+#[test]
 fn patterns_treat_whitespace_as_python_does() {
     // Python's re splits 'refresh\n\x1c\nupdate' at the blank line; so must the port.
     let blank = re(r"\n[^\S\n]*\n");

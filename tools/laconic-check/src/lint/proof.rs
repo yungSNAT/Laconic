@@ -284,6 +284,7 @@ fn check_spacing(masked: &[char], chars: &[char], push: &mut Push) {
     let letter = |k: usize| chars.get(k).is_some_and(|c| c.is_alphabetic()) && text(k);
     // The gap after a list, quote or heading marker is layout.
     let marker = |c: &char| c.is_whitespace() || c.is_ascii_digit() || "-*+>#.)".contains(*c);
+    let layout_end = chars.iter().take_while(|c| marker(c)).count();
     #[cfg(test)]
     let mut previous_end = 0;
     let mut k = 1;
@@ -336,7 +337,7 @@ fn check_spacing(masked: &[char], chars: &[char], push: &mut Push) {
                     format!("space before '{next}'"),
                     Fix::of(chars, k, after - k, String::new()),
                 );
-            } else if after - k > 1 && prose && !chars[..k].iter().all(marker) {
+            } else if after - k > 1 && prose && k > layout_end {
                 push(
                     RuleId::Spacing,
                     k,

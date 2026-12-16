@@ -152,6 +152,16 @@ fn spacing_flags_gaps_and_misplaced_spaces_with_fixes() {
 }
 
 #[test]
+fn comma_spacing_checks_each_word_once() {
+    let word = "é".repeat(16_000);
+    let text = format!("{word},and {word},then");
+    let findings = found("spacing", &text);
+    assert_eq!(findings.len(), 2);
+    assert_eq!(findings[0].0, 16_001);
+    assert_eq!(findings[1].0, 32_006);
+}
+
+#[test]
 fn layout_code_and_abbreviations_are_not_spacing_faults() {
     for text in [
         "| Name   | Value  |\n| --- | --- |\n| a      | b |",

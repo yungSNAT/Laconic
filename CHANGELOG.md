@@ -70,6 +70,10 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
+### `laconic-check`: fixed
+
+- The comma spacing check no longer rereads a long word at every letter (#308).
+
 ## [laconic-check 0.12.0] - 2026-12-16
 
 ### `laconic-check`: fixed

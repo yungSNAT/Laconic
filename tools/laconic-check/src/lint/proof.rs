@@ -284,18 +284,26 @@ fn check_spacing(masked: &[char], chars: &[char], push: &mut Push) {
     let letter = |k: usize| chars.get(k).is_some_and(|c| c.is_alphabetic()) && text(k);
     // The gap after a list, quote or heading marker is layout.
     let marker = |c: &char| c.is_whitespace() || c.is_ascii_digit() || "-*+>#.)".contains(*c);
+    #[cfg(test)]
+    let mut previous_end = 0;
     let mut k = 1;
     while k < chars.len() {
-        if chars[k] != ' ' {
+        if chars[k] == ',' && text(k) && letter(k + 1) && letter(k + 2) {
             // 'late,and', not the coordinates 'x,y', a scope 'fix(api,cli)' or a glob.
             let run = chars[..k]
                 .iter()
                 .rev()
                 .take_while(|c| c.is_alphabetic())
                 .count();
+            // Disjoint runs bound the total backward scan by the input length.
+            #[cfg(test)]
+            {
+                assert!(k - run >= previous_end, "spacing scanned a word twice");
+                previous_end = k;
+            }
             let word_before = chars[k - 1] == ' '
                 || (run > 1 && letter(k - 1) && (run == k || chars[k - run - 1].is_whitespace()));
-            if chars[k] == ',' && text(k) && word_before && letter(k + 1) && letter(k + 2) {
+            if word_before {
                 push(
                     RuleId::Spacing,
                     k,
@@ -303,6 +311,8 @@ fn check_spacing(masked: &[char], chars: &[char], push: &mut Push) {
                     Fix::of(chars, k, 1, ", ".into()),
                 );
             }
+        }
+        if chars[k] != ' ' {
             k += 1;
             continue;
         }

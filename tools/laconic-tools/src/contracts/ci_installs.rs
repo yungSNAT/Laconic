@@ -195,6 +195,18 @@ fn pi_glob_matcher_excludes_the_known_vulnerable_range() {
 }
 
 #[test]
+fn pi_semver_excludes_the_known_vulnerable_range() {
+    // GHSA-rfgr-cjwv-66j6: range parsing in semver 7 before 7.8.6.
+    for package in pi_packages("semver") {
+        assert!(
+            version_tuple(&package) >= vec![7, 8, 6],
+            "{}",
+            package["version"]
+        );
+    }
+}
+
+#[test]
 fn load_checks_do_not_retain_checkout_credentials() {
     for name in WORKFLOWS {
         let text = read(&root().join(".github/workflows").join(name));

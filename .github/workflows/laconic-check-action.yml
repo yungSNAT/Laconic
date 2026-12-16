@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-action-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -94,8 +94,8 @@ jobs:
           out=$(cd "$tmp" && LACONIC_CHECK="$BIN" LACONIC_FILES="$files" \
             LACONIC_ARGS=$'--only\r\nproject/plain\r\n' "$BIN" action-lint) || status=$?
           test "$status" -eq 1
-          test "$(printf '%s\n' "$out" | grep -c 'title=laconic-check project/plain::')" -eq 2
-          printf '%s\n' "$out" | grep -q '2 failing findings across all the files, more than --max-findings allows (1)'
+          test "$(grep -c 'title=laconic-check project/plain::' <<< "$out")" -eq 2
+          grep -q '2 failing findings across all the files, more than --max-findings allows (1)' <<< "$out"
       # A version bump in action.yml names a release that is published only after the bump
       # merges, so until then the steps install the latest published release, with a warning.
       # The release workflow's run, on the tag, must find the release action.yml names.

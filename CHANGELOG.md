@@ -2,7 +2,7 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0` and `laconic-check-v0.11.0` are tagged. This change prepares `laconic-check-v0.12.0` for tagging after merge. No plugin version has a tag or release.
+The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0` and `laconic-check-v0.12.0` are tagged. This change prepares `laconic-check-v0.12.1` for tagging after merge. No plugin version has a tag or release.
 
 ## [Unreleased]
 
@@ -70,16 +70,22 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
+## [laconic-check 0.12.1] - 2026-12-18
+
 ### `laconic-check`: fixed
 
-- The comma spacing check no longer rereads a long word at every letter (#308).
 - The spacing check now scans leading list, quote and heading markers once per line, so long prefixes no longer slow it down at each gap (#310).
-- Block, inline and link HTML comment scanners now recognise the WHATWG `--!>` comment closer in addition to `-->`, keeping abrupt `<!-->` / `<!--->` closers and open `<!--!>` / `<!---!>` prefixes aligned with WHATWG HTML5.
+- Block, inline and link HTML comment scanners now recognise the WHATWG `--!>` comment closer in addition to `-->`, keeping abrupt `<!-->` / `<!--->` closers and open `<!--!>` / `<!---!>` prefixes aligned with WHATWG HTML5 (#320).
+
+### `laconic-check`: changed
+
+- The composite Action defaults to 0.12.1.
 
 ## [laconic-check 0.12.0] - 2026-12-16
 
 ### `laconic-check`: fixed
 
+- The comma spacing check no longer rereads a long word at every letter (#308).
 - `preserve` and `diff` now report a changed name when 'Kauri Lane(NSW)' becomes 'Kauri Lane(Vic)' in a matched sentence that did not already name the Vic branch. An attached qualifier can identify a name at the start of a sentence. It must be one word of letters or digits with at least one letter. Plural '(s)' and numeric notes do not count. A space before the opening parenthesis keeps the aside separate.
 - A payee in running prose stays protected in bold or italics. A styled label at the start of a sentence and a name after a colon stay advisory unless a title or entity ending identifies a party.
 - The titled name check in #270 applies to sentences such as 'Pay Mr Smith.' A line without a full stop, question mark or exclamation mark counts as a heading, where a changed name stays advisory.

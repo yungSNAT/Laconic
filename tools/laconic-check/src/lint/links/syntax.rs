@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::lint::tag_end;
+use crate::lint::{comment_close_len, starts_with, tag_end};
 
 /// A reference label as CommonMark matches it: case-folded, with runs of whitespace as one
 /// space and none at either end.
@@ -439,9 +439,10 @@ pub(super) fn decode(text: &str) -> Option<String> {
 /// Where a place in the text sits: 1-based line and character column.
 pub(in crate::lint) type Place = (usize, usize);
 
-/// The HTML comments in `text` outside fenced code, from `<!--` to the end of `-->`. A `<!--`
-/// inside a code span opens nothing; a comment left open runs to the end of the text. A fence
-/// line among `html_lines`, the ordered 1-based lines of an HTML block, opens no fence.
+/// The HTML comments in `text` outside fenced code, from `<!--` to the end of `-->` or WHATWG
+/// `--!>`. A `<!--` inside a code span opens nothing; a comment left open runs to the end of
+/// the text. A fence line among `html_lines`, the ordered 1-based lines of an HTML block, opens
+/// no fence.
 pub(in crate::lint) fn comment_spans(text: &str, html_lines: &[usize]) -> Vec<(Place, Place)> {
     let mut spans = Vec::new();
     let mut open: Option<Place> = None;
@@ -469,25 +470,23 @@ pub(in crate::lint) fn comment_spans(text: &str, html_lines: &[usize]) -> Vec<(P
         }
         let mut i = 0;
         while i < chars.len() {
-            let at = |token: &str| {
-                chars[i..]
-                    .iter()
-                    .copied()
-                    .take(token.len())
-                    .eq(token.chars())
-            };
             match open {
-                None if at("<!--") && !in_code[i] => {
+                None if starts_with(&chars, i, "<!--") && !in_code[i] => {
                     open = Some((index + 1, i + 1));
-                    // `<!-->` and `<!--->` close at once.
+                    // `<!-->` and `<!--->` close at once; `--!>` needs two dashes after `<!--`.
                     i += 2;
                 }
-                Some(start) if at("-->") => {
-                    spans.push((start, (index + 1, i + 3)));
-                    open = None;
-                    i += 3;
+                Some(start) => {
+                    let allow_bang = start.0 != index + 1 || i >= start.1 + 3;
+                    if let Some(len) = comment_close_len(&chars, i, allow_bang) {
+                        spans.push((start, (index + 1, i + len)));
+                        open = None;
+                        i += len;
+                    } else {
+                        i += 1;
+                    }
                 }
-                _ => i += 1,
+                None => i += 1,
             }
         }
     }

@@ -209,6 +209,27 @@ fn html_blocks_of_types_1_to_5_read_as_commonmark_does() {
         // `<!-->` and `<!--->` are whole comments, so the definition after one is read.
         ("<!-->\n[a]: gone.md\n\n[x][a]\n", &["broken-link"][..]),
         ("<!--->\n[a]: gone.md\n\n[x][a]\n", &["broken-link"]),
+        // WHATWG `--!>` closes block comments too, whereas `<!--!>` and `<!---!>` stay open.
+        ("<!-- note --!>\n[a]: gone.md\n\n[x][a]\n", &["broken-link"]),
+        (
+            "<!-- note --!>\r\n[a]: gone.md\r\n\r\n[x][a]\r\n",
+            &["broken-link"],
+        ),
+        ("<!----!>\n[a]: gone.md\n\n[x][a]\n", &["broken-link"]),
+        (
+            "<!--\nnote\n--!>\n[a]: gone.md\n\n[x][a]\n",
+            &["broken-link"],
+        ),
+        ("<!--!>\n[a]: gone.md\n\n[x][a]\n", &[]),
+        ("<!---!>\n[a]: gone.md\n\n[x][a]\n", &[]),
+        (
+            "> [!NOTE]\n> <!-- c --!>\n[a]: gone.md\n\n[x][a]\n",
+            &["broken-link"],
+        ),
+        (
+            "- item\n\n  <!-- c --!>\n[a]: gone.md\n\n[x][a]\n",
+            &["broken-link"],
+        ),
         // `<?>` holds `?>`, so the block is that line alone.
         ("<?>\n\n[x](#nowhere)\n", &["broken-anchor"]),
         // A fence line inside the block opens no fence, so the links after the block are read.

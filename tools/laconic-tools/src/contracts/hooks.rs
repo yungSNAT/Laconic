@@ -465,6 +465,8 @@ fn runtimes_preserve_utf8_non_ascii_characters() {
     // since Fixture::runtimes() prefers pwsh and legacy Windows PowerShell defaults to IBM437.
     if let Some(win_ps) = which("powershell") {
         let script = fixture.plugin_root.join("hooks/always-on.ps1");
+        // Give a cold Windows PowerShell launch the same deadline as SessionStart.
+        let seconds = session_start_hook()["timeout"].as_u64().unwrap();
         let result = fixture.run_hook(
             &[
                 win_ps,
@@ -474,7 +476,7 @@ fn runtimes_preserve_utf8_non_ascii_characters() {
                 PathBuf::from("-File"),
                 script,
             ],
-            Some(Duration::from_secs(10)),
+            Some(Duration::from_secs(seconds)),
         );
         result.assert_success();
         assert_eq!(result.err(), "");

@@ -162,6 +162,19 @@ fn comma_spacing_checks_each_word_once() {
 }
 
 #[test]
+fn spacing_skips_only_the_leading_marker_gaps() {
+    let prefix = "1.  ".repeat(4_096);
+    let text = format!("{prefix}{}", "é  字".repeat(1_024));
+    let chars: Vec<_> = text.chars().collect();
+    let mut gaps = Vec::new();
+    super::check_spacing(&chars, &chars, &mut |_, k, _, _| gaps.push(k));
+    assert!(
+        gaps.into_iter()
+            .eq((0..1_024).map(|i| prefix.len() + 4 * i + 1))
+    );
+}
+
+#[test]
 fn layout_code_and_abbreviations_are_not_spacing_faults() {
     for text in [
         "| Name   | Value  |\n| --- | --- |\n| a      | b |",

@@ -550,6 +550,36 @@ fn links_in_html_comments_are_not_read() {
     assert!(found("<!-- [h](#gone)\n", None).is_empty());
 }
 
+#[test]
+fn links_after_whatwg_bang_comment_closers_are_read() {
+    let text = concat!(
+        "<!-- [a](#gone-one) --!>\r\n\r\n",
+        "Text <!-- [b](#gone-two) --!> and [c](#gone-three).\r\n\r\n",
+        "<!--\r\n[d](#gone-four)\r\n--!>\r\n[e](#gone-five)\r\n\r\n",
+        "Text <!----!>[f](#gone-six)\r\n\r\n",
+        "Text <!-- <!-- inner --!> [g](#gone-seven)\r\n",
+    );
+    let hits = found(text, None);
+    let targets: Vec<&str> = hits.iter().map(|h| h.3.as_str()).collect();
+    assert_eq!(targets.len(), 4);
+    assert!(targets[0].contains("#gone-three"));
+    assert!(targets[1].contains("#gone-five"));
+    assert!(targets[2].contains("#gone-six"));
+    assert!(targets[3].contains("#gone-seven"));
+    // `<!--!>` and `<!---!>` do not close a comment; a later `--!>` or `-->` does.
+    assert!(found("Text <!--!> [h](#gone)\n", None).is_empty());
+    assert!(found("Text <!---!> [h](#gone)\n", None).is_empty());
+    assert_eq!(
+        found("Text <!---!> [h](#gone) --!> [i](#gone-two)\n", None).len(),
+        1
+    );
+    assert_eq!(
+        found("<!---!> [h](#gone) --!>\n[i](#gone-two)\n", None).len(),
+        1
+    );
+    assert!(found("<!-- unclosed --!\n[j](#gone)\n", None).is_empty());
+}
+
 #[cfg(unix)]
 #[test]
 fn a_fifo_is_never_opened() {

@@ -1128,8 +1128,8 @@ fn scan(
     // Whether a definition may open the next paragraph. None can interrupt a paragraph, so
     // only a line after a blank line or a block that has ended may hold one.
     let mut fresh = true;
-    // The end markers of the HTML block of types 1 to 5 still open.
-    let mut html_end: Option<&[&str]> = None;
+    // The end markers of the HTML block of types 1 to 5 still open, each with its opening-line start.
+    let mut html_end: Option<&[(&str, usize)]> = None;
     // Whether an HTML block of type 6 or 7 is open; it runs to a blank line.
     let mut html_to_blank = false;
     // Where that block opened: in an alert, and in the list item whose content column is given.
@@ -1291,11 +1291,10 @@ fn scan(
         // Whether the line is raw HTML, which holds no Markdown links (`Some`, holding which of
         // its HTML tags render), and whether it ends the block.
         let (raw_html, html_ended) = match html_end
-            .map(|ends| (ends, 0))
-            .or_else(|| html_block_end(&lower))
+            .map(|ends| (ends, false))
+            .or_else(|| html_block_end(&lower).map(|ends| (ends, true)))
         {
-            Some((ends, from)) => {
-                let opens = html_end.is_none();
+            Some((ends, opens)) => {
                 if opens {
                     items.truncate(depth);
                     // A block inside one that runs to a blank line ends with the outer one.
@@ -1304,14 +1303,16 @@ fn scan(
                     }
                     html_pre = lower.starts_with("<pre");
                 }
-                let met = ends.iter().any(|end| lower[from..].contains(end));
+                let met = ends
+                    .iter()
+                    .any(|&(end, from)| lower[if opens { from } else { 0 }..].contains(end));
                 html_end = (!met).then_some(ends);
                 html_lines.push(line_no);
                 // The tag that opens a type 1 block, the only type searched from byte 0, renders
                 // too: `<script src>` loads its file. Its body is text.
                 let html = if html_pre {
                     Html::Tags
-                } else if opens && from == 0 {
+                } else if opens && ends[0].1 == 0 {
                     Html::OpeningTag
                 } else {
                     Html::Text
@@ -1646,9 +1647,9 @@ fn is_atx_heading(trimmed: &str) -> bool {
 }
 
 /// The end markers of the HTML block of CommonMark types 1 to 5 that a lower-cased line
-/// opens, with the byte from which the opening line itself is searched for them. Types 6
+/// opens, each with the byte from which the opening line itself is searched for it. Types 6
 /// and 7 run to a blank line.
-fn html_block_end(lower: &str) -> Option<(&'static [&'static str], usize)> {
+fn html_block_end(lower: &str) -> Option<&'static [(&'static str, usize)]> {
     let raw_text = ["pre", "script", "style", "textarea"].iter().any(|name| {
         lower
             .strip_prefix('<')
@@ -1660,21 +1661,26 @@ fn html_block_end(lower: &str) -> Option<(&'static [&'static str], usize)> {
             })
     });
     if raw_text {
-        return Some((&["</pre>", "</script>", "</style>", "</textarea>"], 0));
+        return Some(&[
+            ("</pre>", 0),
+            ("</script>", 0),
+            ("</style>", 0),
+            ("</textarea>", 0),
+        ]);
     }
     if lower.starts_with("<![cdata[") {
-        return Some((&["]]>"], 9));
+        return Some(&[("]]>", 9)]);
     }
     if lower.starts_with("<!--") {
-        // `<!-->` and `<!--->` close at once.
-        return Some((&["-->"], 2));
+        // `<!-->` and `<!--->` close at once; `--!>` needs two dashes after `<!--`.
+        return Some(&[("-->", 2), ("--!>", 4)]);
     }
     if lower.starts_with("<?") {
         // `<?>` closes at once.
-        return Some((&["?>"], 1));
+        return Some(&[("?>", 1)]);
     }
     match lower.strip_prefix("<!") {
-        Some(rest) if rest.starts_with(|c: char| c.is_ascii_alphabetic()) => Some((&[">"], 2)),
+        Some(rest) if rest.starts_with(|c: char| c.is_ascii_alphabetic()) => Some(&[(">", 2)]),
         _ => None,
     }
 }
@@ -1782,10 +1788,22 @@ fn is_tag_line(trimmed: &str) -> bool {
     true
 }
 
+/// Length in characters of an HTML comment closer (`-->`, or WHATWG `--!>` when `allow_bang`
+/// holds) at `at` in `chars`.
+fn comment_close_len(chars: &[char], at: usize, allow_bang: bool) -> Option<usize> {
+    if starts_with(chars, at, "-->") {
+        Some(3)
+    } else if allow_bang && starts_with(chars, at, "--!>") {
+        Some(4)
+    } else {
+        None
+    }
+}
+
 /// The index after the HTML tag, comment or autolink (`<b>`, `</b>`, `<!-- -->`,
-/// `<https://...>`) that opens at `i`, following CommonMark's raw HTML syntax, or `None` when
-/// the `<` there is text, as in 'x<y' or '\<b>'. With `open_at_end`, a tag or comment still
-/// open where `chars` ends runs to the end.
+/// `<https://...>`) that opens at `i`, following CommonMark's raw HTML syntax (plus WHATWG
+/// `--!>` comment closers), or `None` when the `<` there is text, as in 'x<y' or '\<b>'. With
+/// `open_at_end`, a tag or comment still open where `chars` ends runs to the end.
 fn tag_end(chars: &[char], i: usize, open_at_end: bool) -> Option<usize> {
     let at = |j: usize| chars.get(j).copied();
     // An odd run of backslashes escapes the '<'.
@@ -1795,9 +1813,9 @@ fn tag_end(chars: &[char], i: usize, open_at_end: bool) -> Option<usize> {
     }
     let open = || open_at_end.then_some(chars.len());
     if starts_with(chars, i, "<!--") {
-        return (i + 4..chars.len())
-            .find(|&j| starts_with(chars, j, "-->"))
-            .map_or_else(open, |j| Some(j + 3));
+        return (i + 2..chars.len())
+            .find_map(|j| comment_close_len(chars, j, j >= i + 4).map(|len| j + len))
+            .or_else(open);
     }
     if let Some(end) = autolink_end(chars, i) {
         return Some(end);
@@ -5056,6 +5074,86 @@ mod tests {
         assert_eq!(end("<a b= ", false), None);
         assert_eq!(end("<a b=\"x", true), Some(7));
         assert_eq!(end("<a b=\"x", false), None);
+    }
+
+    #[test]
+    fn html_comments_close_on_standard_and_whatwg_bang_markers() {
+        let end = |text: &str, open_at_end| {
+            let chars: Vec<char> = text.chars().collect();
+            tag_end(&chars, 0, open_at_end)
+        };
+        // Standard, abrupt-empty, empty and WHATWG `--!>` comment closers.
+        assert_eq!(end("<!-->", false), Some(5));
+        assert_eq!(end("<!--->", false), Some(6));
+        assert_eq!(end("<!---->", false), Some(7));
+        assert_eq!(end("<!----!>", false), Some(8));
+        assert_eq!(end("<!-- note --!>", false), Some(14));
+        assert_eq!(end("<!-- note -->", false), Some(13));
+        // Earliest closer wins; HTML comments do not nest.
+        assert_eq!(end("<!-- a --!> b -->", false), Some(11));
+        assert_eq!(end("<!-- a --> b --!>", false), Some(10));
+        assert_eq!(end("<!-- <!-- inner --!> tail", false), Some(20));
+        assert_eq!(end("<!-- <!--!> tail", false), Some(11));
+        // Under WHATWG §13.2.5.43–44, `<!--!>` and `<!---!>` do not close; only 4+ dashes do.
+        for unclosed in [
+            "<!--!>",
+            "<!---!>",
+            "<!-- unclosed",
+            "<!-- unclosed --!",
+            "<!-- -!>",
+        ] {
+            assert_eq!(end(unclosed, false), None, "{unclosed}");
+            assert_eq!(end(unclosed, true), Some(unclosed.chars().count()));
+        }
+        assert_eq!(end("<!--!> color --!> tail", false), Some(17));
+        assert_eq!(end("<!---!> color --> tail", false), Some(17));
+        // Inline `--!>` masks commented words and leaves prose immediately after it visible.
+        assert_eq!(
+            rules("The <!-- color --!> flavor is sweet.\n"),
+            ["us-spelling"]
+        );
+        assert_eq!(
+            rules("The <!-- color --!>flavor is sweet.\n"),
+            ["us-spelling"]
+        );
+        assert_eq!(
+            rules("<!-- color --!> The flavor is sweet.\n"),
+            ["us-spelling"]
+        );
+        assert_eq!(rules("<!-- color --!>flavor\n"), ["us-spelling"]);
+        assert_eq!(rules("<!----!>The flavor is sweet.\n"), ["us-spelling"]);
+        assert_eq!(rules("<!-->The flavor is sweet.\n"), ["us-spelling"]);
+        assert_eq!(rules("<!--->The flavor is sweet.\n"), ["us-spelling"]);
+        assert_eq!(rules("<!-- <!-- inner --!> The flavor.\n"), ["us-spelling"]);
+        assert_eq!(rules("<!---!> color --!> The flavor.\n"), ["us-spelling"]);
+        // Wrapped inline comments and standalone `--!>` comment lines, with LF and CRLF.
+        assert_eq!(
+            rules("See <!-- color\r\nmore color --!> the flavor.\r\n"),
+            ["us-spelling"]
+        );
+        for clean in [
+            "<!-- the color --!>\n",
+            "<!-- the color --!>\r\n",
+            "<!-- the color --!> <b>\n",
+            "<!-- note --!>\n\n```\nThe color is red.\n\n```\n",
+            "<!-- note --!>\r\n\r\n```\r\nThe color is red.\r\n\r\n```\r\n",
+            "<!--\nnote\n--!>\n```\nThe color is red.\n\n```\n",
+            "<!--\r\nnote\r\n--!>\r\n```\r\nThe color is red.\r\n\r\n```\r\n",
+            "<!----!>\n```\nThe color is red.\n\n```\n",
+        ] {
+            assert!(lint(clean).is_empty(), "{clean:?}");
+        }
+        // Unclosed `<!--!>` / `<!---!>` stay open as HTML blocks (so fences inside do not open),
+        // while a later `--!>` closes them.
+        assert_eq!(
+            rules("<!---!>\n```\nThe color is red.\n\n```\n"),
+            ["us-spelling"]
+        );
+        assert!(lint("<!---!>\nstill open\n--!>\n```\nThe color is red.\n\n```\n").is_empty());
+        // Opt-in reference-shape skips inside `--!>` comments and resumes after them.
+        let refs = lint_all("<!-- ISBN 978-0-306-40615-8 --!>\n\nISBN 978-0-306-40615-8\n");
+        assert_eq!(refs.len(), 1);
+        assert_eq!((refs[0].line, refs[0].rule.name()), (3, "reference-shape"));
     }
 
     #[test]

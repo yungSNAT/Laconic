@@ -1,4 +1,6 @@
 name: tests
+# Record the tested merge even when GitHub omits the fork link from workflow_run.
+run-name: ${{ github.event_name == 'pull_request' && format('PR {0} {1} {2} {3}', github.event.number, github.base_ref, github.event.pull_request.base.sha, github.sha) || '' }}
 
 # Runs the repository contract tests in laconic-tools, laconic-check's tests with their line
 # coverage and its lint of Laconic's own prose and documented pre-commit hooks, and laconic-evals'
@@ -42,9 +44,9 @@ jobs:
             tools/laconic-evals -> target
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
-          tool: cargo-llvm-cov@0.9.1
+          tool: cargo-llvm-cov@0.9.4
       # unittest is the only required check, so laconic-check's format, lints, tests and prose
       # lint, and the .cursor copy check, block here. Its tests run under the line coverage
       # measurement, which must stay at 100% in the lcov file Codecov reads. The summary's

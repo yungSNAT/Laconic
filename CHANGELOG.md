@@ -73,6 +73,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 ### `laconic-check`: fixed
 
 - The comma spacing check no longer rereads a long word at every letter (#308).
+- The spacing check now scans leading list, quote and heading markers once per line, so long prefixes no longer slow it down at each gap (#310).
 
 ## [laconic-check 0.12.0] - 2026-12-16
 

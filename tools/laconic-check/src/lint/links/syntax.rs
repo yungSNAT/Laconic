@@ -441,27 +441,14 @@ pub(in crate::lint) type Place = (usize, usize);
 
 /// The HTML comments in `text` outside fenced code, from `<!--` to the end of `-->` or WHATWG
 /// `--!>`. A `<!--` inside a code span opens nothing; a comment left open runs to the end of
-/// the text. A fence line among `html_lines`, the ordered 1-based lines of an HTML block, opens
-/// no fence.
-pub(in crate::lint) fn comment_spans(text: &str, html_lines: &[usize]) -> Vec<(Place, Place)> {
+/// the text. Lines in `fence_lines`, the ordered 1-based lines of fenced code blocks, are skipped
+/// while no comment is open.
+pub(in crate::lint) fn comment_spans(text: &str, fence_lines: &[usize]) -> Vec<(Place, Place)> {
     let mut spans = Vec::new();
     let mut open: Option<Place> = None;
-    let mut fence: Option<&str> = None;
     for (index, line) in text.lines().enumerate() {
-        let trimmed = line.trim_start();
-        if open.is_none() {
-            if let Some(marker) = fence {
-                if trimmed.starts_with(marker) {
-                    fence = None;
-                }
-                continue;
-            }
-            if (trimmed.starts_with("```") || trimmed.starts_with("~~~"))
-                && html_lines.binary_search(&(index + 1)).is_err()
-            {
-                fence = Some(&trimmed[..3]);
-                continue;
-            }
+        if open.is_none() && fence_lines.binary_search(&(index + 1)).is_ok() {
+            continue;
         }
         let chars: Vec<char> = line.chars().collect();
         let mut in_code = vec![false; chars.len()];

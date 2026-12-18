@@ -1124,7 +1124,8 @@ fn scan(
     let mut paragraph = Paragraph::default();
     let mut document = Document::default();
     let mut code_lines = Vec::new();
-    let mut fence: Option<&str> = None;
+    let mut fence: Option<Fence> = None;
+    let mut fence_lines = Vec::new();
     // Whether a definition may open the next paragraph. None can interrupt a paragraph, so
     // only a line after a blank line or a block that has ended may hold one.
     let mut fresh = true;
@@ -1134,8 +1135,8 @@ fn scan(
     let mut html_to_blank = false;
     // Where that block opened: in an alert, and in the list item whose content column is given.
     let mut html_in: (bool, Option<usize>) = (false, None);
-    // Whether that block is `<pre>`, whose HTML tags still render, and the lines of raw HTML.
-    let (mut html_pre, mut html_lines) = (false, Vec::new());
+    // Whether that block is `<pre>`, whose HTML tags still render.
+    let mut html_pre = false;
     // The content column of each open list item, outermost first; each is right of the last.
     let mut items: Vec<usize> = Vec::new();
     // The indent and length of the current run of bold-label bullets.
@@ -1204,6 +1205,11 @@ fn scan(
             );
             fresh = true;
         }
+        if fence.is_some_and(|open| open.ended_by_container(alert, trimmed, columns)) {
+            fence = None;
+            items.truncate(depth);
+            fresh = true;
+        }
         if paragraph.lines.is_empty() && !trimmed.is_empty() && fence.is_none() {
             items.truncate(depth);
         }
@@ -1222,8 +1228,9 @@ fn scan(
                 waiting.target = Some(line_no);
             }
         }
-        if let Some(marker) = fence {
-            if trimmed.starts_with(marker) {
+        if let Some(open) = fence {
+            fence_lines.push(line_no);
+            if open.closes(base, columns, trimmed) {
                 fence = None;
                 fresh = true;
             }
@@ -1307,7 +1314,6 @@ fn scan(
                     .iter()
                     .any(|&(end, from)| lower[if opens { from } else { 0 }..].contains(end));
                 html_end = (!met).then_some(ends);
-                html_lines.push(line_no);
                 // The tag that opens a type 1 block, the only type searched from byte 0, renders
                 // too: `<script src>` loads its file. Its body is text.
                 let html = if html_pre {
@@ -1319,14 +1325,14 @@ fn scan(
                 };
                 (Some(html), met)
             }
-            None if html_to_blank => {
-                html_lines.push(line_no);
-                (Some(Html::Tags), false)
-            }
+            None if html_to_blank => (Some(Html::Tags), false),
             None => (None, false),
         };
-        // A fence line inside the block, or the one that closes it, is raw HTML too.
-        if raw_html.is_none() && (trimmed.starts_with("```") || trimmed.starts_with("~~~")) {
+        // A fence line inside an HTML block, or the one that closes it, is raw HTML too.
+        if raw_html.is_none()
+            && let Some((ch, len, pushed)) =
+                open_fence(trimmed, columns, item, fresh || left_of_item)
+        {
             paragraph.flush(
                 &mut findings,
                 &mut document,
@@ -1334,10 +1340,17 @@ fn scan(
                 include_opt_in,
                 prose.as_deref_mut(),
             );
-            fence = Some(if trimmed.starts_with("```") {
-                "```"
-            } else {
-                "~~~"
+            items.truncate(depth);
+            items.extend(pushed);
+            if items.is_empty() || indent <= labels.0 {
+                labels = (0, 0);
+            }
+            fence_lines.push(line_no);
+            fence = Some(Fence {
+                ch,
+                len,
+                in_alert: alert,
+                item: items.last().copied(),
             });
             continue;
         }
@@ -1399,7 +1412,7 @@ fn scan(
             fresh = html_ended || (html_end.is_none() && (trimmed.is_empty() || code_line));
             continue;
         }
-        if let Some(width) = marker_width {
+        if let Some(width) = item_marker {
             items.truncate(depth);
             items.push(columns + width);
         }
@@ -1471,6 +1484,7 @@ fn scan(
         // A hard line break (two trailing spaces or a backslash) also ends the run, and so, for
         // the opt-in link rules only, does the end of an HTML block.
         if single_line
+            || code_line
             || (html_ended && include_opt_in)
             || raw.ends_with("  ")
             || raw.trim_end().ends_with('\\')
@@ -1486,7 +1500,7 @@ fn scan(
         // A heading, thematic break, setext underline, indented code or a closed HTML block
         // ends here; a table row or paragraph line, hard break included, runs on. Indented
         // code cannot interrupt a paragraph, and a line of `=` with none above is text.
-        let block_end = if indented_code {
+        let block_end = if indented_code || code_line {
             fresh
         } else if is_break_line(trimmed) && trimmed.starts_with('=') {
             !fresh
@@ -1508,7 +1522,7 @@ fn scan(
     // Rules that compare paragraphs report once the whole document is read.
     findings.extend(document.findings(include_opt_in));
     if include_opt_in {
-        let comments = links::comment_spans(text, &html_lines);
+        let comments = links::comment_spans(text, &fence_lines);
         findings.retain(|f| {
             f.rule != RuleId::ReferenceShape || !links::in_comment(&comments, (f.line, f.column))
         });
@@ -1919,6 +1933,114 @@ fn indent_columns(whitespace: &str) -> usize {
             columns + 1
         }
     })
+}
+
+/// An open CommonMark 4.5 fenced code block, bound to the alert or list item it opened in.
+#[derive(Clone, Copy)]
+struct Fence {
+    ch: u8,
+    len: usize,
+    in_alert: bool,
+    item: Option<usize>,
+}
+
+impl Fence {
+    /// True when the line leaves the alert or list item holding this fence (CommonMark 4.5, 5.2).
+    fn ended_by_container(self, alert: bool, trimmed: &str, columns: usize) -> bool {
+        (self.in_alert && !alert)
+            || self
+                .item
+                .is_some_and(|column| !trimmed.is_empty() && columns < column)
+    }
+
+    /// True when `trimmed` closes this fence within 3 columns of its container, with at least
+    /// `self.len` matching fence bytes and only optional spaces or tabs after them.
+    fn closes(self, base: usize, columns: usize, trimmed: &str) -> bool {
+        if columns >= self.item.unwrap_or(0).max(base) + 4 {
+            return false;
+        }
+        let run = trimmed.bytes().take_while(|&b| b == self.ch).count();
+        run >= self.len
+            && trimmed[run..]
+                .bytes()
+                .all(|b| matches!(b, b' ' | b'\t' | b'\r'))
+    }
+}
+
+/// Parses an opening code fence at the start of `text`, returning `(fence_byte, run_len)`.
+/// Backtick info strings cannot contain backticks (CommonMark 4.5).
+fn parse_fence_opener(text: &str) -> Option<(u8, usize)> {
+    let ch = *text.as_bytes().first()?;
+    if ch != b'`' && ch != b'~' {
+        return None;
+    }
+    let len = text.bytes().take_while(|&b| b == ch).count();
+    if len < 3 || (ch == b'`' && text[len..].contains('`')) {
+        return None;
+    }
+    Some((ch, len))
+}
+
+/// Marker byte width and whether it is an ordered marker numbered other than 1 (CommonMark 5.2).
+fn list_marker_prefix(text: &str) -> Option<(usize, bool)> {
+    let bytes = text.as_bytes();
+    if matches!(bytes.first(), Some(b'-' | b'*' | b'+')) {
+        return Some((1, false));
+    }
+    let digits = bytes.iter().take_while(|b| b.is_ascii_digit()).count();
+    if (1..=9).contains(&digits) && matches!(bytes.get(digits), Some(b'.' | b')')) {
+        return Some((digits + 1, text[..digits].parse::<u32>() != Ok(1)));
+    }
+    None
+}
+
+/// Peels one CommonMark 5.2 list marker and its 1..=4 columns of padding at `col`, returning the
+/// remaining slice and the new item's content column. Five or more columns start indented code.
+fn peel_list_marker(text: &str, col: usize, allow_non_one: bool) -> Option<(&str, usize)> {
+    let (marker, non_one) = list_marker_prefix(text)?;
+    if non_one && !allow_non_one {
+        return None;
+    }
+    let after = &text[marker..];
+    let start_col = col.saturating_add(marker);
+    let (mut ws_bytes, mut next_col) = (0, start_col);
+    for b in after.bytes() {
+        match b {
+            b' ' => next_col = next_col.saturating_add(1),
+            b'\t' => next_col = next_col.saturating_add(4 - next_col % 4),
+            _ => break,
+        }
+        ws_bytes += 1;
+    }
+    (1..=4)
+        .contains(&(next_col - start_col))
+        .then_some((&after[ws_bytes..], next_col))
+}
+
+/// Opens a fenced code block directly at `trimmed` or after one or more list markers on the same
+/// line, returning `(fence_byte, run_len, pushed_item_columns)`.
+fn open_fence(
+    trimmed: &str,
+    columns: usize,
+    item: usize,
+    allow_non_one: bool,
+) -> Option<(u8, usize, Vec<usize>)> {
+    if columns >= item + 4 || (!trimmed.contains("```") && !trimmed.contains("~~~")) {
+        return None;
+    }
+    if let Some((ch, len)) = parse_fence_opener(trimmed) {
+        return Some((ch, len, Vec::new()));
+    }
+    let (mut rest, mut col, mut allow) = (trimmed, columns, allow_non_one);
+    let mut pushed = Vec::new();
+    while let Some((after, next_col)) = peel_list_marker(rest, col, allow) {
+        pushed.push(next_col);
+        if let Some((ch, len)) = parse_fence_opener(after) {
+            return Some((ch, len, pushed));
+        }
+        (rest, col, allow) = (after, next_col, true);
+    }
+    None
 }
 
 fn list_marker_width(trimmed: &str) -> Option<usize> {
@@ -5466,6 +5588,145 @@ mod tests {
             "The LCD panel failed.",
         ] {
             assert_eq!(found(flagged).len(), 1, "{flagged}");
+        }
+    }
+
+    #[test]
+    fn list_item_code_fences_open_after_headings_indented_code_and_breaks() {
+        let spellings = |text: &str| -> Vec<usize> {
+            lint(text)
+                .into_iter()
+                .filter(|f| f.rule == RuleId::UsSpelling)
+                .map(|f| f.line)
+                .collect()
+        };
+        for (text, expected) in [
+            ("# Heading\n2. ```\n   The color.\n   ```\nThe flavor.\n", 5),
+            ("## Heading\n- ~~~\n  The color.\n  ~~~\nThe flavor.\n", 5),
+            (
+                "    echo hi\n2. ~~~\n   The color.\n   ~~~\nThe flavor.\n",
+                5,
+            ),
+            ("\techo hi\n2. ~~~\n   The color.\n   ~~~\nThe flavor.\n", 5),
+            ("# Heading\n* ```\n  The color.\n  ```\nThe flavor.\n", 5),
+            ("# Heading\n+ ~~~\n  The color.\n  ~~~\nThe flavor.\n", 5),
+            (
+                "# Heading\n10) ```\n    The color.\n    ```\nThe flavor.\n",
+                5,
+            ),
+            ("  - ```\n    The color.\n    ```\nThe flavor.\n", 4),
+            ("- - ```\n    The color.\n    ```\nThe flavor.\n", 4),
+            ("-\t~~~\n\tThe color.\n\t~~~\nThe flavor.\n", 4),
+            ("-\t```\n\tThe color.\n\n\t```\nThe flavor.\n", 5),
+            (
+                "A paragraph.\n1. ```\n   The color.\n   ```\nThe flavor.\n",
+                5,
+            ),
+            ("A paragraph.\n- ~~~\n  The color.\n  ~~~\nThe flavor.\n", 5),
+            (
+                "# Heading\r\n2. ```\r\n   The color.\r\n   ```\r\nThe flavor.\r\n",
+                5,
+            ),
+            (
+                "- item\n\n      echo hi\n  2. ~~~\n     The color.\n     ~~~\n  The flavor.\n",
+                7,
+            ),
+        ] {
+            assert_eq!(spellings(text), [expected], "{text:?}");
+        }
+        assert!(rules("- **A:** x\n- **B:** y\n- ```\n  x\n  ```\n- **C:** z").is_empty());
+        assert_eq!(
+            rules("- **A:** x\n- **B:** y\n\n  ```\n  x\n  ```\n\n- **C:** z"),
+            ["bold-label"]
+        );
+    }
+
+    #[test]
+    fn fenced_code_closing_matches_indent_length_char_and_container() {
+        let spellings = |text: &str| -> Vec<usize> {
+            lint(text)
+                .into_iter()
+                .filter(|f| f.rule == RuleId::UsSpelling)
+                .map(|f| f.line)
+                .collect()
+        };
+        for (text, expected) in [
+            (
+                "# Heading\n2. ```\n   The color.\n       ```\n   The behavior.\n      ```\nThe flavor.\n",
+                7,
+            ),
+            (
+                "  - ```\n    The color.\n        ```\n    The behavior.\n       ```\nThe flavor.\n",
+                6,
+            ),
+            (
+                "```\nThe color.\n    ```\nThe behavior.\n   ```  \t\nThe flavor.\n",
+                6,
+            ),
+            (
+                "````\nThe color.\n```\n   ```foo\n~~~~\n`````\nThe flavor.\n",
+                7,
+            ),
+            (
+                "# Heading\n2. ```\n   The color.\n\n   The behavior.\n   ```\nThe flavor.\n",
+                7,
+            ),
+            ("# Heading\n2. ```\n   The color.\nThe flavor.\n", 4),
+            (
+                "- ```\n  The color.\n- ```\n  The behavior.\n  ```\nThe flavor.\n",
+                6,
+            ),
+            ("> [!NOTE]\n> ```\n> The color.\nThe flavor.\n", 4),
+            (
+                "> [!NOTE]\n> - ```\n>   The color.\n>   ```\n> The flavor.\n",
+                5,
+            ),
+            ("> [!NOTE]\n> - ```\n>   The color.\n> The flavor.\n", 4),
+            ("# Heading\n2. ```\nThe flavor.\n", 3),
+        ] {
+            assert_eq!(spellings(text), [expected], "{text:?}");
+        }
+        let refs =
+            lint_all("# Heading\n2. ```\n   <!-- not a comment\n   ```\nISBN 978-0-306-40615-8\n");
+        assert_eq!(refs.len(), 1);
+        assert_eq!((refs[0].line, refs[0].rule.name()), (5, "reference-shape"));
+        assert!(lint_all("```\nx\n```\nNote <!-- ISBN 978-0-306-40615-8 --> here.\n").is_empty());
+    }
+
+    #[test]
+    fn non_fence_list_and_prose_lines_do_not_falsely_open_fences() {
+        let spellings = |text: &str| -> Vec<usize> {
+            lint(text)
+                .into_iter()
+                .filter(|f| f.rule == RuleId::UsSpelling)
+                .map(|f| f.line)
+                .collect()
+        };
+        for (text, expected) in [
+            ("A paragraph.\n2. ```\nThe color.\n", vec![3]),
+            (
+                "A paragraph.\n2. ```\n   The color.\n   ```\nThe flavor.\n",
+                vec![3],
+            ),
+            ("# Heading\n- ```inline``` color\nThe flavor.\n", vec![2, 3]),
+            ("# Heading\n-     ```\n  The color.\n", vec![3]),
+            ("# Heading\n10)     ~~~\n        The color.\n", vec![3]),
+            ("# Heading\n-\t  ```\n  The color.\n", vec![3]),
+            ("# Heading\n-```\nThe color.\n", vec![3]),
+            ("# Heading\n1 ```\n  The color.\n", vec![3]),
+            ("# Heading\n. ```\n  The color.\n", vec![3]),
+            ("# Heading\nx ```\n  The color.\n", vec![3]),
+            ("# Heading\n1234567890. ```\nThe color.\n", vec![3]),
+            ("    ```\nThe color.\n", vec![2]),
+            ("# Heading\n- ~~not a fence~~\nThe color.\n", vec![3]),
+            (
+                "# Heading\n- ~~~info~~~ text\n  The color.\n  ~~~\nThe flavor.\n",
+                vec![5],
+            ),
+            ("# Heading\n- text ```not a fence```\nThe color.\n", vec![3]),
+            ("<div>\n- ```\n  The color.\n\nThe flavor.\n", vec![3, 5]),
+        ] {
+            assert_eq!(spellings(text), expected, "{text:?}");
         }
     }
 }

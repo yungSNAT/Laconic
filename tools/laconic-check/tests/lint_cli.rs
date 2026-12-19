@@ -532,3 +532,80 @@ fn broken_anchor_checks_attribute_tags_between_tilde_markers_in_html_blocks() {
         );
     }
 }
+
+/// Invented text: 2 `us-spelling` findings, 1 `latin`, 1 advisory `stacked-hedge` and a
+/// made-up name the statistics must never repeat.
+const COUNTED: &str =
+    "The color is red, e.g. crimson.\n\nThe flavor of Quillmoor could potentially be sweet.\n";
+
+#[test]
+fn statistics_count_findings_by_rule_without_changing_output_or_exit_status() {
+    let dir = folder("statistics", &[("counted.md", COUNTED)]);
+    // Most first, a tie in alphabetical order and the advisory finding counted.
+    let table = "rule           findings\nus-spelling    2\nlatin          1\nstacked-hedge  1\n";
+    for args in [&["--sarif"][..], &["--warn"], &["--metrics"], &[]] {
+        let (code, out, err) = lint(&dir, &[args, &["counted.md"]].concat());
+        assert_eq!(err, "", "{args:?}");
+        let counted = lint(&dir, &[args, &["--statistics", "counted.md"]].concat());
+        assert_eq!(counted, (code, out, table.to_owned()), "{args:?}");
+    }
+    let (code, plain, _) = lint(&dir, &["--json", "counted.md"]);
+    let (counted_code, counted, err) = lint(&dir, &["--json", "--statistics", "counted.md"]);
+    assert_eq!((counted_code, err.as_str()), (code, ""));
+    let Json::Object(mut members) = parse(&counted).unwrap() else {
+        panic!("not an object: {counted}");
+    };
+    let (key, statistics) = members.pop().unwrap();
+    assert_eq!(
+        (key.as_str(), Json::Object(members)),
+        ("statistics", parse(&plain).unwrap())
+    );
+    assert_eq!(
+        laconic_check::mcp::to_string(&statistics),
+        r#"[{"rule":"us-spelling","findings":2},{"rule":"latin","findings":1},{"rule":"stacked-hedge","findings":1}]"#
+    );
+}
+
+#[test]
+fn statistics_sum_across_files_and_count_only_kept_findings() {
+    let dir = folder(
+        "statistics-files",
+        &[
+            ("counted.md", COUNTED),
+            ("more.md", "The color is blue.\n"),
+            ("clean.md", "The colour is red.\n"),
+        ],
+    );
+    let (_, _, err) = lint(&dir, &["--statistics", "counted.md", "more.md"]);
+    assert_eq!(
+        err,
+        "rule           findings\nus-spelling    3\nlatin          1\nstacked-hedge  1\n"
+    );
+    let (_, _, err) = lint(
+        &dir,
+        &["--disable", "us-spelling", "--statistics", "counted.md"],
+    );
+    assert_eq!(
+        err,
+        "rule           findings\nlatin          1\nstacked-hedge  1\n"
+    );
+    // A clean file prints the header alone, or an empty array under `--json`.
+    assert_eq!(
+        lint(&dir, &["--statistics", "clean.md"]),
+        (0, String::new(), "rule  findings\n".to_owned())
+    );
+    let (_, out, _) = lint(&dir, &["--json", "--statistics", "clean.md"]);
+    assert_eq!(
+        at(&parse(&out).unwrap(), &["statistics"]),
+        &Json::Array(Vec::new())
+    );
+    // Each entry holds a rule name and a count only, so no text from the file can appear.
+    let (_, out, _) = lint(&dir, &["--json", "--statistics", "counted.md", "more.md"]);
+    for row in array(at(&parse(&out).unwrap(), &["statistics"])) {
+        let Json::Object(members) = row else {
+            panic!("not an object: {row:?}");
+        };
+        let keys: Vec<&str> = members.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(keys, ["rule", "findings"]);
+    }
+}

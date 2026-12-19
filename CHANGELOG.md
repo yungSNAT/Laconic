@@ -70,6 +70,10 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
+### `laconic-check`: added
+
+- `lint --statistics` prints a count of findings by rule, most first, to standard error, or, with `--json`, adds a `statistics` array instead, so a user can see which rules fire most on their own text. It holds rule names and counts only, and findings and the exit status do not change.
+
 ### `laconic-check`: fixed
 
 - `lint` now recognises CommonMark fenced code blocks opened on list-item marker lines (including nested markers and after ATX headings, thematic breaks and indented code), honours closing-fence length, character, trailing-whitespace and container-indentation rules, and closes open fences when their enclosing list item or GitHub alert ends.

@@ -240,7 +240,7 @@ cargo run --quiet --locked --manifest-path tools/laconic-evals/Cargo.toml -- lin
 | `--json` | `scope`('Checks house style, prose patterns and substance heuristics; never infers authorship.'), `findings`(각각 `file`, `line`, `column`, `rule`, `advisory`, `severity`, `confidence`, `message`, `url` 포함), `failing`, `suppressed`를 담은 JSON 객체 하나를 출력합니다. |
 | `--sarif` | GitHub code scanning과 다른 SARIF 뷰어용 [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) 로그를 출력합니다. 모든 규칙을 설명과 링크와 함께 담고, 각 지적을 `warning` 수준(조언이면 `note`) 결과로 담으며, 각 결과에는 `severity`와 `confidence` 속성이, 실행에는 `scope`가 붙습니다. 위치는 code scanning이 저장소 경로로 대응시키는 파일의 절대 `file` URI와, SARIF가 세는 방식대로 UTF-16 코드 단위의 열로 나타냅니다. `--json`과 함께 쓸 수 없으며, 0.6.0부터입니다. |
 | `--metrics` | 지적 사항 뒤에 각 파일의 문장 지표를 출력하고, 파일이 2개 이상이면 전체 지표도 출력합니다. `--json`에서는 `files`와 `overall`을 담은 `metrics` 객체를 더합니다. `--sarif`와 함께 쓸 수 없으며, 0.6.0부터입니다. |
-| `--sample` | 각 규칙의 지적 수를 많은 순서로, lint 전체에 걸린 시간과 함께 표준 오류로 출력합니다. `--json`에서는 대신 `rules`(각 항목은 `rule`과 `findings`)와 `elapsed_us`를 담은 `profile` 객체를 더합니다. 규칙들은 텍스트를 한 번에 함께 훑으므로 시간을 규칙별로 나누지 않습니다. 지적 사항과 종료 상태는 바뀌지 않습니다. |
+| `--statistics` | 규칙별 지적 수를 많은 순서로 표준 오류에 출력합니다. `--json`에서는 대신 `statistics` 배열(각 항목은 `rule`과 `findings`)을 더합니다. 지적 사항과 종료 상태는 바뀌지 않습니다. |
 | `--profile <name>` | 글의 용도별 프리셋을 적용합니다: `email`, `report`, `docs`, `chat`, `essay`. `laconic.toml` 또는 `.laconic-check`의 `profile = <name>` 줄도 같은 일을 하며, `--profile`이 그보다 우선합니다. 0.6.0부터입니다. |
 | `--disable <rules>` | 이 규칙들의 지적을 버립니다. 쉼표로 구분하며 반복할 수 있습니다. |
 | `--only <rules>` | 이 규칙들의 지적만 남깁니다. `--disable`이 우선합니다. |

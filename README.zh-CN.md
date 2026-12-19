@@ -240,7 +240,7 @@ cargo run --quiet --locked --manifest-path tools/laconic-evals/Cargo.toml -- lin
 | `--json` | 输出一个 JSON 对象，包含 `scope`（'Checks house style, prose patterns and substance heuristics; never infers authorship.'）、`findings`（每项含 `file`、`line`、`column`、`rule`、`advisory`、`severity`、`confidence`、`message` 和 `url`）、`failing` 和 `suppressed`。 |
 | `--sarif` | 为 GitHub code scanning 和其他 SARIF 查看器输出 [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) 日志：包含每条规则及其描述和链接，每个问题作为级别为 `warning`（若为建议则为 `note`）的结果，每条结果带 `severity` 和 `confidence` 属性且整次运行带 `scope`，用文件的绝对 `file` URI 定位（code scanning 会把它映射到仓库路径），列按 SARIF 的计数方式以 UTF-16 码元计。不能与 `--json` 同用；自 0.6.0 起。 |
 | `--metrics` | 在问题之后，打印每个文件的文字指标；有 2 个或更多文件时，还打印合计。配合 `--json` 时，增加一个含 `files` 和 `overall` 的 `metrics` 对象。不能与 `--sarif` 同用；自 0.6.0 起。 |
-| `--sample` | 按从多到少的顺序，把每条规则的问题数和整次 lint 的用时打印到标准错误；配合 `--json` 时，改为增加一个含 `rules`（每项含 `rule` 和 `findings`）和 `elapsed_us` 的 `profile` 对象。各规则共用对文本的同一遍扫描，因此用时不按规则拆分。问题和退出状态都不变。 |
+| `--statistics` | 按从多到少的顺序，把按规则统计的问题数打印到标准错误；配合 `--json` 时，改为增加一个 `statistics` 数组（每项含 `rule` 和 `findings`）。问题和退出状态都不变。 |
 | `--profile <name>` | 应用一种文体预设：`email`、`report`、`docs`、`chat` 或 `essay`。`laconic.toml` 或 `.laconic-check` 中的 `profile = <name>` 行作用相同，`--profile` 优先于它。自 0.6.0 起。 |
 | `--disable <rules>` | 丢弃这些规则的问题；用逗号分隔，可重复。 |
 | `--only <rules>` | 只保留这些规则的问题；`--disable` 优先。 |

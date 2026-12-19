@@ -533,134 +533,79 @@ fn broken_anchor_checks_attribute_tags_between_tilde_markers_in_html_blocks() {
     }
 }
 
-/// Invented text: 2 `us-spelling` findings, 1 `latin` and a made-up name the profile must
-/// never repeat.
-const SAMPLED: &str = "The color is red, e.g. crimson.\n\nThe flavor of Quillmoor is sweet.\n";
-
-/// The words of `SAMPLED` that a profile must not contain.
-const SAMPLED_WORDS: &[&str] = &["Quillmoor", "color", "flavor", "crimson", "e.g.", "sweet"];
-
-/// The JSON document without its `profile` member, and that member.
-fn split_profile(out: &str) -> (Json, Json) {
-    let Json::Object(mut members) = parse(out).unwrap() else {
-        panic!("not an object: {out}");
-    };
-    let index = members.iter().position(|(k, _)| k == "profile").unwrap();
-    let profile = members.remove(index).1;
-    (Json::Object(members), profile)
-}
-
-/// Each rule's count among the findings of an unsampled `--json` run, most first and then by
-/// name.
-fn expected_counts(out: &str) -> Vec<(String, usize)> {
-    let mut counts = std::collections::BTreeMap::<String, usize>::new();
-    for finding in array(at(&parse(out).unwrap(), &["findings"])) {
-        *counts
-            .entry(string(at(finding, &["rule"])).to_owned())
-            .or_default() += 1;
-    }
-    let mut counts: Vec<(String, usize)> = counts.into_iter().collect();
-    counts.sort_by_key(|a| std::cmp::Reverse(a.1));
-    counts
-}
-
-fn number(value: &Json) -> u128 {
-    match value {
-        Json::Number(n) => n.parse().unwrap(),
-        _ => panic!("not a number: {value:?}"),
-    }
-}
+/// Invented text: 2 `us-spelling` findings, 1 `latin`, 1 advisory `stacked-hedge` and a
+/// made-up name the statistics must never repeat.
+const COUNTED: &str =
+    "The color is red, e.g. crimson.\n\nThe flavor of Quillmoor could potentially be sweet.\n";
 
 #[test]
-fn sample_reports_counts_by_rule_without_changing_findings_or_exit_status() {
-    let dir = folder("sample", &[("sampled.md", SAMPLED)]);
-    let (code, json, _) = lint(&dir, &["--json", "sampled.md"]);
-    assert_eq!(code, 1);
-    let expected = expected_counts(&json);
-    assert_eq!(expected[0], ("us-spelling".to_owned(), 2), "{expected:?}");
-    assert!(expected.contains(&("latin".to_owned(), 1)), "{expected:?}");
-
-    // Text: standard output and the exit status match byte for byte; the profile is on
-    // standard error.
-    let plain = lint(&dir, &["sampled.md"]);
-    let (code, out, err) = lint(&dir, &["--sample", "sampled.md"]);
-    assert_eq!((code, out.as_str()), (plain.0, plain.1.as_str()));
-    assert_eq!(plain.2, "");
-    let lines: Vec<&str> = err.lines().collect();
-    assert_eq!(lines.len(), expected.len() + 2, "{err}");
+fn statistics_count_findings_by_rule_without_changing_output_or_exit_status() {
+    let dir = folder("statistics", &[("counted.md", COUNTED)]);
+    // Most first, a tie in alphabetical order and the advisory finding counted.
+    let table = "rule           findings\nus-spelling    2\nlatin          1\nstacked-hedge  1\n";
+    for args in [&["--sarif"][..], &["--warn"], &["--metrics"], &[]] {
+        let (code, out, err) = lint(&dir, &[args, &["counted.md"]].concat());
+        assert_eq!(err, "", "{args:?}");
+        let counted = lint(&dir, &[args, &["--statistics", "counted.md"]].concat());
+        assert_eq!(counted, (code, out, table.to_owned()), "{args:?}");
+    }
+    let (code, plain, _) = lint(&dir, &["--json", "counted.md"]);
+    let (counted_code, counted, err) = lint(&dir, &["--json", "--statistics", "counted.md"]);
+    assert_eq!((counted_code, err.as_str()), (code, ""));
+    let Json::Object(mut members) = parse(&counted).unwrap() else {
+        panic!("not an object: {counted}");
+    };
+    let (key, statistics) = members.pop().unwrap();
     assert_eq!(
-        lines[0].split_whitespace().collect::<Vec<_>>(),
-        ["rule", "findings"]
+        (key.as_str(), Json::Object(members)),
+        ("statistics", parse(&plain).unwrap())
     );
-    // Counts line up under the header's 'findings'.
-    let column = lines[0].find("findings").unwrap();
-    let rows: Vec<(String, usize)> = lines[1..=expected.len()]
-        .iter()
-        .map(|line| {
-            let (rule, n) = line.split_at(column);
-            (rule.trim_end().to_owned(), n.parse().unwrap())
-        })
-        .collect();
-    assert_eq!(rows, expected);
-    let time = lines[expected.len() + 1]
-        .strip_prefix("lint time: ")
-        .and_then(|rest| rest.strip_suffix(" us for all rules (one shared pass)"))
-        .unwrap_or_else(|| panic!("{err}"));
-    time.parse::<u128>().unwrap();
-
-    // JSON: the document matches apart from the added `profile`, which lists the same counts.
-    let (code, sampled, err) = lint(&dir, &["--json", "--sample", "sampled.md"]);
-    assert_eq!((code, err.as_str()), (1, ""));
-    let (rest, profile) = split_profile(&sampled);
-    assert_eq!(rest, parse(&json).unwrap());
-    let rows: Vec<(String, usize)> = array(at(&profile, &["rules"]))
-        .iter()
-        .map(|row| {
-            let n = number(at(row, &["findings"])) as usize;
-            (string(at(row, &["rule"])).to_owned(), n)
-        })
-        .collect();
-    assert_eq!(rows, expected);
-    number(at(&profile, &["elapsed_us"]));
-
-    // Other outputs and exit statuses are unchanged too.
-    for args in [&["--sarif"][..], &["--warn"], &["--metrics"]] {
-        let plain = lint(&dir, &[args, &["sampled.md"]].concat());
-        let sampled = lint(&dir, &[args, &["--sample", "sampled.md"]].concat());
-        assert_eq!((sampled.0, &sampled.1), (plain.0, &plain.1), "{args:?}");
-    }
+    assert_eq!(
+        laconic_check::mcp::to_string(&statistics),
+        r#"[{"rule":"us-spelling","findings":2},{"rule":"latin","findings":1},{"rule":"stacked-hedge","findings":1}]"#
+    );
 }
 
 #[test]
-fn sample_profile_holds_rule_names_counts_and_durations_only() {
-    let dir = folder("sample-only", &[("sampled.md", SAMPLED)]);
-    let (_, _, err) = lint(&dir, &["--sample", "sampled.md"]);
-    let (_, json, _) = lint(&dir, &["--json", "sampled.md"]);
-    let rules: Vec<String> = expected_counts(&json).into_iter().map(|(r, _)| r).collect();
-    // Every line is the header, a rule name and a count, or the time.
-    for line in err.lines().skip(1) {
-        let words: Vec<&str> = line.split_whitespace().collect();
-        let row = matches!(&words[..], [rule, n]
-            if rules.iter().any(|r| r == rule) && n.bytes().all(|b| b.is_ascii_digit()));
-        assert!(row || line.starts_with("lint time: "), "{line}");
-    }
-    let (_, sampled, _) = lint(&dir, &["--json", "--sample", "sampled.md"]);
-    let (_, profile) = split_profile(&sampled);
-    let Json::Object(members) = &profile else {
-        panic!("{profile:?}");
-    };
-    let keys: Vec<&str> = members.iter().map(|(k, _)| k.as_str()).collect();
-    assert_eq!(keys, ["rules", "elapsed_us"]);
-    for row in array(at(&profile, &["rules"])) {
+fn statistics_sum_across_files_and_count_only_kept_findings() {
+    let dir = folder(
+        "statistics-files",
+        &[
+            ("counted.md", COUNTED),
+            ("more.md", "The color is blue.\n"),
+            ("clean.md", "The colour is red.\n"),
+        ],
+    );
+    let (_, _, err) = lint(&dir, &["--statistics", "counted.md", "more.md"]);
+    assert_eq!(
+        err,
+        "rule           findings\nus-spelling    3\nlatin          1\nstacked-hedge  1\n"
+    );
+    let (_, _, err) = lint(
+        &dir,
+        &["--disable", "us-spelling", "--statistics", "counted.md"],
+    );
+    assert_eq!(
+        err,
+        "rule           findings\nlatin          1\nstacked-hedge  1\n"
+    );
+    // A clean file prints the header alone, or an empty array under `--json`.
+    assert_eq!(
+        lint(&dir, &["--statistics", "clean.md"]),
+        (0, String::new(), "rule  findings\n".to_owned())
+    );
+    let (_, out, _) = lint(&dir, &["--json", "--statistics", "clean.md"]);
+    assert_eq!(
+        at(&parse(&out).unwrap(), &["statistics"]),
+        &Json::Array(Vec::new())
+    );
+    // Each entry holds a rule name and a count only, so no text from the file can appear.
+    let (_, out, _) = lint(&dir, &["--json", "--statistics", "counted.md", "more.md"]);
+    for row in array(at(&parse(&out).unwrap(), &["statistics"])) {
         let Json::Object(members) = row else {
-            panic!("{row:?}");
+            panic!("not an object: {row:?}");
         };
         let keys: Vec<&str> = members.iter().map(|(k, _)| k.as_str()).collect();
         assert_eq!(keys, ["rule", "findings"]);
-    }
-    let profile = laconic_check::mcp::to_string(&profile);
-    for word in SAMPLED_WORDS {
-        assert!(!err.contains(word), "{word} in {err}");
-        assert!(!profile.contains(word), "{word} in {profile}");
     }
 }

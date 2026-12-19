@@ -35,7 +35,7 @@ fn usage_text() -> String {
            --json              print one JSON document instead of a line a finding\n  \
            --sarif             print a SARIF 2.1.0 log instead of a line a finding\n  \
            --metrics           print distributional prose metrics per file and overall\n  \
-           --sample            print each rule's finding count and the total lint time\n  \
+           --statistics        print a count of findings by rule\n  \
            --profile <name>    apply a register preset (email, report, docs, chat, essay)\n  \
            --disable <rules>   drop these rules' findings (comma-separated, repeatable)\n  \
            --only <rules>      keep only these rules' findings (comma-separated, repeatable)\n  \
@@ -115,7 +115,7 @@ struct Options {
     json: bool,
     sarif: bool,
     metrics: bool,
-    sample: bool,
+    statistics: bool,
     commit_msg: bool,
     settings: Settings,
     files: Vec<String>,
@@ -144,7 +144,12 @@ fn options(args: &[String]) -> Result<Options, String> {
         if !takes_value
             && !matches!(
                 name,
-                "--" | "--warn" | "--json" | "--sarif" | "--metrics" | "--sample" | "--commit-msg"
+                "--" | "--warn"
+                    | "--json"
+                    | "--sarif"
+                    | "--metrics"
+                    | "--statistics"
+                    | "--commit-msg"
             )
         {
             return Err(format!("unknown option '{name}'"));
@@ -161,7 +166,7 @@ fn options(args: &[String]) -> Result<Options, String> {
             "--json" => cli.json = true,
             "--sarif" => cli.sarif = true,
             "--metrics" => cli.metrics = true,
-            "--sample" => cli.sample = true,
+            "--statistics" => cli.statistics = true,
             "--commit-msg" => cli.commit_msg = true,
             "--disable" => cli.settings.disable.extend(settings::rule_names(value)),
             "--only" => cli.settings.only.extend(settings::rule_names(value)),
@@ -231,9 +236,7 @@ fn commit_message(text: &str) -> String {
 fn run_lint(options: &Options) -> ExitCode {
     let (mut findings, mut failing, mut suppressed, mut unread) = (Vec::new(), 0, 0, false);
     let (mut file_metrics, mut overall) = (Vec::new(), ProseMetrics::default());
-    // `--sample` counts the findings each rule reports and times the whole run. Rules share
-    // one pass over each line, so the time is not split by rule.
-    let started = options.sample.then(std::time::Instant::now);
+    // `--statistics` counts each rule's findings after filtering.
     let mut counts: std::collections::BTreeMap<String, usize> = Default::default();
     let include_opt_in = options.settings.needs_opt_in();
     // `broken-link` resolves targets within the current folder, and only when it is on.
@@ -288,7 +291,7 @@ fn run_lint(options: &Options) -> ExitCode {
             }
             let name = f.rule.name().to_owned();
             let advisory = options.settings.is_advisory(&f.rule);
-            if options.sample {
+            if options.statistics {
                 *counts.entry(name.clone()).or_default() += 1;
             }
             f.message = options.settings.format_message(&f.rule, &f.message);
@@ -322,7 +325,6 @@ fn run_lint(options: &Options) -> ExitCode {
             }
         }
     }
-    let elapsed_us = started.map(|s| s.elapsed().as_micros());
     // Most findings first; a tie keeps the rules' alphabetical order.
     let mut counts: Vec<(String, usize)> = counts.into_iter().collect();
     counts.sort_by_key(|a| std::cmp::Reverse(a.1));
@@ -346,7 +348,7 @@ fn run_lint(options: &Options) -> ExitCode {
                 ]),
             ));
         }
-        if let Some(us) = elapsed_us {
+        if options.statistics {
             let rules = counts
                 .iter()
                 .map(|(rule, n)| {
@@ -356,13 +358,7 @@ fn run_lint(options: &Options) -> ExitCode {
                     ])
                 })
                 .collect();
-            fields.push((
-                "profile".into(),
-                Json::Object(vec![
-                    ("rules".into(), Json::Array(rules)),
-                    ("elapsed_us".into(), Json::Number(us.to_string())),
-                ]),
-            ));
+            fields.push(("statistics".into(), Json::Array(rules)));
         }
         println!("{}", mcp::to_string(&Json::Object(fields)));
     } else if options.sarif {
@@ -378,14 +374,13 @@ fn run_lint(options: &Options) -> ExitCode {
             println!("{}", overall.format_line("overall"));
         }
     }
-    // Outside JSON, the profile goes to standard error, so standard output is unchanged.
-    if let Some(us) = elapsed_us.filter(|_| !options.json) {
-        let width = counts.iter().map(|(r, _)| r.len()).fold(4, usize::max);
+    // Outside JSON, the statistics go to standard error, so standard output is unchanged.
+    if options.statistics && !options.json {
+        let width = counts.iter().map(|(r, _)| r.len()).max().unwrap_or(0);
         eprintln!("{:<width$}  findings", "rule");
         for (rule, n) in &counts {
             eprintln!("{rule:<width$}  {n}");
         }
-        eprintln!("lint time: {us} us for all rules (one shared pass)");
     }
     if unread {
         ExitCode::from(2)

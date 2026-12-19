@@ -72,7 +72,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### `laconic-check`: added
 
-- `lint --sample` prints to standard error each rule's finding count (most first) and the time the whole lint took, or as a `profile` object with `--json`, so a user can see which rules fire most on their own text. Rules share one pass over the text, so the time is not split by rule. The profile holds rule names, counts and the time only, and findings and the exit status do not change.
+- `lint --statistics` prints a count of findings by rule, most first, to standard error, or, with `--json`, adds a `statistics` array instead, so a user can see which rules fire most on their own text. It holds rule names and counts only, and findings and the exit status do not change.
 
 ### `laconic-check`: fixed
 

@@ -2,7 +2,7 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0` and `laconic-check-v0.12.0` are tagged. This change prepares `laconic-check-v0.12.1` for tagging after merge. No plugin version has a tag or release.
+The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0` and `laconic-check-v0.12.1` are tagged. This change prepares `laconic-check-v0.13.0` for tagging after merge. No plugin version has a tag or release.
 
 ## [Unreleased]
 
@@ -70,13 +70,19 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
+## [laconic-check 0.13.0] - 2026-12-20
+
 ### `laconic-check`: added
 
-- `lint --statistics` prints a count of findings by rule, most first, to standard error, or, with `--json`, adds a `statistics` array instead, so a user can see which rules fire most on their own text. It holds rule names and counts only, and findings and the exit status do not change.
+- `lint --statistics` prints a count of findings by rule, most first, to standard error, or, with `--json`, adds a `statistics` array instead, so a user can see which rules fire most on their own text. It holds rule names and counts only, and findings and the exit status do not change (#324).
 
 ### `laconic-check`: fixed
 
-- `lint` now recognises CommonMark fenced code blocks opened on list-item marker lines (including nested markers and after ATX headings, thematic breaks and indented code), honours closing-fence length, character, trailing-whitespace and container-indentation rules, and closes open fences when their enclosing list item or GitHub alert ends.
+- `lint` now recognises CommonMark fenced code blocks opened on list-item marker lines (including nested markers and after ATX headings, thematic breaks and indented code), honours closing-fence length, character, trailing-whitespace and container-indentation rules, and closes open fences when their enclosing list item or GitHub alert ends (#323).
+
+### `laconic-check`: changed
+
+- The composite Action defaults to 0.13.0.
 
 ## [laconic-check 0.12.1] - 2026-12-18
 

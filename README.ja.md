@@ -335,7 +335,7 @@ GitHub Actions では、コンポジット Action がランナー（Linux x86_64
 - uses: actions/checkout@v7
 - uses: yungSNAT/Laconic@<commit>
   with:
-    version: 0.12.1    # the laconic-check release; 0.12.1 by default
+    version: 0.13.0    # the laconic-check release; 0.12.1 by default
     files: README.md   # one path a line; default: every .md and .markdown file Git tracks
     args: --warn       # further lint options
 ```

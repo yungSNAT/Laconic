@@ -328,7 +328,7 @@ In GitHub Actions, the composite Action downloads a laconic-check release for th
 - uses: actions/checkout@v7
 - uses: yungSNAT/Laconic@<commit>
   with:
-    version: 0.13.0    # the laconic-check release; 0.12.1 by default
+    version: 0.14.0    # the laconic-check release; 0.14.0 by default
     files: README.md   # one path a line; default: every .md and .markdown file Git tracks
     args: --warn       # further lint options
 ```

@@ -78,7 +78,7 @@ fn bash(rules: &[&str]) -> String {
                     ;;
             esac
             if [[ "$cur" == -* ]]; then
-                COMPREPLY=( $(compgen -W "--format --json --sarif --metrics --statistics --profile --disable --only --max-findings --warn --commit-msg --config" -- "$cur") )
+                COMPREPLY=( $(compgen -W "--format --json --sarif --metrics --statistics --sample --profile --disable --only --max-findings --warn --commit-msg --config" -- "$cur") )
             else
                 COMPREPLY=( $(compgen -f -- "$cur") )
             fi
@@ -172,6 +172,7 @@ _laconic-check() {{
                         '--sarif[Print a SARIF 2.1.0 log instead of one line a finding]' \
                         '--metrics[Print distributional prose metrics per file and overall]' \
                         '--statistics[Print a count of findings by rule]' \
+                        '--sample[Profile the rules that fire]' \
                         '--profile=[Apply a register preset]:profile:({profiles})' \
                         '*--disable=[Drop findings for these rules]:rules:({rules})' \
                         '*--only=[Keep findings only for these rules]:rules:({rules})' \
@@ -237,6 +238,7 @@ complete -c laconic-check -n "__fish_seen_subcommand_from lint" -l json -d "Prin
 complete -c laconic-check -n "__fish_seen_subcommand_from lint" -l sarif -d "Print a SARIF 2.1.0 log"
 complete -c laconic-check -n "__fish_seen_subcommand_from lint" -l metrics -d "Print distributional prose metrics"
 complete -c laconic-check -n "__fish_seen_subcommand_from lint" -l statistics -d "Print a count of findings by rule"
+complete -c laconic-check -n "__fish_seen_subcommand_from lint" -l sample -d "Profile the rules that fire"
 complete -c laconic-check -n "__fish_seen_subcommand_from lint" -l format -r -f -a "text json sarif" -d "Output format"
 complete -c laconic-check -n "__fish_seen_subcommand_from lint" -l profile -r -f -a "{profiles}" -d "Apply a register preset"
 complete -c laconic-check -n "__fish_seen_subcommand_from lint" -l disable -r -f -a "{rules}" -d "Drop findings for these rules"
@@ -317,6 +319,7 @@ fn powershell(rules: &[&str]) -> String {
                 [System.Management.Automation.CompletionResult]::new('--sarif', '--sarif', [System.Management.Automation.CompletionResultType]::ParameterName, 'Print a SARIF 2.1.0 log')
                 [System.Management.Automation.CompletionResult]::new('--metrics', '--metrics', [System.Management.Automation.CompletionResultType]::ParameterName, 'Print distributional prose metrics')
                 [System.Management.Automation.CompletionResult]::new('--statistics', '--statistics', [System.Management.Automation.CompletionResultType]::ParameterName, 'Print a count of findings by rule')
+                [System.Management.Automation.CompletionResult]::new('--sample', '--sample', [System.Management.Automation.CompletionResultType]::ParameterName, 'Profile the rules that fire')
                 [System.Management.Automation.CompletionResult]::new('--profile', '--profile', [System.Management.Automation.CompletionResultType]::ParameterName, 'Apply a register preset')
                 [System.Management.Automation.CompletionResult]::new('--disable', '--disable', [System.Management.Automation.CompletionResultType]::ParameterName, 'Drop findings for these rules')
                 [System.Management.Automation.CompletionResult]::new('--only', '--only', [System.Management.Automation.CompletionResultType]::ParameterName, 'Keep findings only for these rules')
@@ -405,6 +408,7 @@ mod tests {
             "sarif",
             "metrics",
             "statistics",
+            "sample",
             "profile",
             "disable",
             "only",

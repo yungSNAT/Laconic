@@ -538,6 +538,35 @@ fn every_rule_has_a_seed() {
     }
 }
 
+/// Every rule's seed fires it, so a rule missing from the profile of all the seeded texts, or
+/// with fewer hits than findings, is one `lint --sample` would leave out.
+#[test]
+fn every_rule_that_fires_is_profiled_with_each_hit() {
+    let clean = corpus();
+    let mut sample = crate::sample::Sample::default();
+    let mut found: BTreeMap<String, usize> = BTreeMap::new();
+    for &(_, from, to) in SEEDS {
+        let seeded = clean.replacen(from, to, 1);
+        sample.add_file(crate::metrics::ProseMetrics::measure(&seeded).words());
+        for f in lint_seeded(&seeded) {
+            *found.entry(f.rule.name().to_owned()).or_default() += 1;
+            sample.add("seeded.md", f.rule.name(), f.line, "");
+        }
+    }
+    let json = crate::mcp::to_string(&sample.to_json());
+    assert_eq!(json.matches(r#"{"rule":"#).count(), found.len(), "{json}");
+    for (rule, hits) in &found {
+        let row = format!(r#"{{"rule":"{rule}","hits":{hits},"#);
+        assert!(
+            json.contains(&row),
+            "{rule} is not profiled with {hits} hits"
+        );
+    }
+    for rule in RULES {
+        assert!(found.contains_key(rule.name), "{} did not fire", rule.name);
+    }
+}
+
 #[test]
 fn rule_names_are_unique_and_every_seed_names_one() {
     let mut names: Vec<&str> = RULES.iter().map(|r| r.name).collect();

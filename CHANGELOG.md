@@ -70,6 +70,10 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
+### `laconic-check`: added
+
+- `lint --sample` profiles the rules that fire on a body of text: for each rule, its hits, the files it hit, its hits per 1,000 words and up to 2 example lines, most hits first, to standard error, or, with `--json`, as a `sample` object with a schema version. It is built from the findings `lint` keeps, so it covers every rule, a project file's included, and findings and the exit status do not change.
+
 ## [laconic-check 0.13.0] - 2026-12-20
 
 ### `laconic-check`: added

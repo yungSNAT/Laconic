@@ -19,7 +19,7 @@ use laconic_check::mcp::Json;
 use laconic_check::metrics::ProseMetrics;
 use laconic_check::settings::{self, LineProtectCache, Settings};
 use laconic_check::{
-    VERSION, action, completions, diff, hook, instructions, lint, lsp, mcp, preserve, sarif,
+    VERSION, action, completions, diff, hook, instructions, lint, lsp, mcp, preserve, sample, sarif,
 };
 
 fn usage_text() -> String {
@@ -36,6 +36,7 @@ fn usage_text() -> String {
            --sarif             print a SARIF 2.1.0 log instead of a line a finding\n  \
            --metrics           print distributional prose metrics per file and overall\n  \
            --statistics        print a count of findings by rule\n  \
+           --sample            profile the rules that fire: hits, files, rate and examples\n  \
            --profile <name>    apply a register preset (email, report, docs, chat, essay)\n  \
            --disable <rules>   drop these rules' findings (comma-separated, repeatable)\n  \
            --only <rules>      keep only these rules' findings (comma-separated, repeatable)\n  \
@@ -116,6 +117,7 @@ struct Options {
     sarif: bool,
     metrics: bool,
     statistics: bool,
+    sample: bool,
     commit_msg: bool,
     settings: Settings,
     files: Vec<String>,
@@ -149,6 +151,7 @@ fn options(args: &[String]) -> Result<Options, String> {
                     | "--sarif"
                     | "--metrics"
                     | "--statistics"
+                    | "--sample"
                     | "--commit-msg"
             )
         {
@@ -167,6 +170,7 @@ fn options(args: &[String]) -> Result<Options, String> {
             "--sarif" => cli.sarif = true,
             "--metrics" => cli.metrics = true,
             "--statistics" => cli.statistics = true,
+            "--sample" => cli.sample = true,
             "--commit-msg" => cli.commit_msg = true,
             "--disable" => cli.settings.disable.extend(settings::rule_names(value)),
             "--only" => cli.settings.only.extend(settings::rule_names(value)),
@@ -238,6 +242,8 @@ fn run_lint(options: &Options) -> ExitCode {
     let (mut file_metrics, mut overall) = (Vec::new(), ProseMetrics::default());
     // `--statistics` counts each rule's findings after filtering.
     let mut counts: std::collections::BTreeMap<String, usize> = Default::default();
+    // `--sample` profiles the same findings, with the words they were found in.
+    let mut profile = sample::Sample::default();
     let include_opt_in = options.settings.needs_opt_in();
     // `broken-link` resolves targets within the current folder, and only when it is on.
     let workspace = (options.settings.enables(lint::RuleId::BrokenLink) && !options.commit_msg)
@@ -253,13 +259,15 @@ fn run_lint(options: &Options) -> ExitCode {
                 continue;
             }
         };
-        if options.metrics {
+        if options.metrics || options.sample {
             let measured = ProseMetrics::measure(&text);
+            profile.add_file(measured.words());
             overall.merge(&measured);
             file_metrics.push((file.clone(), measured));
         }
-        // SARIF, accepted words and protected phrases need the text of a finding's line.
+        // SARIF, samples, accepted words and protected phrases need the text of a finding's line.
         let lines: Vec<&str> = if options.sarif
+            || options.sample
             || !options.settings.accept.is_empty()
             || !options.settings.protect.is_empty()
         {
@@ -293,6 +301,9 @@ fn run_lint(options: &Options) -> ExitCode {
             let advisory = options.settings.is_advisory(&f.rule);
             if options.statistics {
                 *counts.entry(name.clone()).or_default() += 1;
+            }
+            if options.sample {
+                profile.add(file, &name, f.line, line.unwrap_or(""));
             }
             f.message = options.settings.format_message(&f.rule, &f.message);
             if !advisory {
@@ -360,6 +371,9 @@ fn run_lint(options: &Options) -> ExitCode {
                 .collect();
             fields.push(("statistics".into(), Json::Array(rules)));
         }
+        if options.sample {
+            fields.push(("sample".into(), profile.to_json()));
+        }
         println!("{}", mcp::to_string(&Json::Object(fields)));
     } else if options.sarif {
         println!(
@@ -381,6 +395,9 @@ fn run_lint(options: &Options) -> ExitCode {
         for (rule, n) in &counts {
             eprintln!("{rule:<width$}  {n}");
         }
+    }
+    if options.sample && !options.json {
+        eprint!("{}", profile.to_text());
     }
     if unread {
         ExitCode::from(2)

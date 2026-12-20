@@ -241,6 +241,7 @@ cargo run --quiet --locked --manifest-path tools/laconic-evals/Cargo.toml -- lin
 | `--sarif` | GitHub の code scanning などの SARIF ビューア向けに [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) のログを出力します。すべてのルールを説明とリンク付きで含め、各指摘を `warning` レベル（助言なら `note`）の結果として含めます。各結果には `severity` と `confidence` が付き、実行全体には `scope` が付きます。位置は、code scanning がリポジトリのパスに対応付けるファイルの絶対 `file` URI と、SARIF の数え方どおり UTF-16 コード単位の列で示します。`--json` とは併用できません。0.6.0 から。 |
 | `--metrics` | 指摘の後に、各ファイルの文章指標と、ファイルが 2 つ以上ならその合計を出力します。`--json` では `files` と `overall` を持つ `metrics` オブジェクトを加えます。`--sarif` とは併用できません。0.6.0 から。 |
 | `--statistics` | ルールごとの指摘数を多い順に標準エラー出力へ出力します。`--json` では代わりに `statistics` 配列（各要素は `rule` と `findings`）を加えます。指摘と終了ステータスは変わりません。 |
+| `--sample` | 該当したルールのプロファイルを、指摘の多い順に標準エラー出力へ出力します。ルールごとに指摘数、該当ファイル数、1,000 語あたりの指摘数（語数は `--metrics` と同じ数え方）、最大 2 行の例を示します。`--json` では代わりに `sample` オブジェクト（`schema`（1）、`files`、`words`、`rules`。各要素は `rule`、`hits`、`files`、`per_1000_words`（語のないテキストでは null）、`examples`（各要素は `file`、`line`、`text`））を加えます。指摘と終了ステータスは変わりません。 |
 | `--profile <name>` | 文章の用途別プリセットを適用します: `email`、`report`、`docs`、`chat`、`essay`。`laconic.toml` または `.laconic-check` の `profile = <name>` 行も同じ働きをし、`--profile` がそれより優先します。0.6.0 から。 |
 | `--disable <rules>` | これらのルールの指摘を捨てます。カンマ区切りで、繰り返し指定できます。 |
 | `--only <rules>` | これらのルールの指摘だけを残します。`--disable` が優先します。 |

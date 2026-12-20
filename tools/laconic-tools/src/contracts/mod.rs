@@ -218,6 +218,7 @@ fn release_installers_have_distinct_concurrency_groups() {
         "laconic-check-release",
         "laconic-check-action",
         "scoop-install",
+        "mcp-publish",
     ] {
         let workflow = read(&root().join(format!(".github/workflows/{name}.yml")));
         let group = workflow

@@ -3,8 +3,9 @@ name: laconic-check release
 # Builds laconic-check for Linux, Windows and macOS, bundles them as an MCP bundle, writes
 # the Scoop, Homebrew, winget and MCP Registry manifests for them and packs the Vale style in
 # vale/Laconic as a Vale package. A tag such as
-# laconic-check-v0.1.0 attests the archives and publishes everything as a GitHub release; a
-# manual run attests and uploads artefacts. A PR that changes this workflow, the crate's
+# laconic-check-v0.1.0 attests the archives, publishes everything as a GitHub release and
+# publishes its server.json to the MCP Registry (mcp-publish.yml); a manual run attests and
+# uploads artefacts. A PR that changes this workflow, the crate's
 # Cargo.toml (a version bump or the release profile), the package manifest writer or the Vale
 # style only uploads them, so packaging is tested before the tag.
 on:
@@ -229,3 +230,13 @@ jobs:
     uses: ./.github/workflows/scoop-install.yml
     with:
       version: ${{ needs.release.outputs.version }}
+
+  # The release's server.json to the MCP Registry, signed in with the run's OIDC token.
+  mcp-registry:
+    needs: release
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/mcp-publish.yml
+    with:
+      tag: ${{ github.ref_name }}

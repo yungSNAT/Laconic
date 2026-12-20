@@ -118,6 +118,11 @@ impl ProseMetrics {
         metrics
     }
 
+    /// The number of words measured.
+    pub fn words(&self) -> usize {
+        self.words
+    }
+
     /// Merges `other` into `self` using raw totals so multi-file means and medians are exact.
     pub fn merge(&mut self, other: &Self) {
         self.words += other.words;

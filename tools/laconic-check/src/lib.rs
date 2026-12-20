@@ -17,6 +17,7 @@ pub mod mcp;
 pub mod metrics;
 pub mod preserve;
 pub mod profile;
+pub mod sample;
 pub mod sarif;
 #[cfg(test)]
 mod seeded_faults;

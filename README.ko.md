@@ -427,7 +427,7 @@ touch ~/.claude/.laconic-always
 <a id="development"></a>
 ## 개발
 
-Codecov 배지는 `tools/laconic-evals`의 평가 도구 `laconic-evals`를 측정하며, 2개의 의존성 배지는 `tools/laconic-check`(런타임 의존성 0개)와 `tools/laconic-tools`를 추적합니다. 다른 Rust 검사는 CI에서 실행됩니다.
+Codecov 배지는 `laconic-check`(`tools/laconic-check/npm`의 npm 설치 프로그램 포함)와 `tools/laconic-evals`의 `laconic-evals`를 측정하며, 2개의 의존성 배지는 `tools/laconic-check`(런타임 의존성 0개)와 `tools/laconic-tools`를 추적합니다. 다른 Rust 검사는 CI에서 실행됩니다.
 
 ```sh
 cargo test --manifest-path tools/laconic-tools/Cargo.toml

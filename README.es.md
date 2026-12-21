@@ -427,7 +427,7 @@ Borra el archivo para desactivar el modo sesión. Elige uno u otro: el modo sesi
 <a id="development"></a>
 ## Desarrollo
 
-La insignia de Codecov mide `laconic-evals`, el arnés de evaluación de `tools/laconic-evals`; las 2 insignias de dependencias cubren `tools/laconic-check` (0 dependencias en tiempo de ejecución) y `tools/laconic-tools`. Las demás comprobaciones de Rust se ejecutan en CI.
+La insignia de Codecov mide `laconic-check` (incluido su instalador npm en `tools/laconic-check/npm`) y `laconic-evals` en `tools/laconic-evals`; las 2 insignias de dependencias cubren `tools/laconic-check` (0 dependencias en tiempo de ejecución) y `tools/laconic-tools`. Las demás comprobaciones de Rust se ejecutan en CI.
 
 ```sh
 cargo test --manifest-path tools/laconic-tools/Cargo.toml

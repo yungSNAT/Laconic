@@ -147,7 +147,7 @@ const QUANTITY_WORDS: &[(&[&str], &str)] = &[
     (&["hour", "hours", "hr", "hrs"], "hour"),
     (&["minute", "minutes", "min", "mins"], "minute"),
     (&["second", "seconds", "sec", "secs"], "second"),
-    (&["ms", "millisecond", "milliseconds"], "ms"),
+    (&["millisecond", "milliseconds"], "ms"),
     (&["ns", "nanosecond", "nanoseconds"], "ns"),
     (&["µs", "μs", "microsecond", "microseconds"], "µs"),
     (&["day", "days"], "day"),
@@ -867,7 +867,7 @@ fn quantity_word(word: &str) -> Option<&'static str> {
     const CASE_SENSITIVE_UNITS: &[&str] = &[
         "m", "Kb", "Mb", "Gb", "Tb", "Pb", "KiB", "MiB", "GiB", "TiB", "PiB", "Kib", "Mib", "Gib",
         "Tib", "Pib", "kib", "mib", "gib", "tib", "pib", "bps", "Bps", "MBps", "GBps", "TBps",
-        "mW", "MW", "mHz", "MHz", "mWh", "MWh", "mV", "mA", "g", "L",
+        "mW", "MW", "mHz", "MHz", "mWh", "MWh", "mV", "mA", "g", "L", "ms",
     ];
     if let Some(&u) = CASE_SENSITIVE_UNITS.iter().find(|&&u| u == word) {
         return Some(u);
@@ -2171,6 +2171,7 @@ Priya said.",
     fn time_temperature_mass_and_volume_units_are_quantities() {
         for (original, edited, dropped) in [
             ("Latency is 200 ms.", "Latency is 200 s.", "200 ms"),
+            ("Latency is 200ms.", "Latency is 200s.", "200 ms"),
             ("Store below 25 °C.", "Store below 25 °F.", "25 °C"),
             ("Store below 25°C.", "Store below 25°F.", "25 °C"),
             (
@@ -2195,6 +2196,12 @@ Priya said.",
         ] {
             assert!(missing(original, edited).is_empty(), "{original}");
         }
+        assert!(
+            !missing("In 2026 Ms Arbuckle filed.", "In 2026 she filed.").contains_key("quantity")
+        );
+        assert!(
+            !added("In 2026 she filed.", "In 2026 Ms Arbuckle filed.").contains_key("quantity")
+        );
     }
 
     #[test]

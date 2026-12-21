@@ -71,7 +71,7 @@ An added negation still fails `preserve` only with `--strict`, and `diff` on eve
 
 ## Held-out set
 
-[`heldout.txt`](../tools/laconic-check/tests/heldout.txt) holds 20 more briefs in the same format, weighted to the weakest classes above: 6 entity, 5 negation, 4 scope and 5 others. Several paraphrases reword a negation ('never' to 'at no time', 'did not claim' to 'made no claim') or shorten a party's name ('Ironbark Lane Pty Ltd' to 'Ironbark Lane'). The set was written and measured with 0.7.0 before any change it might inform, and was committed with those outcomes before any change to either command. It was then measured 7 times, so it is not a single untouched measurement:
+[`heldout.txt`](../tools/laconic-check/tests/heldout.txt) holds 20 more briefs in the same format, weighted to the weakest classes above: 6 entity, 5 negation, 4 scope and 5 others. Several paraphrases reword a negation ('never' to 'at no time', 'did not claim' to 'made no claim') or shorten a party's name ('Ironbark Lane Pty Ltd' to 'Ironbark Lane'). The set was written and measured with 0.7.0 before any change it might inform, and was committed with those outcomes before any change to either command. It was then measured 8 times, so it is not a single untouched measurement:
 
 1. An earlier form of the changes, which also failed an added negation by default and read more capitalised runs as names, gave 19 `preserve` and 19 `diff` catches, with 5 and 7 unwanted flags.
 2. That added-negation rule was removed and the name rule narrowed, because they failed rewrites the fact audit below counts as fully kept; the 40 briefs and the fact audit set those changes, not this set. Measured again, the set gave 16 and 19 catches, with 5 and 7 unwanted flags: 3 fewer `preserve` catches, the 3 added negations.
@@ -80,6 +80,7 @@ An added negation still fails `preserve` only with `--strict`, and `diff` on eve
 5. A third review then found a dropped pronoun it passed. A guard against it, measured a fifth time and never adopted, left every brief's outcome in this set unchanged.
 6. The rule was then withdrawn. Measured a sixth time, the catches were unchanged at 16 and 19, and the paraphrases of h07 and h09, which reword a negation, were flagged in both commands again: 7 and 9 unwanted flags, 2 more in each command than after steps 2 to 5 and the same as 0.7.0.
 7. A name was then cut at a link or footnote mark that follows it, and invented names in 3 briefs here were replaced (below). Measured a seventh time, every brief's outcome was unchanged.
+8. Matching the millisecond abbreviation `'ms'` case-sensitively stopped `'2026 Ms'` and `'2025-26 Ms'` from reading as milliseconds. Measured an eighth time, the catches stayed at 16 and 19, and h04's paraphrase passed in every mode: 6 unwanted flags for `preserve`, 8 for `diff` and 8 for `preserve --strict`.
 
 No brief's text changed after the set was committed, except 3 invented names, replaced on 7 December 2026 after a search on ABN Lookup found each matched an active registered name: 'Tallowwood' became 'Quindarrow' (h02, both its companies), 'Lyrebird Unit Trust' became 'Ostrevane Unit Trust' (h04) and 'Banksia Park Trust' became 'Wendaquil Park Trust' (h07). Each keeps its word count and ending, and no active name on ABN Lookup contained a new invented word that day.
 
@@ -92,9 +93,9 @@ No brief's text changed after the set was committed, except 3 invented names, re
 | Amount | 1 | 1 | 1 | 1 | 1 |
 | Date | 1 | 1 | 1 | 1 | 1 |
 | Negation | 5 | 2 | 5 | 2 | 2 |
-| Entity | 6 | 5 | 5 | 1 | 2 |
+| Entity | 6 | 5 | 5 | 0 | 1 |
 | Condition | 2 | 2 | 2 | 0 | 0 |
-| Total | 20 | 16 | 19 | 7 | 9 |
+| Total | 20 | 16 | 19 | 6 | 8 |
 
 0.7.0:
 
@@ -112,10 +113,10 @@ No brief's text changed after the set was committed, except 3 invented names, re
 With `main`, each remaining miss and unwanted flag has a `gap` line in `heldout.txt`; none comes from the changes above:
 
 - **Misses.** h02 (both commands): the rent moves to a party the text already names, so no name is lost or added. h08, h09 and h11 (`preserve`): an added negation fails only with `--strict`.
-- **Unwanted flags in both commands.** h04 and h15: 'Ms' after a year reads as milliseconds, so moving a date drops or adds a quantity. h14 and h15: 'every' and 'all' count as separate words. h07, h09 and h15: 'never', 'no', 'not' and 'none' count as separate words, so a reworded negation drops one and adds another. h17: the paraphrase drops 'after' ('After the $12,600' became 'leaving'). h18: it drops 'will' ('will be closed' became 'closes').
+- **Unwanted flags in both commands.** h14 and h15: 'every' and 'all' count as separate words. h07, h09 and h15: 'never', 'no', 'not' and 'none' count as separate words, so a reworded negation drops one and adds another. h17: the paraphrase drops 'after' ('After the $12,600' became 'leaving'). h18: it drops 'will' ('will be closed' became 'closes').
 - **Unwanted flags in `diff` only.** h05 and h13: the paraphrase adds 'over 12 weeks' and 'All 4', and `diff` fails on every added tracked word.
 
-`preserve --strict` on the held-out set catches 19 of 20 meaning edits (catching the 3 added negations h08, h09 and h11, and still missing only h02) with 9 unwanted flags (the 7 above plus h05 and h13, where the paraphrase adds a tracked phrase), matching `diff`:
+`preserve --strict` on the held-out set catches 19 of 20 meaning edits (catching the 3 added negations h08, h09 and h11, and still missing only h02) with 8 unwanted flags (the 6 above plus h05 and h13, where the paraphrase adds a tracked phrase), matching `diff`:
 
 | Class | Briefs | `preserve --strict` catches | `preserve --strict` unwanted flags |
 | --- | --- | --- | --- |
@@ -124,9 +125,9 @@ With `main`, each remaining miss and unwanted flag has a `gap` line in `heldout.
 | Amount | 1 | 1 | 1 |
 | Date | 1 | 1 | 1 |
 | Negation | 5 | 5 | 2 |
-| Entity | 6 | 5 | 2 |
+| Entity | 6 | 5 | 1 |
 | Condition | 2 | 2 | 0 |
-| Total | 20 | 19 | 9 |
+| Total | 20 | 19 | 8 |
 
 These faults are left for a later change measured on a fresh set.
 

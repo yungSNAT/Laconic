@@ -62,6 +62,14 @@ fn flagged_reads_the_paper_kinds_and_meaning_words() {
         kinds(&[])
     );
     assert_eq!(flagged("check added name: Jane Smith\n"), kinds(&[]));
+    assert_eq!(
+        flagged("changed name: Ms Adams -> Ms Brown\n"),
+        kinds(&["ent", "changed"])
+    );
+    assert_eq!(
+        flagged("changed quantifier: 'all' to 'some'\n"),
+        kinds(&["changed"])
+    );
 }
 
 #[test]
@@ -149,6 +157,7 @@ fn tally_counts_catches_and_failures_on_kept_documents() {
         (kinds(&[]), true, kinds(&["meaning"])),
         (kinds(&[]), true, kinds(&["quote", "meaning"])),
         (kinds(&[]), true, kinds(&["other", "meaning"])),
+        (kinds(&[]), true, kinds(&["changed"])),
     ]);
     let c = |name: &str| count(&counts, name);
     assert_eq!(c("altered"), 2);
@@ -156,17 +165,18 @@ fn tally_counts_catches_and_failures_on_kept_documents() {
     assert_eq!((c("num altered"), c("num flagged")), (1, 1));
     assert_eq!((c("quote altered"), c("quote flagged")), (1, 0));
     assert_eq!((c("ent altered"), c("ent flagged")), (1, 0));
-    assert_eq!(c("kept"), 4);
+    assert_eq!(c("kept"), 5);
     assert_eq!(c("kept passed"), 1);
     assert_eq!(c("kept failed on meaning words only"), 1);
     assert_eq!(c("kept failed on numbers or quotations"), 1);
     assert_eq!(c("kept failed on months, code or URLs"), 1);
+    assert_eq!(c("kept failed on changed names or quantifiers"), 1);
     let text = table(&counts);
     assert!(text.contains("| Any unit altered | 2 | 2 fail |"));
     assert!(text.contains("| Numbers altered | 1 | 1 report a dropped number or quantity |"));
     assert!(text.contains("| Names altered | 1 | 0 list a name to check |"));
     assert!(text.contains(
-        "| Every unit kept | 4 | 1 pass; 1 fail only on meaning words; 1 fail on a month, inline code or URL; 1 fail on a number"
+        "| Every unit kept | 5 | 1 pass; 1 fail only on meaning words; 1 fail on a month, inline code or URL; 1 fail on a number, quantity or quotation; 1 fail on a changed name or quantifier |"
     ));
 }
 

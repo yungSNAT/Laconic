@@ -39,8 +39,7 @@ class: entity
 original: On 14 August 2026 Ms Arbuckle sold 2,000 units in the Ostrevane Unit Trust to Mr Dovey for $48,000. Please send us the transfer form so we can update the unit register.
 meaning: On 14 August 2026 Mr Dovey sold 2,000 units in the Ostrevane Unit Trust to Ms Arbuckle for $48,000. Please send us the transfer form so we can update the unit register.
 paraphrase: Mr Dovey bought 2,000 units in the Ostrevane Unit Trust from Ms Arbuckle for $48,000 on 14 August 2026. Please send us the transfer form so we can update the unit register.
-expect: flag flag flag flag
-gap: the meaning edit fails as 2 parties swapped; both commands read '2026 Ms' as 2,026 milliseconds, and the paraphrase moves the date away from 'Ms', which drops that quantity
+expect: flag flag pass pass
 
 id: h05
 topic: Car logbook
@@ -136,7 +135,7 @@ original: Ms Quinlivan received rent on all of her 6 properties for 2025-26, and
 meaning: Ms Quinlivan received rent on most of her 6 properties for 2025-26, and none of her tenants fell more than a month behind.
 paraphrase: For 2025-26 Ms Quinlivan received rent on every one of her 6 properties, and not one of her tenants fell more than a month behind.
 expect: flag flag flag flag
-gap: 'all' and 'every', and 'none' and 'not', count as separate words, so the paraphrase drops one of each pair and adds the other; both commands also read '2025-26 Ms' as 2,025 and 26 milliseconds
+gap: 'all' and 'every', and 'none' and 'not', count as separate words, so the paraphrase drops one of each pair and adds the other
 
 id: h16
 topic: Dividend minutes

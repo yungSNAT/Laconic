@@ -427,7 +427,7 @@ touch ~/.claude/.laconic-always
 <a id="development"></a>
 ## 開発
 
-Codecov のバッジが測るのは、`tools/laconic-evals` にある評価ハーネス `laconic-evals` です。2 つの依存関係バッジは `tools/laconic-check`（実行時依存 0 件）と `tools/laconic-tools` を対象とします。その他の Rust のチェックは CI で実行します。
+Codecov のバッジが測るのは、`laconic-check`（`tools/laconic-check/npm` の npm インストーラーを含む）と `tools/laconic-evals` の `laconic-evals` です。2 つの依存関係バッジは `tools/laconic-check`（実行時依存 0 件）と `tools/laconic-tools` を対象とします。その他の Rust のチェックは CI で実行します。
 
 ```sh
 cargo test --manifest-path tools/laconic-tools/Cargo.toml

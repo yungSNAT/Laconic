@@ -182,25 +182,28 @@ pub fn judged_documents(rows: &[Value]) -> Result<BTreeMap<Key, Kinds>, String> 
     Ok(judged)
 }
 
-/// What a `preserve` report flags: the paper's kinds, 'meaning' for meaning words and
-/// 'other' for a dropped month, inline code or URL.
+/// What a `preserve` report flags: the paper's kinds, 'meaning' for meaning words,
+/// 'changed' for changed names or quantifiers, and 'other' for a dropped month, inline
+/// code or URL.
 pub fn flagged(stdout: &str) -> Kinds {
     let mut kinds = Kinds::new();
     for line in py::split_lines(stdout) {
-        let kind = if line.starts_with("dropped number:") || line.starts_with("dropped quantity:") {
-            "num"
+        if line.starts_with("dropped number:") || line.starts_with("dropped quantity:") {
+            kinds.insert("num".to_owned());
         } else if line.starts_with("dropped quotation:") {
-            "quote"
+            kinds.insert("quote".to_owned());
+        } else if line.starts_with("changed name:") {
+            kinds.insert("ent".to_owned());
+            kinds.insert("changed".to_owned());
+        } else if line.starts_with("changed ") {
+            kinds.insert("changed".to_owned());
         } else if line.starts_with("check name:") {
-            "ent"
+            kinds.insert("ent".to_owned());
         } else if line.starts_with("dropped meaning word:") {
-            "meaning"
+            kinds.insert("meaning".to_owned());
         } else if line.starts_with("dropped ") {
-            "other"
-        } else {
-            continue;
-        };
-        kinds.insert(kind.to_owned());
+            kinds.insert("other".to_owned());
+        }
     }
     kinds
 }
@@ -270,6 +273,8 @@ pub fn tally(results: &[(Kinds, bool, Kinds)]) -> Counts {
                 "kept failed on numbers or quotations"
             } else if kinds.contains("other") {
                 "kept failed on months, code or URLs"
+            } else if kinds.contains("changed") {
+                "kept failed on changed names or quantifiers"
             } else {
                 "kept failed on meaning words only"
             };
@@ -315,12 +320,14 @@ pub fn table(counts: &Counts) -> String {
     }
     rows.push(format!(
         "| Every unit kept | {} | {} pass; {} fail only on meaning words; {} fail on a month, \
-         inline code or URL; {} fail on a number, quantity or quotation |",
+         inline code or URL; {} fail on a number, quantity or quotation; {} fail on a changed \
+         name or quantifier |",
         c("kept"),
         c("kept passed"),
         c("kept failed on meaning words only"),
         c("kept failed on months, code or URLs"),
-        c("kept failed on numbers or quotations")
+        c("kept failed on numbers or quotations"),
+        c("kept failed on changed names or quantifiers")
     ));
     rows.join("\n")
 }

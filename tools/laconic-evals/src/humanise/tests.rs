@@ -136,6 +136,18 @@ fn checker_failures_are_errors_instead_of_counting_as_clean() {
         preserve_drops(&reply(1, "dropped number: 12\n", ""), "a 12", "a"),
         Ok(1)
     );
+    assert_eq!(
+        preserve_drops(
+            &reply(
+                1,
+                "changed name: Ms Adams -> Ms Brown\nchanged quantifier: 'all' to 'some'\n",
+                ""
+            ),
+            "Ms Adams checked all files.",
+            "Ms Brown checked some files."
+        ),
+        Ok(2)
+    );
     let missing = Checkers {
         avoid: None,
         dslop: Some(Path::new("missing-dslop.toml")),

@@ -427,7 +427,7 @@ touch ~/.claude/.laconic-always
 <a id="development"></a>
 ## 开发
 
-Codecov 徽章衡量的是 `laconic-evals`，即 `tools/laconic-evals` 中的评测框架；2 个依赖徽章分别对应 `tools/laconic-check`（0 个运行时依赖）和 `tools/laconic-tools`。其他 Rust 检查在 CI 中运行。
+Codecov 徽章衡量的是 `laconic-check`（含 `tools/laconic-check/npm` 中的 npm 安装器）和 `tools/laconic-evals` 中的 `laconic-evals`；2 个依赖徽章分别对应 `tools/laconic-check`（0 个运行时依赖）和 `tools/laconic-tools`。其他 Rust 检查在 CI 中运行。
 
 ```sh
 cargo test --manifest-path tools/laconic-tools/Cargo.toml

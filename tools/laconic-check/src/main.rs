@@ -48,16 +48,17 @@ fn usage_text() -> String {
          --warn is given; advisory findings ({}) never fail it. Each finding names\n\
          its rule, described under that name in {}\n\
          or a rule of the project file's [rules] section, named project/<id>.\n\
-         preserve exits 1 when the edit dropped a protected item. It also lists items the\n\
-         edit added, which fail only with --strict (for a rewrite that must add nothing),\n\
-         and names to check, which fail only when an edit replaces a clear party or swaps\n\
-         2 (changed name). With --loose, it lists a lost word of\n\
-         frequency, quantity, ability, prediction, cause or hedging, such as 'often' or\n\
-         'can', to check instead; a swap such as 'all' to 'some' adds a word, which --strict\n\
-         fails on.\n\
+         preserve exits 1 when the edit dropped a protected item, replaced or swapped a\n\
+         clear party (changed name), or narrowed 'each', 'every' or 'all' to 'most',\n\
+         'some' or 'many' (changed quantifier). It also lists items the edit added, which\n\
+         fail only with --strict (for a rewrite that must add nothing), other names to\n\
+         check and possible negation reversals (check negation). With --loose, a narrowed\n\
+         quantifier (check quantifier) and a lost word of frequency, quantity, ability,\n\
+         prediction, cause or hedging, such as 'often' or 'can', are listed to check\n\
+         instead; a swap such as 'all' to 'some' adds a word, which --strict fails on.\n\
          A clean result does not check meaning.\n\
          diff prints the edit hunks of 2 texts by line and marks each that holds an item preserve\n\
-         reports dropped or added; with --receipt (markdown by default, or json) it prints a\n\
+         reports dropped, changed or added; with --receipt (markdown by default, or json) it prints a\n\
          structured preservation receipt with file names and line spans. It exits 1 when a hunk\n\
          or item is marked, so it is stricter than preserve without --strict, which ignores\n\
          additions. A moved line shows as a deletion and an insertion.\n\

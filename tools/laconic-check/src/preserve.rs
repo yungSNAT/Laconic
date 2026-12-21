@@ -104,7 +104,7 @@ const MEANING_PHRASES: &[&str] = &[
 /// Attached or following words that give a number its size or unit, with the form a
 /// quantity reports. Upper-case `M` is million and lower-case `m` is metres, SI prefixes
 /// (`mHz`/`MHz`, `mW`/`MW`, `mWh`/`MWh`, `mV`, `mA`), bit-vs-byte symbols (`Kb`/`KB`..`Pb`/`PB`,
-/// `Kib`/`KiB`..`Pib`/`PiB`, `bps`/`Bps`..`Tbps`/`TBps`), `g` and `L` match case-sensitively;
+/// `Kib`/`KiB`..`Pib`/`PiB`, `bps`/`Bps`..`Tbps`/`TBps`), `g`, `L` and `ms` match case-sensitively;
 /// every other spelling matches in any case.
 const QUANTITY_WORDS: &[(&[&str], &str)] = &[
     (&["k", "thousand"], "thousand"),
@@ -2197,10 +2197,12 @@ Priya said.",
             assert!(missing(original, edited).is_empty(), "{original}");
         }
         assert!(
-            !missing("In 2026 Ms Arbuckle filed.", "In 2026 she filed.").contains_key("quantity")
+            !missing("In 2026 Ms Arbuckle filed.", "In 2026 she filed.").contains_key("quantity"),
+            "titled 'Ms' after a year must not count as milliseconds when dropped"
         );
         assert!(
-            !added("In 2026 she filed.", "In 2026 Ms Arbuckle filed.").contains_key("quantity")
+            !added("In 2026 she filed.", "In 2026 Ms Arbuckle filed.").contains_key("quantity"),
+            "titled 'Ms' after a year must not count as milliseconds when added"
         );
     }
 

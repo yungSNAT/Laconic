@@ -52,7 +52,7 @@ fn usage_text() -> String {
          clear party (changed name), or narrowed 'each', 'every' or 'all' to 'most',\n\
          'some' or 'many' (changed quantifier). It also lists items the edit added, which\n\
          fail only with --strict (for a rewrite that must add nothing), other names to\n\
-         check and possible negation reversals (check negation). With --loose, a narrowed\n\
+         check and possible negation reversals (check reversal). With --loose, a narrowed\n\
          quantifier (check quantifier) and a lost word of frequency, quantity, ability,\n\
          prediction, cause or hedging, such as 'often' or 'can', are listed to check\n\
          instead; a swap such as 'all' to 'some' adds a word, which --strict fails on.\n\

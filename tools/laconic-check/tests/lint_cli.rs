@@ -673,6 +673,33 @@ stacked-hedge      1      1            43.48  counted.md:3: The flavor of Quillm
     );
 }
 
+/// A line with 2 hits of a rule gives 1 example, and the same line number in another file
+/// gives its own.
+#[test]
+fn sample_examples_are_distinct_lines_by_file() {
+    let dir = folder(
+        "sample-lines",
+        &[
+            ("twice.md", "The color and flavor.\n"),
+            ("once.md", "The color.\n"),
+        ],
+    );
+    let (_, out, _) = lint(&dir, &["--json", "--sample", "twice.md", "once.md"]);
+    let json = parse(&out).unwrap();
+    let rules = array(at(&json, &["sample", "rules"]));
+    let row = rules
+        .iter()
+        .find(|row| string(at(row, &["rule"])) == "us-spelling")
+        .unwrap();
+    assert_eq!(
+        laconic_check::mcp::to_string(at(row, &["examples"])),
+        concat!(
+            r#"[{"file":"twice.md","line":1,"text":"The color and flavor."},"#,
+            r#"{"file":"once.md","line":1,"text":"The color."}]"#
+        )
+    );
+}
+
 /// Whatever the filters, each rule with a kept finding is profiled with every finding and file.
 #[test]
 fn sample_counts_every_kept_finding_of_every_rule() {

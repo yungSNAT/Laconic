@@ -40,7 +40,7 @@ function isValidRepo(repository) {
 }
 
 export function loadManifest(manifestPath = DEFAULT_MANIFEST_PATH) {
-  // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- loads package-bundled checksums.json or explicit caller manifest
+  // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- loads package-bundled checksums.json or explicit caller manifest
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   if (!SEMVER_RE.test(manifest.version)) {
     throw new Error(`Invalid manifest version: ${manifest.version}`);
@@ -240,7 +240,7 @@ export function defaultCacheDir(env = process.env, platform = process.platform) 
 
 function lstatOrNull(filePath) {
   try {
-    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- checks validated cache entry without following symlinks
+    // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- checks validated cache entry without following symlinks
     return fs.lstatSync(filePath);
   } catch {
     return null;
@@ -258,9 +258,9 @@ function readVerifiedCache(targetDir, exeName) {
   if (!binStat?.isFile() || !digestStat?.isFile()) {
     throw new Error(`Cached binary or digest is not a regular file: ${binPath}`);
   }
-  // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- verified regular sidecar file inside versioned cache directory
+  // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- verified regular sidecar file inside versioned cache directory
   const expected = parseSha256File(fs.readFileSync(digestPath, 'utf8'), exeName);
-  // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- verified regular binary file inside versioned cache directory
+  // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- verified regular binary file inside versioned cache directory
   const actual = sha256Hex(fs.readFileSync(binPath));
   if (!digestsEqual(expected, actual)) {
     throw new Error(`Cached binary failed SHA-256 verification: ${binPath}`);
@@ -301,7 +301,7 @@ async function downloadVerifiedArchive(asset, baseUrl, { allowLocalhost, fetchIm
 }
 
 function commitToCache(extractedBin, binDigest, asset, targetDir, platform) {
-  // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- versioned cache directory derived from validated semver and target
+  // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- versioned cache directory derived from validated semver and target
   fs.mkdirSync(targetDir, { recursive: true });
   const nonce = `${process.pid}-${randomBytes(8).toString('hex')}`;
   const stagedTarget = path.join(targetDir, `.${asset.exe}.${nonce}.tmp`);
@@ -311,14 +311,14 @@ function commitToCache(extractedBin, binDigest, asset, targetDir, platform) {
   try {
     fs.copyFileSync(extractedBin, stagedTarget, fs.constants.COPYFILE_EXCL);
     if (platform !== 'win32') {
-      // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- newly created temp file inside versioned cache directory
+      // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- newly created temp file inside versioned cache directory
       fs.chmodSync(stagedTarget, 0o755);
     }
-    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- newly created temp digest file with wx exclusive flag
+    // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- newly created temp digest file with wx exclusive flag
     fs.writeFileSync(stagedDigest, `${binDigest}  ${asset.exe}\n`, { encoding: 'utf8', flag: 'wx' });
-    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- atomic replacement within versioned cache directory
+    // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- atomic replacement within versioned cache directory
     fs.renameSync(stagedTarget, finalBin);
-    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- atomic replacement within versioned cache directory
+    // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- atomic replacement within versioned cache directory
     fs.renameSync(stagedDigest, finalDigest);
     return finalBin;
   } finally {
@@ -333,9 +333,9 @@ function stageAndCommitBinary(archiveBytes, asset, targetDir, options) {
   try {
     const archivePath = path.join(staging, asset.file);
     const unpackDir = path.join(staging, 'unpack');
-    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- fresh mkdtempSync staging directory
+    // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- fresh mkdtempSync staging directory
     fs.mkdirSync(unpackDir);
-    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- validated asset filename inside fresh mkdtempSync staging directory
+    // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- validated asset filename inside fresh mkdtempSync staging directory
     fs.writeFileSync(archivePath, archiveBytes, { flag: 'wx' });
 
     if (verifyAttestationFlag) {
@@ -351,12 +351,12 @@ function stageAndCommitBinary(archiveBytes, asset, targetDir, options) {
     toolRunner(extractCmd, extractArgs, { stdio: 'pipe', shell: false });
 
     const extractedBin = path.join(unpackDir, asset.exe);
-    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- validated exe name inside fresh mkdtempSync unpack directory
+    // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- validated exe name inside fresh mkdtempSync unpack directory
     const stat = fs.lstatSync(extractedBin);
     if (!stat.isFile()) {
       throw new Error(`Extracted ${asset.exe} is not a regular file`);
     }
-    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- verified regular file inside fresh mkdtempSync unpack directory
+    // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- verified regular file inside fresh mkdtempSync unpack directory
     const binDigest = sha256Hex(fs.readFileSync(extractedBin));
     return commitToCache(extractedBin, binDigest, asset, targetDir, platform);
   } finally {

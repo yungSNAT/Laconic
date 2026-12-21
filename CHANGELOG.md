@@ -2,7 +2,7 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1` and `laconic-check-v0.13.0` are tagged. This change prepares `laconic-check-v0.14.0` for tagging after merge. No plugin version has a tag or release.
+The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0` and `laconic-check-v0.14.0` are tagged. This change prepares `laconic-check-v0.14.1` for tagging after merge. No plugin version has a tag or release.
 
 ## [Unreleased]
 
@@ -54,7 +54,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: fixed
 
-- `laconic-check preserve` now matches the millisecond abbreviation 'ms' case-sensitively so titled names after a year (such as '2026 Ms Arbuckle') no longer read as milliseconds, removing the held-out `h04` paraphrase false alarm across `preserve`, `diff` and `preserve --strict`. `laconic-evals fact-audit` classifies `changed` lines apart from meaning-word failures, `laconic-evals humanise` counts `changed` lines beside `dropped` lines, `laconic-evals validate` pluralises a single-case catalogue cleanly, `laconic-check` help, instructions, MCP `preserve` text and all 5 READMEs reflect `changed` items and all measured Codecov crates, and the `pre-commit` CI job asserts `us-spelling:` output on a temporary file inside the checkout.
+- `laconic-evals fact-audit` classifies `changed` lines apart from meaning-word failures, `laconic-evals humanise` counts `changed` lines beside `dropped` lines, `laconic-evals validate` pluralises a single-case catalogue cleanly, all 5 READMEs name all measured Codecov crates and describe `changed` items, and the `pre-commit` CI job asserts `us-spelling:` output on a temporary file inside the checkout (#333).
 - The rule reference's `bold-label` entry says where its suppression comment goes, `--only X` is described as running the rule alone, and 7 passing examples are now the corrected form of their failing example. `laconic-evals lint-speed` reports the true median for an even run count and the `laconic-check` version it timed, and the README timing names the commit it was measured at.
 - The evaluation preflight now reports a runner's nonzero exit even if the runner had already called the expected skill. It retains the reported cost.
 - The prose skill asks for each quotation to be kept word for word, sample sentences and examples included, and each name and term the draft uses, and for both to be compared with the draft before it finishes. It has not been measured again. In the rewrites of the AI Humanizer Benchmark's 2026-10 texts (#171) it had changed words inside sample sentences set in quotation marks and dropped a programme name; its 3 new regression cases come from those edits.
@@ -70,6 +70,21 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
+
+## [laconic-check 0.14.1] - 2026-12-22
+
+### `laconic-check`: added
+
+- Add a checksum-verified local npm installer package and fixture tests under `tools/laconic-check/npm` (#332).
+
+### `laconic-check`: fixed
+
+- Match the millisecond abbreviation 'ms' case-sensitively in `preserve` so titled names after a year (such as '2026 Ms Arbuckle') no longer read as milliseconds, removing the held-out `h04` false alarm across `preserve`, `diff` and `preserve --strict`, and align `--help`, instructions and MCP `preserve` text for `changed` items and `check reversal` (#333).
+- Pin `lint --sample` examples to distinct lines by file (#331).
+
+### `laconic-check`: changed
+
+- The composite Action defaults to 0.14.1.
 
 ## [laconic-check 0.14.0] - 2026-12-20
 

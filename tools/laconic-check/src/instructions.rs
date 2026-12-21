@@ -31,7 +31,7 @@ Check prose:
                                        fail when an edit dropped a number, date, name, quotation,
                                        URL, inline code or a word such as 'not' or 'must'
   laconic-check diff [--receipt[=markdown|json]] <original> <edited>
-                                       show the edit hunks and mark each that dropped or added
+                                       show the edit hunks and mark each that dropped, changed or added
                                        such an item, or print a structured receipt (exit 1 when
                                        a hunk or item is marked)
 

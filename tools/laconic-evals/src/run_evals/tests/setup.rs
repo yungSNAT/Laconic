@@ -150,6 +150,18 @@ fn validate_and_plan_report_the_catalogue() {
     fs::write(
         &cases,
         "{\"id\": \"a\", \"category\": \"c\", \"prompt\": \"p\", \"risk\": \"low\", \
+         \"criteria\": [\"x\"]}\n",
+    )
+    .unwrap();
+    let mut out = Vec::new();
+    assert_eq!(validate(&cases, &mut out), Ok(0));
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        "1 evaluation case is valid, 0 with regex checks.\n"
+    );
+    fs::write(
+        &cases,
+        "{\"id\": \"a\", \"category\": \"c\", \"prompt\": \"p\", \"risk\": \"low\", \
          \"criteria\": [\"x\"]}\n\
          {\"id\": \"b\", \"category\": \"c\", \"prompt\": \"p\", \"risk\": \"low\", \
          \"criteria\": [\"x\"], \"checks\": {\"must_include\": [\"y\"], \

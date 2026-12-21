@@ -35,7 +35,8 @@ static BOLD_LABEL: LazyLock<Regex> =
 /// not ('<stdin> sentence-length-cv=0.19 (threshold 0.30)').
 pub static DSLOP_FINDING: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"<stdin>(?::\d+:\d+)? [a-z]").unwrap());
-static DROPPED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^dropped ").unwrap());
+static DROPPED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^(?:dropped|changed) ").unwrap());
 
 /// Named measurements of one text, in the order they were taken.
 pub type Metrics = Vec<(String, Num)>;

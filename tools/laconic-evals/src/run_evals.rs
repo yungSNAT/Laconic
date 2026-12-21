@@ -434,9 +434,10 @@ pub fn validate(cases: &Path, out: &mut dyn Write) -> Result<u8, String> {
             .filter(|case| py::get(case, "checks").is_some())
             .count();
         let total = cases.len();
+        let noun = if total == 1 { "case is" } else { "cases are" };
         py::print(
             out,
-            &format!("{total} evaluation cases are valid, {checked} with regex checks."),
+            &format!("{total} evaluation {noun} valid, {checked} with regex checks."),
         )?;
         return Ok(0);
     }

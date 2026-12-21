@@ -89,16 +89,26 @@ jobs:
           curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o "$pyz" "$PRE_COMMIT_URL"
           echo "$PRE_COMMIT_SHA256  $pyz" | sha256sum --check --strict
           export PATH="$GITHUB_WORKSPACE/tools/laconic-check/target/debug:$PATH"
+          seeded_file="seeded-pre-commit-check.md"
+          trap 'rm -f "$seeded_file"' EXIT
           hook() { python3 "$pyz" try-repo . "$@"; }
           seeded() {
-            if hook "$@"; then
+            local out
+            if out=$(hook "$@" 2>&1); then
+              printf '%s\n' "$out"
               echo "::error::the $1 hook passed a seeded US spelling"
+              exit 1
+            fi
+            printf '%s\n' "$out"
+            if [[ "$out" != *'us-spelling:'* ]]; then
+              echo "::error::the $1 hook failed without reporting us-spelling"
               exit 1
             fi
           }
           hook laconic-check --files README.md INSTALL.md
-          printf 'A color chart.\n' > "$RUNNER_TEMP/seeded.md"
-          seeded laconic-check --files "$RUNNER_TEMP/seeded.md"
+          printf 'A color chart.\n' > "$seeded_file"
+          seeded laconic-check --files "$seeded_file"
+          rm -f "$seeded_file"
           msg=(--hook-stage commit-msg --commit-msg-filename "$RUNNER_TEMP/msg")
           printf 'Add the colour chart\n' > "$RUNNER_TEMP/msg"
           hook laconic-check-commit-msg "${msg[@]}"

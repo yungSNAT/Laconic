@@ -126,17 +126,19 @@ jobs:
         run: |
           node --test \
             --experimental-test-coverage \
-            --test-coverage-include='tools/laconic-check/npm/lib/**' \
+            --test-coverage-include='tools/laconic-check/npm/**' \
+            --test-coverage-exclude='node_modules/**' \
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=lcov --test-reporter-destination="$GITHUB_WORKSPACE/coverage-npm.lcov" \
             tools/laconic-check/npm/tests/installer.test.mjs
           lcov="$GITHUB_WORKSPACE/coverage-npm.lcov"
           test -s "$lcov" || { echo "coverage file missing or empty: $lcov"; exit 1; }
-          awk '/^SF:/ {f = substr($0, 4); src = index(f, "tools/laconic-check/npm/lib/") > 0}
+          awk '/^SF:/ {f = substr($0, 4); src = index(f, "tools/laconic-check/npm/") > 0}
             src && /^DA:/ {d++}
-            /^DA:[0-9]+,0(,|$)/ {print f ":" substr($0, 4); n++}
-            END {if (!d) {print "no line records for tools/laconic-check/npm/lib"; exit 1}
-              if (n) {print n " unhit line record(s)"; exit 1}}' "$lcov"
+            src && /^DA:[0-9]+,0(,|$)/ {print f ":" substr($0, 4); n++}
+            src && /^BRDA:.*,0$/ {print f ":" $0; n++}
+            END {if (!d) {print "no line records for tools/laconic-check/npm"; exit 1}
+              if (n) {print n " unhit line/branch record(s)"; exit 1}}' "$lcov"
       - name: Keep the coverage report for the Codecov upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

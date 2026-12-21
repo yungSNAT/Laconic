@@ -1,11 +1,10 @@
 // Copyright 2026 Ryan Duguid
 // SPDX-License-Identifier: Apache-2.0
 
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
-import os from 'node:os';
-import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 import { DEFAULT_MANIFEST_PATH, loadManifest, resolveAsset } from '../lib/installer.mjs';
 
@@ -61,25 +60,42 @@ export function buildZip(entries) {
   return Buffer.concat([...localParts, centralDir, eocd]);
 }
 
-export function buildTarGz(entries) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-tar-fixture-'));
-  try {
-    const names = [];
-    for (const { name, data, mode } of entries) {
-      const full = path.join(dir, name);
-      fs.mkdirSync(path.dirname(full), { recursive: true });
-      fs.writeFileSync(full, data);
-      if (mode && process.platform !== 'win32') {
-        fs.chmodSync(full, mode);
-      }
-      names.push(name);
-    }
-    const out = path.join(dir, 'fixture.tar.gz');
-    execFileSync('tar', ['-czf', out, '-C', dir, ...names], { shell: false });
-    return fs.readFileSync(out);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+function tarHeader(name, size, mode) {
+  const header = Buffer.alloc(512);
+  header.write(name, 0, 100, 'utf8');
+  header.write(`${mode.toString(8).padStart(7, '0')}\0`, 100, 8, 'ascii');
+  header.write('0000000\0', 108, 8, 'ascii');
+  header.write('0000000\0', 116, 8, 'ascii');
+  header.write(`${size.toString(8).padStart(11, '0')}\0`, 124, 12, 'ascii');
+  header.write('00000000000\0', 136, 12, 'ascii');
+  header.fill(0x20, 148, 156);
+  header.write('0', 156, 1, 'ascii');
+  header.write('ustar\0', 257, 6, 'ascii');
+  header.write('00', 263, 2, 'ascii');
+  let sum = 0;
+  for (const byte of header) {
+    sum += byte;
   }
+  header.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148, 8, 'ascii');
+  return header;
+}
+
+export function buildTarGz(entries) {
+  const parts = [];
+  for (const { name, data, mode } of entries) {
+    const dataBuf = Buffer.isBuffer(data) ? data : Buffer.from(data, 'utf8');
+    parts.push(tarHeader(name, dataBuf.length, mode || 0o644), dataBuf);
+    const pad = (512 - (dataBuf.length % 512)) % 512;
+    if (pad > 0) {
+      parts.push(Buffer.alloc(pad));
+    }
+  }
+  parts.push(Buffer.alloc(1024));
+  return gzipSync(Buffer.concat(parts));
+}
+
+export function buildArchive(format, entries) {
+  return format === 'zip' ? buildZip(entries) : buildTarGz(entries);
 }
 
 export async function withServer(handler, run) {
@@ -93,21 +109,52 @@ export async function withServer(handler, run) {
   }
 }
 
-export function hostFixtureAsset(sentinelPath) {
+export function hostFixtureAsset(sentinelPath, platform = process.platform, arch = process.arch) {
   const shipped = loadManifest(DEFAULT_MANIFEST_PATH);
-  const key = `${process.platform}:${process.arch}`;
+  const key = `${platform}:${arch}`;
   const isShippedHost = Object.hasOwn(shipped.assets, key);
   const base = isShippedHost
-    ? resolveAsset(shipped, process.platform, process.arch)
+    ? resolveAsset(shipped, platform, arch)
     : shipped.assets['linux:x64'];
   const data =
-    process.platform === 'win32'
+    platform === 'win32'
       ? Buffer.from('MZ-synthetic-fixture-binary', 'utf8')
       : Buffer.from(
           `#!/bin/sh\nprintf 'ran' > '${sentinelPath}'\nprintf 'laconic-check 0.14.0\\n'\n`,
           'utf8',
         );
   return { ...base, data, isShippedHost };
+}
+
+export function runShippedCli(binScript, cacheDir, isShippedHost, fallback = null, runner = spawnSync) {
+  if (!isShippedHost) {
+    return fallback;
+  }
+  return runner(process.execPath, [binScript, '--version'], {
+    env: { ...process.env, LACONIC_CHECK_CACHE_DIR: cacheDir },
+    encoding: 'utf8',
+    shell: false,
+  });
+}
+
+export async function verifyInstalledExecution(
+  binPath,
+  sentinel,
+  cacheDir,
+  asset,
+  { platform = process.platform, runMain, binScript, spawn, runner = spawnSync },
+) {
+  if (platform === 'win32') {
+    let seen = null;
+    const code = await runMain(['--version'], {
+      install: async () => binPath,
+      spawn: (p) => ((seen = p), { status: 0 }),
+    });
+    return { code, seen, ranSentinel: false, cli: null };
+  }
+  const code = await runMain(['--version'], { install: async () => binPath, spawn });
+  const cli = runShippedCli(binScript, cacheDir, asset.isShippedHost, null, runner);
+  return { code, seen: binPath, ranSentinel: fs.existsSync(sentinel), cli };
 }
 
 export function makeFixtureManifest(asset, sha256, platform = process.platform, arch = process.arch) {

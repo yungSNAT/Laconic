@@ -152,10 +152,12 @@ export async function fetchBytes(
     if (response.status >= 300 && response.status < 400) {
       await response.body?.cancel();
       const location = response.headers.get('location');
-      if (!location || hops === MAX_REDIRECTS) {
+      if (!location) {
         throw new Error(`Redirect failed for ${current.href}`);
       }
-      current = assertReleaseUrl(new URL(location, current).href, allowLocalhost);
+      if (hops < MAX_REDIRECTS) {
+        current = assertReleaseUrl(new URL(location, current).href, allowLocalhost);
+      }
       continue;
     }
     if (!response.ok) {
@@ -164,6 +166,7 @@ export async function fetchBytes(
     }
     return readResponseBounded(response, maxBytes);
   }
+  throw new Error(`Redirect failed for ${current.href}`);
 }
 
 function isUnsafeArchivePath(entry) {
@@ -312,7 +315,7 @@ function commitToCache(extractedBin, binDigest, asset, targetDir, platform) {
     fs.copyFileSync(extractedBin, stagedTarget, fs.constants.COPYFILE_EXCL);
     if (platform !== 'win32') {
       // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- newly created temp file inside versioned cache directory
-      fs.chmodSync(stagedTarget, 0o755);
+      fs.chmodSync(stagedTarget, 0o700);
     }
     // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- newly created temp digest file with wx exclusive flag
     fs.writeFileSync(stagedDigest, `${binDigest}  ${asset.exe}\n`, { encoding: 'utf8', flag: 'wx' });

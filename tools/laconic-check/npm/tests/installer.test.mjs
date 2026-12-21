@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -27,132 +26,18 @@ import {
   validateArchiveEntries,
   verifyAttestation,
 } from '../lib/installer.mjs';
+import {
+  buildTarGz,
+  buildZip,
+  hostFixtureAsset,
+  makeFixtureManifest,
+  withServer,
+} from './fixtures.mjs';
 
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const BIN_SCRIPT = path.resolve(TESTS_DIR, '..', 'bin', 'laconic-check.mjs');
 
-function crc32(buffer) {
-  let crc = 0xffffffff;
-  for (const byte of buffer) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit += 1) {
-      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-    }
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-
-function buildZip(entries) {
-  const localParts = [];
-  const centralParts = [];
-  let offset = 0;
-  for (const { name, data } of entries) {
-    const nameBuf = Buffer.from(name, 'utf8');
-    const dataBuf = Buffer.isBuffer(data) ? data : Buffer.from(data, 'utf8');
-    const crc = crc32(dataBuf);
-
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);
-    local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(dataBuf.length, 18);
-    local.writeUInt32LE(dataBuf.length, 22);
-    local.writeUInt16LE(nameBuf.length, 26);
-    localParts.push(local, nameBuf, dataBuf);
-
-    const central = Buffer.alloc(46);
-    central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(20, 4);
-    central.writeUInt16LE(20, 6);
-    central.writeUInt32LE(crc, 16);
-    central.writeUInt32LE(dataBuf.length, 20);
-    central.writeUInt32LE(dataBuf.length, 24);
-    central.writeUInt16LE(nameBuf.length, 28);
-    central.writeUInt32LE(offset, 42);
-    centralParts.push(central, nameBuf);
-
-    offset += local.length + nameBuf.length + dataBuf.length;
-  }
-  const centralDir = Buffer.concat(centralParts);
-  const eocd = Buffer.alloc(22);
-  eocd.writeUInt32LE(0x06054b50, 0);
-  eocd.writeUInt16LE(entries.length, 8);
-  eocd.writeUInt16LE(entries.length, 10);
-  eocd.writeUInt32LE(centralDir.length, 12);
-  eocd.writeUInt32LE(offset, 16);
-  return Buffer.concat([...localParts, centralDir, eocd]);
-}
-
-function buildTarGz(entries) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-tar-fixture-'));
-  try {
-    const names = [];
-    for (const { name, data, mode } of entries) {
-      const full = path.join(dir, name);
-      fs.mkdirSync(path.dirname(full), { recursive: true });
-      fs.writeFileSync(full, data);
-      if (mode && process.platform !== 'win32') {
-        fs.chmodSync(full, mode);
-      }
-      names.push(name);
-    }
-    const out = path.join(dir, 'fixture.tar.gz');
-    execFileSync('tar', ['-czf', out, '-C', dir, ...names], { shell: false });
-    return fs.readFileSync(out);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-async function withServer(handler, run) {
-  const server = http.createServer(handler);
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address();
-  try {
-    return await run(`http://127.0.0.1:${port}`);
-  } finally {
-    await new Promise((resolve) => server.close(resolve));
-  }
-}
-
-function fixtureExePayload(sentinelPath) {
-  if (process.platform === 'win32') {
-    return {
-      exe: 'laconic-check.exe',
-      format: 'zip',
-      file: 'laconic-check-x86_64-pc-windows-msvc.zip',
-      target: 'x86_64-pc-windows-msvc',
-      data: Buffer.from('MZ-synthetic-fixture-binary', 'utf8'),
-    };
-  }
-  const script = `#!/bin/sh\nprintf 'ran' > '${sentinelPath}'\nprintf 'laconic-check 0.14.0\\n'\n`;
-  return {
-    exe: 'laconic-check',
-    format: 'tar.gz',
-    file: 'laconic-check-x86_64-unknown-linux-musl.tar.gz',
-    target: 'x86_64-unknown-linux-musl',
-    data: Buffer.from(script, 'utf8'),
-  };
-}
-
-function makeFixtureManifest(asset, sha256, platform = process.platform, arch = process.arch) {
-  return {
-    version: '0.14.0',
-    repository: 'yungSNAT/Laconic',
-    tagPrefix: 'laconic-check-v',
-    assets: {
-      [`${platform}:${arch}`]: {
-        target: asset.target,
-        file: asset.file,
-        format: asset.format,
-        exe: asset.exe,
-        sha256,
-      },
-    },
-  };
-}
-
-test('loadManifest validates shipped checksums.json and rejects bad fields', () => {
+test('loadManifest validates shipped checksums.json and rejects malformed fields', () => {
   const manifest = loadManifest(DEFAULT_MANIFEST_PATH);
   assert.equal(manifest.version, '0.14.0');
   assert.equal(manifest.repository, 'yungSNAT/Laconic');
@@ -162,21 +47,31 @@ test('loadManifest validates shipped checksums.json and rejects bad fields', () 
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-manifest-'));
   try {
-    const badVer = path.join(tmp, 'bad-ver.json');
-    fs.writeFileSync(badVer, JSON.stringify({ ...manifest, version: 'latest' }));
-    assert.throws(() => loadManifest(badVer), /Invalid manifest version/);
-
-    const badRepo = path.join(tmp, 'bad-repo.json');
-    fs.writeFileSync(badRepo, JSON.stringify({ ...manifest, repository: 'bad/repo/extra' }));
-    assert.throws(() => loadManifest(badRepo), /Invalid manifest repository/);
+    const write = (name, obj) => {
+      const p = path.join(tmp, name);
+      fs.writeFileSync(p, JSON.stringify(obj));
+      return p;
+    };
+    assert.throws(() => loadManifest(write('v.json', { ...manifest, version: 'latest' })), /Invalid manifest version/);
+    assert.throws(() => loadManifest(write('r1.json', { ...manifest, repository: '../..' })), /Invalid manifest repository/);
+    assert.throws(() => loadManifest(write('r2.json', { ...manifest, repository: 42 })), /Invalid manifest repository/);
+    assert.throws(() => loadManifest(write('t.json', { ...manifest, tagPrefix: '../v' })), /Invalid manifest tagPrefix/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 
   assert.throws(() => resolveAsset(manifest, 'freebsd', 'x64'), /no prebuilt release binary/);
   assert.throws(
-    () => resolveAsset({ ...manifest, assets: { 'linux:x64': { sha256: 'short' } } }, 'linux', 'x64'),
+    () => resolveAsset({ ...manifest, assets: { 'linux:x64': { ...manifest.assets['linux:x64'], sha256: 'short' } } }, 'linux', 'x64'),
     /Invalid pinned SHA-256/,
+  );
+  assert.throws(
+    () => resolveAsset({ ...manifest, assets: { 'linux:x64': { ...manifest.assets['linux:x64'], target: '../evil' } } }, 'linux', 'x64'),
+    /Invalid manifest asset metadata/,
+  );
+  assert.throws(
+    () => resolveAsset({ ...manifest, assets: { 'linux:x64': { ...manifest.assets['linux:x64'], format: '7z' } } }, 'linux', 'x64'),
+    /Invalid manifest asset metadata/,
   );
 });
 
@@ -209,11 +104,12 @@ test('URL, checksum and archive validation guards fail closed', () => {
   assert.throws(() => validateArchiveEntries(['LICENSE', 'NOTICE'], 'laconic-check'), /missing required entries/);
 });
 
-test('archiveTool, verifyAttestation and defaultCacheDir cover all platforms', () => {
+test('archiveTool, verifyAttestation, defaultBaseUrl and defaultCacheDir cover all platforms', () => {
   assert.deepEqual(archiveTool('zip', 'linux').list('a.zip'), ['unzip', ['-Z1', 'a.zip']]);
   assert.deepEqual(archiveTool('zip', 'linux').extract('a.zip', '/d'), ['unzip', ['-oq', 'a.zip', '-d', '/d']]);
-  assert.deepEqual(archiveTool('zip', 'win32').list('a.zip'), ['tar', ['-tf', 'a.zip']]);
-  assert.deepEqual(archiveTool('zip', 'win32').extract('a.zip', 'd'), ['tar', ['-xf', 'a.zip', '-C', 'd']]);
+  const winTar = path.join('C:\\Windows', 'System32', 'tar.exe');
+  assert.deepEqual(archiveTool('zip', 'win32', {}).list('a.zip'), [winTar, ['-tf', 'a.zip']]);
+  assert.deepEqual(archiveTool('zip', 'win32', { SystemRoot: 'C:\\Windows' }).extract('a.zip', 'd'), [winTar, ['-xf', 'a.zip', '-C', 'd']]);
   assert.deepEqual(archiveTool('tar.gz', 'linux').list('a.tgz'), ['tar', ['-tzf', 'a.tgz']]);
   assert.deepEqual(archiveTool('tar.gz', 'linux').extract('a.tgz', '/d'), ['tar', ['-xzf', 'a.tgz', '-C', '/d']]);
 
@@ -237,15 +133,19 @@ test('archiveTool, verifyAttestation and defaultCacheDir cover all platforms', (
   );
 });
 
-test('fetchBytes handles redirects, status errors and size caps', async () => {
+test('fetchBytes handles redirects, status errors and streaming byte caps', async () => {
   await withServer(
     (req, res) => {
       if (req.url === '/redir') {
         res.writeHead(302, { Location: '/ok' });
         res.end();
       } else if (req.url === '/ok') {
-        res.writeHead(200);
+        res.writeHead(200, { 'Content-Length': '5' });
         res.end('hello');
+      } else if (req.url === '/chunked') {
+        res.writeHead(200);
+        res.write('abc');
+        res.end('def');
       } else if (req.url === '/bad-redir') {
         res.writeHead(302);
         res.end();
@@ -264,6 +164,7 @@ test('fetchBytes handles redirects, status errors and size caps', async () => {
       const ok = await fetchBytes(`${base}/redir`, { allowLocalhost: true });
       assert.equal(ok.toString('utf8'), 'hello');
       await assert.rejects(() => fetchBytes(`${base}/ok`, { allowLocalhost: true, maxBytes: 2 }), /exceeded 2 byte limit/);
+      await assert.rejects(() => fetchBytes(`${base}/chunked`, { allowLocalhost: true, maxBytes: 4 }), /exceeded 4 byte limit/);
       await assert.rejects(() => fetchBytes(`${base}/missing`, { allowLocalhost: true }), /HTTP 404/);
       await assert.rejects(() => fetchBytes(`${base}/bad-redir`, { allowLocalhost: true }), /Redirect failed/);
       await assert.rejects(() => fetchBytes(`${base}/loop`, { allowLocalhost: true }), /Redirect failed/);
@@ -272,11 +173,11 @@ test('fetchBytes handles redirects, status errors and size caps', async () => {
   );
 });
 
-test('installer fixture accepts valid download, caches it and rejects altered downloads before execution', async () => {
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-install-test-'));
+test('altered archives and altered .sha256 files are rejected before extraction or execution', async () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-alter-test-'));
   try {
     const sentinel = path.join(work, 'executed.sentinel');
-    const asset = fixtureExePayload(sentinel);
+    const asset = hostFixtureAsset(sentinel);
     const entries = [
       { name: 'LICENSE', data: 'Apache-2.0\n' },
       { name: 'NOTICE', data: 'Laconic\n' },
@@ -288,32 +189,25 @@ test('installer fixture accepts valid download, caches it and rejects altered do
     alteredArchive[alteredArchive.length - 1] ^= 0xff;
 
     let mode = 'altered-archive';
-    let downloads = 0;
-
     await withServer(
       (req, res) => {
-        downloads += 1;
         if (req.url === `/${asset.file}`) {
           res.writeHead(200);
           res.end(mode === 'altered-archive' ? alteredArchive : validArchive);
-        } else if (req.url === `/${asset.file}.sha256`) {
+        } else {
           const digest = mode === 'altered-sha' ? '0'.repeat(64) : validHash;
           res.writeHead(200);
           res.end(`${digest}  ${asset.file}\n`);
-        } else {
-          res.writeHead(404);
-          res.end();
         }
       },
       async (baseUrl) => {
         const manifest = makeFixtureManifest(asset, validHash);
         const cacheDir = path.join(work, 'cache');
 
-        // 1. Altered download bytes must fail BEFORE extraction and BEFORE execution.
         let spawned = false;
         let errText = '';
         const alteredCode = await main(['--version'], {
-          install: () => installBinary({ manifest, cacheDir, baseUrl, allowLocalhost: true }),
+          install: () => installBinary({ manifest, cacheDir, baseUrl: `${baseUrl}///`, allowLocalhost: true }),
           spawn: () => {
             spawned = true;
             return { status: 0 };
@@ -326,124 +220,12 @@ test('installer fixture accepts valid download, caches it and rejects altered do
         assert.equal(fs.existsSync(cacheDir), false);
         assert.match(errText, /failed SHA-256 verification before extraction/);
 
-        // 2. Altered .sha256 file mismatching pinned checksum fails BEFORE extraction/execution.
         mode = 'altered-sha';
         await assert.rejects(
           () => installBinary({ manifest, cacheDir, baseUrl, allowLocalhost: true }),
           /does not match pinned release checksum/,
         );
         assert.equal(fs.existsSync(cacheDir), false);
-
-        // 3. Valid download installs, optionally checks attestation and caches binary.
-        mode = 'valid';
-        let attested = false;
-        const binPath = await installBinary({
-          manifest,
-          cacheDir,
-          baseUrl,
-          allowLocalhost: true,
-          verifyAttestationFlag: true,
-          toolRunner: (cmd, args, opts) => {
-            if (cmd === 'gh') {
-              attested = true;
-              return '';
-            }
-            return execFileSync(cmd, args, opts);
-          },
-        });
-        assert.equal(attested, true);
-        assert.equal(fs.existsSync(binPath), true);
-
-        // Execute through main() on POSIX directly, or via spy on Windows synthetic binary.
-        if (process.platform === 'win32') {
-          let seenPath = null;
-          const code = await main(['--version'], {
-            install: async () => binPath,
-            spawn: (exe) => {
-              seenPath = exe;
-              return { status: 0 };
-            },
-          });
-          assert.equal(code, 0);
-          assert.equal(seenPath, binPath);
-        } else {
-          const code = await main(['--version'], {
-            install: async () => binPath,
-          });
-          assert.equal(code, 0);
-          assert.equal(fs.existsSync(sentinel), true);
-
-          // Real bin/laconic-check.mjs execution using verified cache.
-          const cli = spawnSync(process.execPath, [BIN_SCRIPT, '--version'], {
-            env: { ...process.env, LACONIC_CHECK_CACHE_DIR: cacheDir },
-            encoding: 'utf8',
-            shell: false,
-          });
-          assert.equal(cli.status, 0);
-          assert.match(cli.stdout, /laconic-check 0\.14\.0/);
-        }
-
-        // 4. Second install hits cache without downloading again.
-        const before = downloads;
-        const cachedPath = await installBinary({ manifest, cacheDir, baseUrl, allowLocalhost: true });
-        assert.equal(cachedPath, binPath);
-        assert.equal(downloads, before);
-
-        // 5. Altered cached binary fails BEFORE execution (including via CLI entrypoint).
-        fs.appendFileSync(binPath, 'tampered');
-        await assert.rejects(
-          () => installBinary({ manifest, cacheDir, baseUrl, allowLocalhost: true }),
-          /Cached binary failed SHA-256 verification/,
-        );
-        const tamperedCli = spawnSync(process.execPath, [BIN_SCRIPT, '--version'], {
-          env: { ...process.env, LACONIC_CHECK_CACHE_DIR: cacheDir },
-          encoding: 'utf8',
-          shell: false,
-        });
-        assert.equal(tamperedCli.status, 1);
-        assert.match(tamperedCli.stderr, /Cached binary failed SHA-256 verification/);
-
-        // 6. Non-regular cached path (directory in place of binary) fails closed.
-        fs.rmSync(binPath);
-        fs.mkdirSync(binPath);
-        await assert.rejects(
-          () => installBinary({ manifest, cacheDir, baseUrl, allowLocalhost: true }),
-          /not a regular file/,
-        );
-
-        // 7. POSIX tar.gz install path exercises chmod and extraction on every host OS.
-        const posixEntries = [
-          { name: 'LICENSE', data: 'Apache-2.0\n' },
-          { name: 'NOTICE', data: 'Laconic\n' },
-          { name: 'laconic-check', data: '#!/bin/sh\necho ok\n', mode: 0o755 },
-        ];
-        const posixTar = buildTarGz(posixEntries);
-        const posixHash = sha256Hex(posixTar);
-        const posixAsset = {
-          target: 'x86_64-unknown-linux-musl',
-          file: 'laconic-check-x86_64-unknown-linux-musl.tar.gz',
-          format: 'tar.gz',
-          exe: 'laconic-check',
-        };
-        const posixManifest = makeFixtureManifest(posixAsset, posixHash, 'linux', 'x64');
-        const posixCache = path.join(work, 'posix-cache');
-        const posixBin = await installBinary({
-          manifest: posixManifest,
-          platform: 'linux',
-          arch: 'x64',
-          cacheDir: posixCache,
-          baseUrl: 'https://downloads.example',
-          fetchImpl: async (url) => ({
-            ok: true,
-            status: 200,
-            headers: new Headers(),
-            arrayBuffer: async () =>
-              url.endsWith('.sha256')
-                ? Buffer.from(`${posixHash}  ${posixAsset.file}\n`, 'utf8')
-                : posixTar,
-          }),
-        });
-        assert.equal(fs.existsSync(posixBin), true);
       },
     );
   } finally {
@@ -451,7 +233,139 @@ test('installer fixture accepts valid download, caches it and rejects altered do
   }
 });
 
-test('installer rejects unsafe archive entries and non-regular extracted files before caching', async () => {
+function createHostBundle(work) {
+  const sentinel = path.join(work, 'executed.sentinel');
+  const asset = hostFixtureAsset(sentinel);
+  const entries = [
+    { name: 'LICENSE', data: 'Apache-2.0\n' },
+    { name: 'NOTICE', data: 'Laconic\n' },
+    { name: asset.exe, data: asset.data, mode: 0o755 },
+  ];
+  const validArchive = asset.format === 'zip' ? buildZip(entries) : buildTarGz(entries);
+  const validHash = sha256Hex(validArchive);
+  return { sentinel, asset, validArchive, validHash, manifest: makeFixtureManifest(asset, validHash) };
+}
+
+test('valid download installs, executes and reuses verified cache', async () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-cache-ok-'));
+  try {
+    const { sentinel, asset, validArchive, validHash, manifest } = createHostBundle(work);
+    const cacheDir = path.join(work, 'cache');
+    let downloads = 0;
+    let attested = false;
+    await withServer(
+      (req, res) => {
+        downloads += 1;
+        res.writeHead(200);
+        res.end(req.url === `/${asset.file}` ? validArchive : `${validHash}  ${asset.file}\n`);
+      },
+      async (baseUrl) => {
+        const binPath = await installBinary({
+          manifest,
+          cacheDir,
+          baseUrl,
+          allowLocalhost: true,
+          verifyAttestationFlag: true,
+          toolRunner: (cmd, args, opts) => (cmd === 'gh' ? ((attested = true), '') : execFileSync(cmd, args, opts)),
+        });
+        assert.equal(attested, true);
+        const before = downloads;
+        assert.equal(await installBinary({ manifest, cacheDir, baseUrl, allowLocalhost: true }), binPath);
+        assert.equal(downloads, before);
+        if (process.platform === 'win32') {
+          let seen = null;
+          assert.equal(await main(['--version'], { install: async () => binPath, spawn: (p) => ((seen = p), { status: 0 }) }), 0);
+          assert.equal(seen, binPath);
+        } else {
+          assert.equal(await main(['--version'], { install: async () => binPath }), 0);
+          assert.equal(fs.existsSync(sentinel), true);
+          if (asset.isShippedHost) {
+            const cli = spawnSync(process.execPath, [BIN_SCRIPT, '--version'], { env: { ...process.env, LACONIC_CHECK_CACHE_DIR: cacheDir }, encoding: 'utf8', shell: false });
+            assert.equal(cli.status, 0);
+            assert.match(cli.stdout, /laconic-check 0\.14\.0/);
+          }
+        }
+      },
+    );
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('altered or non-regular cached binary is rejected before execution', async () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-cache-bad-'));
+  try {
+    const { asset, validArchive, validHash, manifest } = createHostBundle(work);
+    const cacheDir = path.join(work, 'cache');
+    const binPath = await installBinary({
+      manifest,
+      cacheDir,
+      baseUrl: 'https://downloads.example',
+      fetchImpl: async (url) =>
+        new Response(url.endsWith('.sha256') ? `${validHash}  ${asset.file}\n` : validArchive, { status: 200 }),
+    });
+    fs.appendFileSync(binPath, 'tampered');
+    await assert.rejects(
+      () => installBinary({ manifest, cacheDir, baseUrl: 'https://downloads.example' }),
+      /Cached binary failed SHA-256 verification/,
+    );
+    if (asset.isShippedHost) {
+      const cli = spawnSync(process.execPath, [BIN_SCRIPT, '--version'], { env: { ...process.env, LACONIC_CHECK_CACHE_DIR: cacheDir }, encoding: 'utf8', shell: false });
+      assert.equal(cli.status, 1);
+      assert.match(cli.stderr, /Cached binary failed SHA-256 verification/);
+    }
+    fs.rmSync(binPath);
+    fs.mkdirSync(binPath);
+    await assert.rejects(
+      () => installBinary({ manifest, cacheDir, baseUrl: 'https://downloads.example' }),
+      /not a regular file/,
+    );
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('POSIX tar.gz path exercises chmod and extraction on every host OS', async () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-posix-test-'));
+  try {
+    const posixTar = buildTarGz([
+      { name: 'LICENSE', data: 'Apache-2.0\n' },
+      { name: 'NOTICE', data: 'Laconic\n' },
+      { name: 'laconic-check', data: '#!/bin/sh\necho ok\n', mode: 0o755 },
+    ]);
+    const posixHash = sha256Hex(posixTar);
+    const posixAsset = {
+      target: 'x86_64-unknown-linux-musl',
+      file: 'laconic-check-x86_64-unknown-linux-musl.tar.gz',
+      format: 'tar.gz',
+      exe: 'laconic-check',
+    };
+    const manifest = makeFixtureManifest(posixAsset, posixHash, 'linux', 'x64');
+    const binPath = await installBinary({
+      manifest,
+      platform: 'linux',
+      arch: 'x64',
+      cacheDir: path.join(work, 'cache'),
+      baseUrl: 'https://downloads.example',
+      fetchImpl: async (url) =>
+        new Response(url.endsWith('.sha256') ? `${posixHash}  ${posixAsset.file}\n` : posixTar, {
+          status: 200,
+        }),
+    });
+    assert.equal(fs.existsSync(binPath), true);
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});
+
+const WIN_ZIP_ASSET = {
+  target: 'x86_64-pc-windows-msvc',
+  file: 'laconic-check-x86_64-pc-windows-msvc.zip',
+  format: 'zip',
+  exe: 'laconic-check.exe',
+};
+
+test('unsafe archive traversal entries are rejected before extraction', async () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-unsafe-zip-'));
   try {
     const evilZip = buildZip([
@@ -460,87 +374,60 @@ test('installer rejects unsafe archive entries and non-regular extracted files b
       { name: '../laconic-check.exe', data: 'evil' },
     ]);
     const evilHash = sha256Hex(evilZip);
-    const asset = {
-      target: 'x86_64-pc-windows-msvc',
-      file: 'laconic-check-x86_64-pc-windows-msvc.zip',
-      format: 'zip',
-      exe: 'laconic-check.exe',
-    };
-    const manifest = makeFixtureManifest(asset, evilHash, 'win32', 'x64');
     const cacheDir = path.join(work, 'cache');
-
-    await withServer(
-      (req, res) => {
-        if (req.url === `/${asset.file}`) {
-          res.writeHead(200);
-          res.end(evilZip);
-        } else {
-          res.writeHead(200);
-          res.end(`${evilHash}  ${asset.file}\n`);
-        }
-      },
-      async (baseUrl) => {
-        await assert.rejects(
-          () =>
-            installBinary({
-              manifest,
-              platform: 'win32',
-              arch: 'x64',
-              cacheDir,
-              baseUrl,
-              allowLocalhost: true,
-              toolRunner: () => 'LICENSE\nNOTICE\n../laconic-check.exe\n',
-            }),
-          /Unsafe archive path rejected/,
-        );
-        assert.equal(fs.existsSync(cacheDir), false);
-      },
+    await assert.rejects(
+      () =>
+        installBinary({
+          manifest: makeFixtureManifest(WIN_ZIP_ASSET, evilHash, 'win32', 'x64'),
+          platform: 'win32',
+          arch: 'x64',
+          cacheDir,
+          baseUrl: 'https://downloads.example',
+          fetchImpl: async (url) =>
+            new Response(url.endsWith('.sha256') ? `${evilHash}  ${WIN_ZIP_ASSET.file}\n` : evilZip, { status: 200 }),
+          toolRunner: () => 'LICENSE\nNOTICE\n../laconic-check.exe\n',
+        }),
+      /Unsafe archive path rejected/,
     );
+    assert.equal(fs.existsSync(cacheDir), false);
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});
 
-    // Extracted non-regular entry (directory) is rejected before caching.
+test('non-regular extracted binary is rejected before caching', async () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-nonreg-zip-'));
+  try {
     const goodZip = buildZip([
       { name: 'LICENSE', data: 'Apache-2.0\n' },
       { name: 'NOTICE', data: 'Laconic\n' },
       { name: 'laconic-check.exe', data: 'stub' },
     ]);
     const goodHash = sha256Hex(goodZip);
-    const manifest2 = makeFixtureManifest(asset, goodHash, 'win32', 'x64');
-    await withServer(
-      (req, res) => {
-        if (req.url === `/${asset.file}`) {
-          res.writeHead(200);
-          res.end(goodZip);
-        } else {
-          res.writeHead(200);
-          res.end(`${goodHash}  ${asset.file}\n`);
-        }
-      },
-      async (baseUrl) => {
-        let calls = 0;
-        await assert.rejects(
-          () =>
-            installBinary({
-              manifest: manifest2,
-              platform: 'win32',
-              arch: 'x64',
-              cacheDir,
-              baseUrl,
-              allowLocalhost: true,
-              toolRunner: (_cmd, args) => {
-                calls += 1;
-                if (calls === 1) {
-                  return 'LICENSE\nNOTICE\nlaconic-check.exe\n';
-                }
-                const unpackDir = args[args.length - 1];
-                fs.mkdirSync(path.join(unpackDir, 'laconic-check.exe'));
-                return '';
-              },
-            }),
-          /not a regular file/,
-        );
-        assert.equal(fs.existsSync(cacheDir), false);
-      },
+    const cacheDir = path.join(work, 'cache');
+    let calls = 0;
+    await assert.rejects(
+      () =>
+        installBinary({
+          manifest: makeFixtureManifest(WIN_ZIP_ASSET, goodHash, 'win32', 'x64'),
+          platform: 'win32',
+          arch: 'x64',
+          cacheDir,
+          baseUrl: 'https://downloads.example',
+          fetchImpl: async (url) =>
+            new Response(url.endsWith('.sha256') ? `${goodHash}  ${WIN_ZIP_ASSET.file}\n` : goodZip, { status: 200 }),
+          toolRunner: (_cmd, args) => {
+            calls += 1;
+            if (calls === 1) {
+              return 'LICENSE\nNOTICE\nlaconic-check.exe\n';
+            }
+            fs.mkdirSync(path.join(args[args.length - 1], 'laconic-check.exe'));
+            return '';
+          },
+        }),
+      /not a regular file/,
     );
+    assert.equal(fs.existsSync(cacheDir), false);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }

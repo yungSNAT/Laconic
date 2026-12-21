@@ -184,7 +184,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           changed=$(git diff --name-only HEAD^1 HEAD)
-          if grep -qE '(^\.github/workflows/tests\.yml$|macos|darwin)' <<< "$changed"; then
+          if grep -qE '(^\.github/workflows/tests\.yml$|^tools/laconic-check/npm/|macos|darwin)' <<< "$changed"; then
             echo macos=true >> "$GITHUB_OUTPUT"
           else
             echo macos=false >> "$GITHUB_OUTPUT"

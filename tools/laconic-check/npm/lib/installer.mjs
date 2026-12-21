@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,21 +10,46 @@ import { fileURLToPath } from 'node:url';
 
 const SEMVER_RE = /^\d+\.\d+\.\d+$/;
 const HEX64_RE = /^[0-9a-f]{64}$/i;
-const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const SEGMENT_RE = /^[A-Za-z0-9._-]+$/;
+const TAG_PREFIX_RE = /^[A-Za-z0-9._-]+$/;
+const VALID_FORMATS = new Set(['tar.gz', 'zip']);
 const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
+const FETCH_TIMEOUT_MS = 60_000;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', '[::1]']);
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_MANIFEST_PATH = path.resolve(MODULE_DIR, '..', 'checksums.json');
 
+function isSafeSegment(value) {
+  return (
+    typeof value === 'string' &&
+    SEGMENT_RE.test(value) &&
+    value !== '.' &&
+    value !== '..' &&
+    !value.includes('..')
+  );
+}
+
+function isValidRepo(repository) {
+  if (typeof repository !== 'string') {
+    return false;
+  }
+  const parts = repository.split('/');
+  return parts.length === 2 && isSafeSegment(parts[0]) && isSafeSegment(parts[1]);
+}
+
 export function loadManifest(manifestPath = DEFAULT_MANIFEST_PATH) {
+  // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- loads package-bundled checksums.json or explicit caller manifest
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   if (!SEMVER_RE.test(manifest.version)) {
     throw new Error(`Invalid manifest version: ${manifest.version}`);
   }
-  if (!REPO_RE.test(manifest.repository)) {
+  if (!isValidRepo(manifest.repository)) {
     throw new Error(`Invalid manifest repository: ${manifest.repository}`);
+  }
+  if (typeof manifest.tagPrefix !== 'string' || !TAG_PREFIX_RE.test(manifest.tagPrefix)) {
+    throw new Error(`Invalid manifest tagPrefix: ${manifest.tagPrefix}`);
   }
   return manifest;
 }
@@ -35,6 +60,14 @@ export function resolveAsset(manifest, platform = process.platform, arch = proce
     throw new Error(`laconic-check has no prebuilt release binary for ${platform}/${arch}`);
   }
   const asset = manifest.assets[key];
+  if (
+    !isSafeSegment(asset.target) ||
+    !isSafeSegment(asset.file) ||
+    !isSafeSegment(asset.exe) ||
+    !VALID_FORMATS.has(asset.format)
+  ) {
+    throw new Error(`Invalid manifest asset metadata for ${key}`);
+  }
   if (!HEX64_RE.test(asset.sha256)) {
     throw new Error(`Invalid pinned SHA-256 for ${key}`);
   }
@@ -87,14 +120,37 @@ export function parseSha256File(text, expectedFile) {
   return match[1].toLowerCase();
 }
 
+async function readResponseBounded(response, maxBytes) {
+  const contentLength = response.headers.get('content-length');
+  if (contentLength !== null && Number(contentLength) > maxBytes) {
+    await response.body?.cancel();
+    throw new Error(`Download exceeded ${maxBytes} byte limit`);
+  }
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of response.body) {
+    const buf = Buffer.from(chunk);
+    total += buf.length;
+    if (total > maxBytes) {
+      throw new Error(`Download exceeded ${maxBytes} byte limit`);
+    }
+    chunks.push(buf);
+  }
+  return Buffer.concat(chunks);
+}
+
 export async function fetchBytes(
   urlString,
   { allowLocalhost = false, fetchImpl = fetch, maxBytes = MAX_ARCHIVE_BYTES } = {},
 ) {
   let current = assertReleaseUrl(urlString, allowLocalhost);
   for (let hops = 0; hops <= MAX_REDIRECTS; hops += 1) {
-    const response = await fetchImpl(current.href, { redirect: 'manual' });
+    const response = await fetchImpl(current.href, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
     if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
       const location = response.headers.get('location');
       if (!location || hops === MAX_REDIRECTS) {
         throw new Error(`Redirect failed for ${current.href}`);
@@ -103,14 +159,20 @@ export async function fetchBytes(
       continue;
     }
     if (!response.ok) {
+      await response.body?.cancel();
       throw new Error(`Download failed with HTTP ${response.status} for ${current.href}`);
     }
-    const bytes = Buffer.from(await response.arrayBuffer());
-    if (bytes.length > maxBytes) {
-      throw new Error(`Download exceeded ${maxBytes} byte limit`);
-    }
-    return bytes;
+    return readResponseBounded(response, maxBytes);
   }
+}
+
+function isUnsafeArchivePath(entry) {
+  return (
+    entry.startsWith('/') ||
+    entry.includes('\\') ||
+    entry.includes('..') ||
+    /^[A-Za-z]:/.test(entry)
+  );
 }
 
 export function validateArchiveEntries(entries, expectedExe) {
@@ -120,12 +182,7 @@ export function validateArchiveEntries(entries, expectedExe) {
   const expected = new Set(['LICENSE', 'NOTICE', expectedExe]);
   const seen = new Set();
   for (const entry of cleaned) {
-    if (
-      entry.startsWith('/') ||
-      entry.includes('\\') ||
-      entry.includes('..') ||
-      /^[A-Za-z]:/.test(entry)
-    ) {
+    if (isUnsafeArchivePath(entry)) {
       throw new Error(`Unsafe archive path rejected: ${entry}`);
     }
     if (!expected.has(entry)) {
@@ -141,7 +198,7 @@ export function validateArchiveEntries(entries, expectedExe) {
   }
 }
 
-export function archiveTool(format, platform = process.platform) {
+export function archiveTool(format, platform = process.platform, env = process.env) {
   if (format === 'zip' && platform !== 'win32') {
     return {
       list: (archivePath) => ['unzip', ['-Z1', archivePath]],
@@ -149,9 +206,10 @@ export function archiveTool(format, platform = process.platform) {
     };
   }
   if (format === 'zip') {
+    const tarExe = path.join(env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
     return {
-      list: (archivePath) => ['tar', ['-tf', archivePath]],
-      extract: (archivePath, destDir) => ['tar', ['-xf', archivePath, '-C', destDir]],
+      list: (archivePath) => [tarExe, ['-tf', archivePath]],
+      extract: (archivePath, destDir) => [tarExe, ['-xf', archivePath, '-C', destDir]],
     };
   }
   return {
@@ -180,18 +238,29 @@ export function defaultCacheDir(env = process.env, platform = process.platform) 
   return path.join(base, 'laconic-check');
 }
 
+function lstatOrNull(filePath) {
+  try {
+    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- checks validated cache entry without following symlinks
+    return fs.lstatSync(filePath);
+  } catch {
+    return null;
+  }
+}
+
 function readVerifiedCache(targetDir, exeName) {
   const binPath = path.join(targetDir, exeName);
   const digestPath = path.join(targetDir, `${exeName}.sha256`);
-  if (!fs.existsSync(binPath) || !fs.existsSync(digestPath)) {
+  const binStat = lstatOrNull(binPath);
+  const digestStat = lstatOrNull(digestPath);
+  if (!binStat && !digestStat) {
     return null;
   }
-  const stat = fs.lstatSync(binPath);
-  // lstatSync does not follow symlinks, so isFile() rejects symlinks and directories.
-  if (!stat.isFile()) {
-    throw new Error(`Cached binary is not a regular file: ${binPath}`);
+  if (!binStat?.isFile() || !digestStat?.isFile()) {
+    throw new Error(`Cached binary or digest is not a regular file: ${binPath}`);
   }
+  // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- verified regular sidecar file inside versioned cache directory
   const expected = parseSha256File(fs.readFileSync(digestPath, 'utf8'), exeName);
+  // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- verified regular binary file inside versioned cache directory
   const actual = sha256Hex(fs.readFileSync(binPath));
   if (!digestsEqual(expected, actual)) {
     throw new Error(`Cached binary failed SHA-256 verification: ${binPath}`);
@@ -203,8 +272,16 @@ export function defaultBaseUrl(manifest) {
   return `https://github.com/${manifest.repository}/releases/download/${manifest.tagPrefix}${manifest.version}`;
 }
 
+function trimTrailingSlashes(value) {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 async function downloadVerifiedArchive(asset, baseUrl, { allowLocalhost, fetchImpl }) {
-  const rootUrl = baseUrl.replace(/\/+$/, '');
+  const rootUrl = trimTrailingSlashes(baseUrl);
   const archiveUrl = `${rootUrl}/${asset.file}`;
   const checksumUrl = `${archiveUrl}.sha256`;
   const [archiveBytes, checksumBytes] = await Promise.all([
@@ -214,9 +291,7 @@ async function downloadVerifiedArchive(asset, baseUrl, { allowLocalhost, fetchIm
 
   const publishedDigest = parseSha256File(checksumBytes.toString('utf8'), asset.file);
   if (!digestsEqual(publishedDigest, asset.sha256)) {
-    throw new Error(
-      `Published SHA-256 for ${asset.file} does not match pinned release checksum`,
-    );
+    throw new Error(`Published SHA-256 for ${asset.file} does not match pinned release checksum`);
   }
   const actualDigest = sha256Hex(archiveBytes);
   if (!digestsEqual(actualDigest, asset.sha256)) {
@@ -225,14 +300,43 @@ async function downloadVerifiedArchive(asset, baseUrl, { allowLocalhost, fetchIm
   return archiveBytes;
 }
 
+function commitToCache(extractedBin, binDigest, asset, targetDir, platform) {
+  // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- versioned cache directory derived from validated semver and target
+  fs.mkdirSync(targetDir, { recursive: true });
+  const nonce = `${process.pid}-${randomBytes(8).toString('hex')}`;
+  const stagedTarget = path.join(targetDir, `.${asset.exe}.${nonce}.tmp`);
+  const stagedDigest = path.join(targetDir, `.${asset.exe}.${nonce}.sha256.tmp`);
+  const finalBin = path.join(targetDir, asset.exe);
+  const finalDigest = path.join(targetDir, `${asset.exe}.sha256`);
+  try {
+    fs.copyFileSync(extractedBin, stagedTarget, fs.constants.COPYFILE_EXCL);
+    if (platform !== 'win32') {
+      // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- newly created temp file inside versioned cache directory
+      fs.chmodSync(stagedTarget, 0o755);
+    }
+    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- newly created temp digest file with wx exclusive flag
+    fs.writeFileSync(stagedDigest, `${binDigest}  ${asset.exe}\n`, { encoding: 'utf8', flag: 'wx' });
+    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- atomic replacement within versioned cache directory
+    fs.renameSync(stagedTarget, finalBin);
+    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- atomic replacement within versioned cache directory
+    fs.renameSync(stagedDigest, finalDigest);
+    return finalBin;
+  } finally {
+    fs.rmSync(stagedTarget, { force: true });
+    fs.rmSync(stagedDigest, { force: true });
+  }
+}
+
 function stageAndCommitBinary(archiveBytes, asset, targetDir, options) {
   const { manifest, platform, verifyAttestationFlag, toolRunner } = options;
   const staging = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-check-stage-'));
   try {
     const archivePath = path.join(staging, asset.file);
     const unpackDir = path.join(staging, 'unpack');
+    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- fresh mkdtempSync staging directory
     fs.mkdirSync(unpackDir);
-    fs.writeFileSync(archivePath, archiveBytes);
+    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- validated asset filename inside fresh mkdtempSync staging directory
+    fs.writeFileSync(archivePath, archiveBytes, { flag: 'wx' });
 
     if (verifyAttestationFlag) {
       verifyAttestation(archivePath, manifest, toolRunner);
@@ -247,29 +351,14 @@ function stageAndCommitBinary(archiveBytes, asset, targetDir, options) {
     toolRunner(extractCmd, extractArgs, { stdio: 'pipe', shell: false });
 
     const extractedBin = path.join(unpackDir, asset.exe);
+    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- validated exe name inside fresh mkdtempSync unpack directory
     const stat = fs.lstatSync(extractedBin);
-    // lstatSync does not follow symlinks, so isFile() rejects symlinks and directories.
     if (!stat.isFile()) {
       throw new Error(`Extracted ${asset.exe} is not a regular file`);
     }
+    // nosemgrep: javascript.pathtraversal.rule-non-literal-fs-filename -- verified regular file inside fresh mkdtempSync unpack directory
     const binDigest = sha256Hex(fs.readFileSync(extractedBin));
-    if (platform !== 'win32') {
-      fs.chmodSync(extractedBin, 0o755);
-    }
-
-    fs.mkdirSync(targetDir, { recursive: true });
-    const stagedTarget = path.join(targetDir, `.${asset.exe}.${process.pid}.tmp`);
-    const stagedDigest = path.join(targetDir, `.${asset.exe}.${process.pid}.sha256.tmp`);
-    const finalBin = path.join(targetDir, asset.exe);
-    const finalDigest = path.join(targetDir, `${asset.exe}.sha256`);
-    fs.copyFileSync(extractedBin, stagedTarget);
-    if (platform !== 'win32') {
-      fs.chmodSync(stagedTarget, 0o755);
-    }
-    fs.writeFileSync(stagedDigest, `${binDigest}  ${asset.exe}\n`, 'utf8');
-    fs.renameSync(stagedTarget, finalBin);
-    fs.renameSync(stagedDigest, finalDigest);
-    return finalBin;
+    return commitToCache(extractedBin, binDigest, asset, targetDir, platform);
   } finally {
     fs.rmSync(staging, { recursive: true, force: true });
   }

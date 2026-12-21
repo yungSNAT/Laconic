@@ -1,0 +1,28 @@
+{
+  "version": "0.14.0",
+  "repository": "yungSNAT/Laconic",
+  "tagPrefix": "laconic-check-v",
+  "assets": {
+    "linux:x64": {
+      "target": "x86_64-unknown-linux-musl",
+      "file": "laconic-check-x86_64-unknown-linux-musl.tar.gz",
+      "format": "tar.gz",
+      "exe": "laconic-check",
+      "sha256": "cb0fb4ecb82afbbc541110d6735ea324c1c15ac94930297cf80068638e83fbe5"
+    },
+    "darwin:arm64": {
+      "target": "aarch64-apple-darwin",
+      "file": "laconic-check-aarch64-apple-darwin.tar.gz",
+      "format": "tar.gz",
+      "exe": "laconic-check",
+      "sha256": "0b23137617edeef0bfe975082fd0ae9bbb949a090b2fc593b53c5989a1a8120d"
+    },
+    "win32:x64": {
+      "target": "x86_64-pc-windows-msvc",
+      "file": "laconic-check-x86_64-pc-windows-msvc.zip",
+      "format": "zip",
+      "exe": "laconic-check.exe",
+      "sha256": "c8f22ae5d4dcfdd4a4dcc45af36bd0c9a17fd9e5824357d0d7f0862841b7ae24"
+    }
+  }
+}

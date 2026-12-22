@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
-fancy-regex = "0.21.0"
+fancy-regex = "0.22.0"
 # Keep the Unicode version stable until Python's casefold mappings are compared again.
 icu_casemap = "~2.4.0"
 jiff = { version = "1.0.0", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }

@@ -1129,6 +1129,7 @@ fn scan(
     // Whether a definition may open the next paragraph. None can interrupt a paragraph, so
     // only a line after a blank line or a block that has ended may hold one.
     let mut fresh = true;
+    let mut after_hard_break = false;
     // The end markers of the HTML block of types 1 to 5 still open, each with its opening-line start.
     let mut html_end: Option<&[(&str, usize)]> = None;
     // Whether an HTML block of type 6 or 7 is open; it runs to a blank line.
@@ -1158,10 +1159,14 @@ fn scan(
         }
         // The body of a GitHub alert, a quotation that opens with a line such as `> [!NOTE]`,
         // is the author's prose: it is read with its `>` as a space, so columns still match.
+        let was_alert = alert;
         let quote = trimmed.starts_with('>');
         let opens_alert = quote && !in_quote && is_alert_marker(&trimmed[1..]);
         in_quote = quote;
         alert = opens_alert || (alert && quote);
+        if was_alert && !alert {
+            after_hard_break = false;
+        }
         // `base` is the column its content starts at, after the `>` and one space or tab.
         let dequoted;
         let (raw, trimmed, base) = if alert && !opens_alert {
@@ -1340,6 +1345,7 @@ fn scan(
                 include_opt_in,
                 prose.as_deref_mut(),
             );
+            after_hard_break = false;
             items.truncate(depth);
             items.extend(pushed);
             if items.is_empty() || indent <= labels.0 {
@@ -1407,6 +1413,7 @@ fn scan(
                 include_opt_in,
                 prose.as_deref_mut(),
             );
+            after_hard_break = false;
             // A quotation's next line may continue it lazily, and an HTML block of types 6
             // and 7 runs to a blank line.
             fresh = html_ended || (html_end.is_none() && (trimmed.is_empty() || code_line));
@@ -1450,6 +1457,7 @@ fn scan(
                 include_opt_in,
                 prose.as_deref_mut(),
             );
+            after_hard_break = false;
         }
         // Bullets nested under a run leave it open; a sibling without a label ends it.
         if list_item && (labels.1 == 0 || indent <= labels.0) {
@@ -1478,17 +1486,15 @@ fn scan(
             let in_html = html_end.is_some() || html_to_blank;
             paragraph.can_define = !code_line && (fresh || (list_item && !in_html && opens));
             paragraph.in_alert = alert;
+            paragraph.continues_break = after_hard_break;
+            after_hard_break = false;
         }
         paragraph.push(raw, line_no);
         paragraph.raw_html = paragraph.raw_html.or(raw_html);
         // A hard line break (two trailing spaces or a backslash) also ends the run, and so, for
         // the opt-in link rules only, does the end of an HTML block.
-        if single_line
-            || code_line
-            || (html_ended && include_opt_in)
-            || raw.ends_with("  ")
-            || raw.trim_end().ends_with('\\')
-        {
+        let hard_break = raw.ends_with("  ") || raw.trim_end().ends_with('\\');
+        if single_line || code_line || (html_ended && include_opt_in) || hard_break {
             paragraph.flush(
                 &mut findings,
                 &mut document,
@@ -1496,6 +1502,7 @@ fn scan(
                 include_opt_in,
                 prose.as_deref_mut(),
             );
+            after_hard_break = !single_line && !code_line && raw_html.is_none();
         }
         // A heading, thematic break, setext underline, indented code or a closed HTML block
         // ends here; a table row or paragraph line, hard break included, runs on. Indented
@@ -2085,6 +2092,8 @@ struct Paragraph {
     heading: bool,
     /// Whether this paragraph opened inside a GitHub alert.
     in_alert: bool,
+    /// Whether this run follows a Markdown hard line break inside the same paragraph.
+    continues_break: bool,
     /// Whether a line is raw HTML, so the paragraph holds no Markdown links, and if so which of
     /// its HTML tags render.
     raw_html: Option<Html>,
@@ -2159,6 +2168,9 @@ impl Paragraph {
             return;
         }
         let (masked, doubles) = mask(&self.chars, &lined, true);
+        if !self.continues_break {
+            document.collect_signpost(&self.chars, &masked, |column| self.at(column));
+        }
         document.collect(&masked, |column| self.at(column));
         if include_opt_in {
             match self.raw_html {
@@ -2301,26 +2313,6 @@ struct Document {
 impl Document {
     /// Records one masked paragraph; `at` maps a 1-based column to its line and column.
     fn collect(&mut self, masked: &[char], at: impl Fn(usize) -> (usize, usize)) {
-        // A list marker, heading mark or item number before the first word is not the opener.
-        let lead = masked
-            .iter()
-            .take_while(|c| c.is_whitespace() || c.is_ascii_digit() || "-*+#.)".contains(**c))
-            .count();
-        let head: String = masked[lead..]
-            .iter()
-            .take(24)
-            .map(|&c| {
-                if c == '\u{2019}' {
-                    '\''
-                } else {
-                    c.to_ascii_lowercase()
-                }
-            })
-            .collect();
-        if let Some(opener) = SIGNPOSTS.iter().find(|o| head.starts_with(**o)) {
-            let written = masked[lead..lead + opener.len()].iter().collect();
-            self.signposts.push((at(lead + 1), written));
-        }
         let mut k = 0;
         // The end of the whitespace-delimited token holding the current word, and whether that
         // token is an address. Each token is tested once, however many words it holds.
@@ -2397,6 +2389,38 @@ impl Document {
                 uses.1 = Some(place);
             }
             self.words.entry(lower).or_insert(place);
+        }
+    }
+
+    /// Records an opening signpost for a paragraph that did not follow a hard line break or
+    /// masked leading span (quotes, code or links).
+    fn collect_signpost(
+        &mut self,
+        raw: &[char],
+        masked: &[char],
+        at: impl Fn(usize) -> (usize, usize),
+    ) {
+        // A list marker, heading mark or item number before the first word is not the opener.
+        let is_lead = |c: &char| c.is_whitespace() || c.is_ascii_digit() || "-*+#.)".contains(*c);
+        let lead = masked.iter().take_while(|c| is_lead(c)).count();
+        let raw_lead = raw.iter().take_while(|c| is_lead(c)).count();
+        if lead != raw_lead {
+            return;
+        }
+        let head: String = masked[lead..]
+            .iter()
+            .take(24)
+            .map(|&c| {
+                if c == '\u{2019}' {
+                    '\''
+                } else {
+                    c.to_ascii_lowercase()
+                }
+            })
+            .collect();
+        if let Some(opener) = SIGNPOSTS.iter().find(|o| head.starts_with(**o)) {
+            let written = masked[lead..lead + opener.len()].iter().collect();
+            self.signposts.push((at(lead + 1), written));
         }
     }
 
@@ -3394,12 +3418,12 @@ fn check_structure(masked: &[char], plain: &str, line: usize, findings: &mut Vec
         let stop = sentence_end(&chars, start);
         let sentence: String = chars[start..stop].iter().collect();
         let lead = sentence.len() - sentence.trim_start_matches([' ', '-', '*', '#']).len();
-        if let Some(at) = staged_contrast(&sentence, lead) {
+        if let Some((at, message)) = staged_contrast(&sentence, lead) {
             findings.push(Finding {
                 line,
                 column: start + sentence[..at].chars().count() + 1,
                 rule: RuleId::StagedContrast.into(),
-                message: "staged contrast ('not X, it's Y'); state what it is".into(),
+                message: message.into(),
                 fix: None,
             });
         }
@@ -3437,22 +3461,27 @@ fn check_structure(masked: &[char], plain: &str, line: usize, findings: &mut Vec
     }
 }
 
-/// Byte offset of a staged-contrast opener in `sentence`, if its turn follows. Openers
-/// beginning 'it's not' or 'this is not' count only at the start of the sentence and
+/// Byte offset and message of a staged-contrast opener in `sentence`, if its turn follows.
+/// Openers beginning 'it's not' or 'this is not' count only at the start of the sentence and
 /// only with an 'it's' turn, so 'If it is not listed, it is excluded' and 'This is not
 /// a firm rule, but one example' are not findings.
-fn staged_contrast(sentence: &str, lead: usize) -> Option<usize> {
+fn staged_contrast(sentence: &str, lead: usize) -> Option<(usize, &'static str)> {
     // Negative listing: a sentence that opens 'Not X', lists a second negation ('Not a hobby,
     // not a job, but a calling') or an alternative to a noun phrase ('Not a fee, or a levy, but
-    // a tax'), then turns with 'but'. An alternative after any other opener is an aside ('Not
-    // everyone agrees, or even cares, but'), and 'Not only ... but' is ordinary formal English.
+    // a tax'), then turns with 'but'. For ', or ', the turn after ' but ' must also open a noun
+    // phrase so asides like 'Not the first time, or the last, but it hurt.' stay clean.
     if let Some(rest) = sentence[lead..].strip_prefix("not ")
         && !rest.starts_with("only ")
-        && rest.contains(" but ")
-        && (rest.contains(", not ")
-            || (rest.contains(", or ") && NOUN_OPENERS.iter().any(|w| opens_with_word(rest, w))))
+        && let Some((before_but, after_but)) = rest.split_once(" but ")
+        && (before_but.contains(", not ")
+            || (before_but.contains(", or ")
+                && NOUN_OPENERS.iter().any(|w| opens_with_word(before_but, w))
+                && NOUN_OPENERS.iter().any(|w| opens_with_word(after_but, w))))
     {
-        return Some(lead);
+        return Some((
+            lead,
+            "negative listing ('not X, not Y, but Z'); state what it is",
+        ));
     }
     for (index, opener) in CONTRAST_OPENERS.iter().enumerate() {
         let sentence_start_only =
@@ -3474,7 +3503,7 @@ fn staged_contrast(sentence: &str, lead: usize) -> Option<usize> {
                         CONTRAST_TURNS.iter().any(|t| after.starts_with(t))
                     });
             if turned {
-                return Some(at);
+                return Some((at, "staged contrast ('not X, it's Y'); state what it is"));
             }
         }
     }
@@ -5340,10 +5369,12 @@ mod tests {
 
     #[test]
     fn flags_a_sentence_that_lists_negations() {
-        assert_eq!(
-            rules("Not a hobby, not a job, but a calling."),
-            ["staged-contrast"]
-        );
+        let hobby = lint("Not a hobby, not a job, but a calling.");
+        assert_eq!(hobby.len(), 1);
+        assert_eq!(hobby[0].rule.name(), "staged-contrast");
+        assert!(hobby[0].message.starts_with("negative listing"));
+        let staged = lint("It's not a tool, it's a platform.");
+        assert!(staged[0].message.starts_with("staged contrast"));
         assert_eq!(
             rules("We tried. Not a fee, or a levy, but a tax."),
             ["staged-contrast"]
@@ -5357,6 +5388,9 @@ mod tests {
             "- Not deductible, not depreciable: private use.",
             "Not many firms lodge early, or at all, but those that do avoid the penalty.",
             "Not everyone agrees, or even cares, but the rule stands.",
+            "Not the first time, or the last, but it hurt.",
+            "Not a question but a fact, or a myth.",
+            "Not a question but a fact, not a guess.",
             "We did not stop, not once.",
         ] {
             assert!(rules(clean).is_empty(), "{clean}: {:?}", rules(clean));
@@ -5389,8 +5423,25 @@ mod tests {
             "Moreover, it rained.\n\n> Furthermore, it snowed.\n\n```\nNotably, code.\n```",
             "Moreover, it rained, and moreover, it snowed.\n\nIt cleared. Furthermore, it hailed.",
             "Moreover, it rained.\n\n`Importantly`, it is code.",
+            "\"Stop.\" Moreover, he left.\n\n\"Go.\" Furthermore, he ran.",
+            "`cmd` Moreover, it ran.\n\n`arg` Furthermore, it stopped.",
+            "Line one.  \nMoreover, line two.  \nFurthermore, line three.",
+            "Line one.\\\nMoreover, line two.\\\nFurthermore, line three.",
+            "> [!NOTE]\n> Line one.  \n> Moreover, line two.  \n> Furthermore, line three.",
         ] {
             assert!(of(RuleId::Signposting, clean).is_empty(), "{clean}");
+        }
+        // Headings, indented code, HTML blocks, fences, alert exits, blank lines and list items
+        // after a hard break still start fresh paragraphs for signposting.
+        for flagged in [
+            "# Heading  \nMoreover, it rained.\n\nFurthermore, it snowed.",
+            "Line one.  \n\nMoreover, it rained.\nLine two.  \n- Furthermore, it snowed.",
+            "- item\n\n      code  \nMoreover, it rained.\n\nFurthermore, it snowed.",
+            "- <div>\n  html  \nMoreover, it rained.\n\nFurthermore, it snowed.",
+            "Line one.  \n```\ncode\n```\nMoreover, it rained.\n\nFurthermore, it snowed.",
+            "> [!NOTE]\n> Line one.  \nMoreover, it rained.\n\nFurthermore, it snowed.",
+        ] {
+            assert_eq!(of(RuleId::Signposting, flagged).len(), 1, "{flagged:?}");
         }
     }
 

@@ -35,6 +35,7 @@ updates:
       - /tools/laconic-check/fuzz
       - /tools/laconic-evals
       - /tools/laconic-tools
+      - /.github/mutation-score
     schedule:
       interval: weekly
     cooldown:

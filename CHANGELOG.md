@@ -2,17 +2,10 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0` and `laconic-check-v0.14.0` are tagged. This change prepares `laconic-check-v0.14.1` for tagging after merge. No plugin version has a tag or release.
+The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0` and `laconic-check-v0.14.1` are tagged. This change prepares `laconic-check-v0.15.0` for tagging after merge. No plugin version has a tag or release.
 
 ## [Unreleased]
 
-### `laconic-check`: fixed
-
-- Tighten `staged-contrast` negative-listing matching and skip masked-lead and hard-break continuation lines in `signposting`.
-
-### `laconic-check`: changed
-
-- Reuse single-pass extracted facts and pre-indexed sentence groupings across `preserve` and `diff` checks.
 ### Plugin: added
 
 - `skills/laconic-prose` clarifies voice-sample precedence over house style defaults, adds operational-verb, denominator, vivid-elaboration, caveat-gloss, drop-or-ground, embedded-instruction and starved-minimum rules, adds an on-demand `references/structured-documents.md` guide for briefs, guides and repository documentation, consolidates patterns and regression cases, adds 6 validated cases to `evals/cases.jsonl` (62 valid, 18 with regex checks), and adds `[drafting note`, `[note to assistant` and `[note to the assistant` to `laconic-check`'s opt-in `ai-placeholder` rule (#279).
@@ -77,6 +70,17 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
+
+## [laconic-check 0.15.0] - 2026-12-22
+
+### `laconic-check`: fixed
+
+- Tighten `staged-contrast` negative-listing matching and skip masked-lead and hard-break continuation lines in `signposting` (#336).
+
+### `laconic-check`: changed
+
+- Reuse single-pass extracted facts and pre-indexed sentence groupings across `preserve` and `diff` checks (#337).
+- The composite Action defaults to 0.15.0.
 
 ## [laconic-check 0.14.1] - 2026-12-22
 

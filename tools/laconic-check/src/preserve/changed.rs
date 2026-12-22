@@ -696,28 +696,7 @@ impl Pairing {
                     .map(|copies| copies.pop_front().inspect(|&i| taken[i] = true))
             })
             .collect();
-        // A sentence can move and gain formatting at once. Reserve all
-        // matches that keep the branches before looking for changed ones.
-        for (e, fixed) in edited.iter().zip(&mut exact) {
-            if fixed.is_some() || e.names.is_empty() {
-                continue;
-            }
-            for (i, o) in original.iter().enumerate() {
-                if o.wording == e.wording
-                    && o.names
-                        .iter()
-                        .map(|n| (&n.words, &n.qualifier, n.clear))
-                        .eq(e.names.iter().map(|n| (&n.words, &n.qualifier, n.clear)))
-                {
-                    // A styled copy gets the same treatment as a verbatim one.
-                    *fixed = Some((!taken[i]).then_some(i));
-                    if !taken[i] {
-                        taken[i] = true;
-                        break;
-                    }
-                }
-            }
-        }
+        reserve_styled_copies(&original, &edited, &mut exact, &mut taken);
         let pairs = edited
             .iter()
             .zip(exact)
@@ -793,14 +772,50 @@ impl Pairing {
         }
     }
 
-    /// The edit sentences that pair with original sentence `i`.
-    fn group(&self, i: usize) -> Vec<&Sentence> {
-        self.edited
-            .iter()
-            .zip(&self.pairs)
-            .filter(|(_, pair)| **pair == Some(i))
-            .map(|(e, _)| e)
-            .collect()
+    /// Edit sentences grouped by their paired original sentence index, built in one pass.
+    fn groups(&self) -> Vec<Vec<&Sentence>> {
+        let mut out = vec![Vec::new(); self.original.len()];
+        for (e, pair) in self.edited.iter().zip(&self.pairs) {
+            if let Some(i) = *pair {
+                out[i].push(e);
+            }
+        }
+        out
+    }
+}
+
+/// Reserve sentences that moved and gained formatting at once before looking for changed ones.
+fn reserve_styled_copies(
+    original: &[Sentence],
+    edited: &[Sentence],
+    exact: &mut [Option<Option<usize>>],
+    taken: &mut [bool],
+) {
+    let mut by_wording: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (i, o) in original.iter().enumerate() {
+        by_wording.entry(o.wording.as_str()).or_default().push(i);
+    }
+    for (e, fixed) in edited.iter().zip(exact) {
+        if fixed.is_some() || e.names.is_empty() {
+            continue;
+        }
+        if let Some(candidates) = by_wording.get(e.wording.as_str()) {
+            for &i in candidates {
+                let o = &original[i];
+                if o.names
+                    .iter()
+                    .map(|n| (&n.words, &n.qualifier, n.clear))
+                    .eq(e.names.iter().map(|n| (&n.words, &n.qualifier, n.clear)))
+                {
+                    // A styled copy gets the same treatment as a verbatim one.
+                    *fixed = Some((!taken[i]).then_some(i));
+                    if !taken[i] {
+                        taken[i] = true;
+                        break;
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -808,11 +823,16 @@ impl Pairing {
 pub fn changed(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<String>> {
     let (_, original) = split_code(original);
     let (_, edited) = split_code(edited);
-    let p = Pairing::new(&original, &edited);
+    changed_prose(&original, &edited)
+}
+
+/// What the edit changed in place, given prose already stripped of code spans and blocks.
+pub(super) fn changed_prose(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<String>> {
+    let p = Pairing::new(original, edited);
+    let groups = p.groups();
     let mut out: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
-    payment_swaps(&original, &edited, &mut out);
-    for (i, o) in p.original.iter().enumerate() {
-        let group = p.group(i);
+    payment_swaps(original, edited, &mut out);
+    for (o, group) in p.original.iter().zip(groups) {
         let sum = |f: fn(&Sentence) -> usize| group.iter().map(|e| f(e)).sum::<usize>();
         let mut items = Vec::new();
         if sum(|s| s.universal) < o.universal
@@ -854,9 +874,9 @@ pub fn changed(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<Strin
         for e in &group {
             items.extend(swaps(o, e).into_iter().map(|item| ("name", item)));
         }
-        for (kind, item) in items {
-            out.entry(kind).or_default().push(item);
-        }
+        items
+            .into_iter()
+            .for_each(|(k, v)| out.entry(k).or_default().push(v));
     }
     out
 }

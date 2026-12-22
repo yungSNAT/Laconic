@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use crate::mcp::{self, Json};
-use crate::preserve::{added, changed, missing};
+use crate::preserve::{Extracted, added_extracted, changed_extracted, missing_extracted};
 
 /// Output format for `laconic-check diff --receipt`.
 #[derive(Clone, Copy)]
@@ -72,9 +72,11 @@ fn analyse<'a>(original: &'a str, edited: &'a str) -> Analysis<'a> {
         b.iter().map(|l| l.trim_end_matches(['\r', '\n'])).collect(),
     );
     let raw_hunks = hunks(&ka, &kb);
-    let global: Vec<Entry> = entries("dropped", missing(original, edited))
-        .chain(entries("changed", changed(original, edited)))
-        .chain(entries("added", added(original, edited)))
+    let orig = Extracted::new(original);
+    let edit = Extracted::new(edited);
+    let global: Vec<Entry> = entries("dropped", missing_extracted(&orig, &edit))
+        .chain(entries("changed", changed_extracted(&orig, &edit)))
+        .chain(entries("added", added_extracted(&orig, &edit)))
         .collect();
     let wanted: HashSet<String> = global.iter().map(entry_key).collect();
     let mut placed = HashSet::new();
@@ -90,9 +92,10 @@ fn analyse<'a>(original: &'a str, edited: &'a str) -> Analysis<'a> {
                 text.push('\n');
             }
             text.extend(b[b0..b1].iter().chain(&a[a1..]).copied());
-            entries("dropped", missing(original, &text))
-                .chain(entries("changed", changed(original, &text)))
-                .chain(entries("added", added(original, &text)))
+            let hunk_edit = Extracted::new(&text);
+            entries("dropped", missing_extracted(&orig, &hunk_edit))
+                .chain(entries("changed", changed_extracted(&orig, &hunk_edit)))
+                .chain(entries("added", added_extracted(&orig, &hunk_edit)))
                 .filter(|e| wanted.contains(&entry_key(e)))
                 .collect()
         };

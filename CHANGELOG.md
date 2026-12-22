@@ -10,6 +10,9 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 - Tighten `staged-contrast` negative-listing matching and skip masked-lead and hard-break continuation lines in `signposting`.
 
+### `laconic-check`: changed
+
+- Reuse single-pass extracted facts and pre-indexed sentence groupings across `preserve` and `diff` checks.
 ### Plugin: added
 
 - `skills/laconic-prose` clarifies voice-sample precedence over house style defaults, adds operational-verb, denominator, vivid-elaboration, caveat-gloss, drop-or-ground, embedded-instruction and starved-minimum rules, adds an on-demand `references/structured-documents.md` guide for briefs, guides and repository documentation, consolidates patterns and regression cases, adds 6 validated cases to `evals/cases.jsonl` (62 valid, 18 with regex checks), and adds `[drafting note`, `[note to assistant` and `[note to the assistant` to `laconic-check`'s opt-in `ai-placeholder` rule (#279).
@@ -263,7 +266,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 ### Fixed
 
 - `unglossed-term` passes the Style Manual's example BHP, Australian forms such as ABC, CSIRO and ANZAC, widely known names such as NASA and COVID, repository files named in prose (README, LICENSE), words in capitals for emphasis ('NOTE', 'FAILED') and an acronym named in the sentence ('is called SLSA', 'SLSA stands for'). On the outside corpus it flags 17 of 75 held-out articles, down from 21 (#201).
-- `lint` columns after a character whose lower case is longer, such as 'İ', no longer shift by one on that line.
+- `lint` columns after a character whose lower case is longer, such as 'Ä°', no longer shift by one on that line.
 - An argument that is not valid Unicode, such as a Latin-1 file name on Linux, is a usage error (exit 2) naming it with replacement characters, where `laconic-check` panicked (exit 101) (#192).
 - Each `laconic-check` binary archive carries `LICENSE` and `NOTICE` beside the binary, and the release workflow fails if an archive holds anything else; the archives of 0.1.0 to 0.5.0 held only the binary.
 - The `web` workflow takes the browser page's snapshot again, up to 3 times, when Chromium took it before the checker had run (this failed one run on `main`). When a check fails, it shows the page's statuses.
@@ -271,7 +274,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - `lint` reads back only the few words that could spell a parenthesised acronym, not the whole paragraph before it, so many definitions in one paragraph take linear time: 4,000 in a debug build took 8.1 seconds and now take about as long as 8 times 500.
 - `lint` no longer reads an apostrophe that elides the start of a year or word ('90s, '22, 'em, 'til, 'tis, 'twas) as an opening quotation mark, which hid the prose up to the next closing apostrophe: in `In the '90s, organized teams' work`, 'organized' is now flagged.
 - The MCP `lint` tool's description names every rule, listed from the rule table, and `preserve`'s names quotations, which it has always checked.
-- `preserve` reads a range written with a spaced dash ('30 – 60 grams') or a hyphen that waits for the upper bound's unit ('a 45- to 60-minute ride') in that unit, and compares a quotation set as its own sentence without its new capital or question mark, so 'can I afford to publish this book' to 'Can I afford to publish this book?' no longer reports a dropped quotation. Each was a false alarm on a rewrite the fact audit marks fully kept.
+- `preserve` reads a range written with a spaced dash ('30 â€“ 60 grams') or a hyphen that waits for the upper bound's unit ('a 45- to 60-minute ride') in that unit, and compares a quotation set as its own sentence without its new capital or question mark, so 'can I afford to publish this book' to 'Can I afford to publish this book?' no longer reports a dropped quotation. Each was a false alarm on a rewrite the fact audit marks fully kept.
 - `preserve` looks each name up in a set of the edit's runs of 2 and 3 words instead of searching the whole edit for it, so 16 times the names no longer takes about 240 times as long in a debug build; 32,000 names took 1.3 seconds and now take 0.7 in a release build. A name now counts as kept only as whole words: 'Jane Smith' is kept in '(Jane Smith)', 'Jane Smith's' and 'Jane Smith-Jones', but no longer in 'Jane Smithson'. The fact audit's results are unchanged.
 - `lint` no longer rescans a whitespace-free token for each word it holds, so minified text takes linear time: 80,000 characters of 'a,' took about 6 seconds and twice the text 4 times as long (#119).
 - `preserve` compares numbers and quantities through hash sets, so a text of many numbers takes linear time: 16,000 numbers took about 1 second and twice as many 5 times as long.
@@ -279,8 +282,8 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - `lint` lints the remaining files after one it cannot read, then exits 2; it stopped at that file, so `--json` printed nothing (#112).
 - The Action refuses `--sarif` in `args`, as it refuses `--json`: with a release that has `--sarif`, it would log the SARIF and annotate no finding.
 - The Action lints a large repository in several `laconic-check` calls, so the Windows command-line limit no longer stops it. It counts the failing findings of all the calls against `--max-findings`, taken from `args` or the project file as `lint` takes it, so no call has to hold every file with a failing finding. A path named twice in `files` is linted once.
-- `preserve` reads 'dollars', 'euros' and 'yen' after a number, or after both bounds of a range, as its currency, so '$30 billion' to '30 billion dollars' and '$5-10' to '5-10 dollars' no longer fail, and reads every mark in the Unicode Currency Symbols block, so '₹500' to '₩500' now fails. 'Pounds' after a number is money when either text writes '£' with that number, so '£5' to '5 pounds' no longer fails or lists an added '5 lb'. Report lines change with it: a dropped '30 dollars' is now 'dropped number: $30'.
-- `preserve` reads both bounds of a range in its unit, whether written with a hyphen, an en dash, 'to', 'and' or 'or', so '45 to 60 minutes' to '45-60 minutes' or '45–60 minutes' no longer reports 'dropped quantity: 60 minute', '30 to 60 grams' to '30-60 grams' no longer reports '60 g', and '5-10 kg' to '5 to 10 g' now fails.
+- `preserve` reads 'dollars', 'euros' and 'yen' after a number, or after both bounds of a range, as its currency, so '$30 billion' to '30 billion dollars' and '$5-10' to '5-10 dollars' no longer fail, and reads every mark in the Unicode Currency Symbols block, so 'â‚¹500' to 'â‚©500' now fails. 'Pounds' after a number is money when either text writes 'Â£' with that number, so 'Â£5' to '5 pounds' no longer fails or lists an added '5 lb'. Report lines change with it: a dropped '30 dollars' is now 'dropped number: $30'.
+- `preserve` reads both bounds of a range in its unit, whether written with a hyphen, an en dash, 'to', 'and' or 'or', so '45 to 60 minutes' to '45-60 minutes' or '45â€“60 minutes' no longer reports 'dropped quantity: 60 minute', '30 to 60 grams' to '30-60 grams' no longer reports '60 g', and '5-10 kg' to '5 to 10 g' now fails.
 
 ### Security
 
@@ -290,11 +293,11 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Added
 
-- `preserve` lists names of 2 or 3 capitalised words that an edit added on a new `check added name:` line, which never fails, and reads ms, mg, g, L, mL, °C and °F, and 'degrees Celsius' and 'degrees Fahrenheit', as units (#105).
+- `preserve` lists names of 2 or 3 capitalised words that an edit added on a new `check added name:` line, which never fails, and reads ms, mg, g, L, mL, Â°C and Â°F, and 'degrees Celsius' and 'degrees Fahrenheit', as units (#105).
 
 ### Changed
 
-- `preserve` keeps a number's sign, accounting brackets around money or a comma-grouped figure, such as '($250)' or '(1,200)', and currency, so '-3%' to '3%', '(1,200)' to '1,200' and '$500' to '£500' now fail. Its report lines change with them: a dropped '$1,200' was 'dropped number: 1,200' and is now 'dropped number: $1,200', and a bracketed '(1,200)' is '-1,200', so a script that parses the report sees new values (#105).
+- `preserve` keeps a number's sign, accounting brackets around money or a comma-grouped figure, such as '($250)' or '(1,200)', and currency, so '-3%' to '3%', '(1,200)' to '1,200' and '$500' to 'Â£500' now fail. Its report lines change with them: a dropped '$1,200' was 'dropped number: 1,200' and is now 'dropped number: $1,200', and a bracketed '(1,200)' is '-1,200', so a script that parses the report sees new values (#105).
 
 ### Fixed
 

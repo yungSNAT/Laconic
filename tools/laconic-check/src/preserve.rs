@@ -406,7 +406,9 @@ pub struct Report {
 /// `loose` is `--loose`: a lost word of `CHECK_WORDS` is listed to check, as a lost name is, and
 /// does not fail. A swap such as 'all' to 'some' also adds a word, which `--strict` fails on.
 pub fn report(original: &str, edited: &str, loose: bool) -> Report {
-    let mut missing = missing(original, edited);
+    let orig = Extracted::new(original);
+    let edit = Extracted::new(edited);
+    let mut missing = missing_extracted(&orig, &edit);
     let mut loosened = Vec::new();
     if loose && let Some(words) = missing.remove("meaning word") {
         let (check, fail): (Vec<String>, Vec<String>) =
@@ -416,8 +418,8 @@ pub fn report(original: &str, edited: &str, loose: bool) -> Report {
             missing.insert("meaning word", fail);
         }
     }
-    let added = added(original, edited);
-    let mut changed = changed(original, edited);
+    let added = added_extracted(&orig, &edit);
+    let mut changed = changed_extracted(&orig, &edit);
     // Under `--loose` a narrowed quantifier is listed to check, as a lost one is.
     let narrowed = if loose {
         changed.remove("quantifier").unwrap_or_default()
@@ -449,7 +451,7 @@ pub fn report(original: &str, edited: &str, loose: bool) -> Report {
     );
     // Like a lost name, a possible reversal is advice and never fails.
     lines.extend(
-        reversal::reversals(&split_code(original).1, &split_code(edited).1)
+        reversal::reversals(&orig.prose_no_code, &edit.prose_no_code)
             .into_iter()
             .map(|item| format!("check reversal: {item}")),
     );
@@ -500,77 +502,185 @@ fn share(before: usize, after: usize) -> u128 {
     (after * 100 + before / 2) / before
 }
 
+/// Pre-extracted protected items for one text, reused across `missing`, `added` and `diff` hunks.
+pub(crate) struct Extracted<'a> {
+    text: &'a str,
+    pub(crate) prose_no_code: String,
+    raw_numbers: Vec<String>,
+    pound_amounts: HashSet<String>,
+    raw_quantities: Vec<String>,
+    months: Vec<String>,
+    weekdays: Vec<String>,
+    code_spans: Vec<String>,
+    urls: Vec<String>,
+    quotations: Vec<String>,
+    meaning: Vec<String>,
+    not_modal_may: usize,
+    not_modal_will: usize,
+}
+
+impl<'a> Extracted<'a> {
+    pub(crate) fn new(text: &'a str) -> Self {
+        let empty = HashSet::new();
+        let raw_numbers = numbers(text, &empty);
+        let pound_amounts = raw_numbers
+            .iter()
+            .filter(|n| n.contains('£'))
+            .map(|n| unsigned(n))
+            .collect();
+        let raw_quantities = quantities(text, &empty);
+        let months = months(text);
+        let runs = name_runs(text);
+        let not_modal_may = not_modal_from(&months, &runs, "may");
+        let not_modal_will = not_modal_from(&months, &runs, "will");
+        Self {
+            text,
+            prose_no_code: split_code(text).1,
+            raw_numbers,
+            pound_amounts,
+            raw_quantities,
+            months,
+            weekdays: weekdays(text),
+            code_spans: code_spans(text),
+            urls: urls(text),
+            quotations: quotations(text),
+            meaning: meaning_tokens(text),
+            not_modal_may,
+            not_modal_will,
+        }
+    }
+
+    fn not_modal(&self, word: &str) -> usize {
+        if word == "may" {
+            self.not_modal_may
+        } else {
+            self.not_modal_will
+        }
+    }
+}
+
 /// Items the original had and the edit lost.
 pub fn missing(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<String>> {
-    only_in(original, edited, |had, has| (had, has))
+    missing_extracted(&Extracted::new(original), &Extracted::new(edited))
 }
 
 /// Items the edit has and the original did not, such as an invented figure or `must`.
 /// Numbers, quantities, months, code, URLs and quotations count as added only when the value is
 /// new, not when an existing one repeats; a meaning word counts when it appears more often.
 pub fn added(original: &str, edited: &str) -> BTreeMap<&'static str, Vec<String>> {
-    only_in(edited, original, |had, has| (has, had))
+    added_extracted(&Extracted::new(original), &Extracted::new(edited))
 }
 
-/// A report kind and the function that lists its items in a text.
-type Extractor<'a> = (&'static str, &'a dyn Fn(&str) -> Vec<String>);
+/// Pre-extracted counterpart to [`missing`].
+pub(crate) fn missing_extracted(
+    orig: &Extracted<'_>,
+    edit: &Extracted<'_>,
+) -> BTreeMap<&'static str, Vec<String>> {
+    only_in(orig, edit, |had, has| (had, has))
+}
+
+/// Pre-extracted counterpart to [`added`].
+pub(crate) fn added_extracted(
+    orig: &Extracted<'_>,
+    edit: &Extracted<'_>,
+) -> BTreeMap<&'static str, Vec<String>> {
+    only_in(edit, orig, |had, has| (has, had))
+}
+
+/// Pre-extracted counterpart to [`changed::changed`].
+pub(crate) fn changed_extracted(
+    orig: &Extracted<'_>,
+    edit: &Extracted<'_>,
+) -> BTreeMap<&'static str, Vec<String>> {
+    changed::changed_prose(&orig.prose_no_code, &edit.prose_no_code)
+}
+
+fn diff_kind(
+    kind: &'static str,
+    from_items: &[String],
+    to_items: &[String],
+    values_to: &HashSet<String>,
+) -> Vec<String> {
+    let key = |x: &String| match kind {
+        "number" => number_value(x),
+        "quotation" => quotation_key(x),
+        _ => x.clone(),
+    };
+    let kept: HashSet<String> = to_items.iter().map(key).collect();
+    dedup(from_items.to_vec())
+        .into_iter()
+        .filter(|x| !kept.contains(&key(x)))
+        // A lost number already reports itself; a quantity adds only a changed size or unit.
+        .filter(|x| {
+            kind != "quantity" || x.split(' ').next().is_some_and(|n| values_to.contains(n))
+        })
+        .collect()
+}
+
+type Items<'a> = Cow<'a, [String]>;
+
+/// Resolve numbers and quantities between `from` and `to`, re-parsing with shared `£` amounts
+/// only when either text writes a pound currency figure.
+fn numbers_and_quantities<'a>(from: &'a Extracted<'_>, to: &'a Extracted<'_>) -> [Items<'a>; 4] {
+    // 'pound' names money or a weight: 'N pounds' is money when either text writes '£N'.
+    // shortcut: a weight of 5 pounds beside a '£5' amount then reads as money; telling them
+    // apart needs each sentence's sense.
+    if from.pound_amounts.is_empty() && to.pound_amounts.is_empty() {
+        [
+            Cow::Borrowed(from.raw_numbers.as_slice()),
+            Cow::Borrowed(to.raw_numbers.as_slice()),
+            Cow::Borrowed(from.raw_quantities.as_slice()),
+            Cow::Borrowed(to.raw_quantities.as_slice()),
+        ]
+    } else {
+        let pounds: HashSet<String> = from
+            .pound_amounts
+            .union(&to.pound_amounts)
+            .cloned()
+            .collect();
+        [
+            Cow::Owned(numbers(from.text, &pounds)),
+            Cow::Owned(numbers(to.text, &pounds)),
+            Cow::Owned(quantities(from.text, &pounds)),
+            Cow::Owned(quantities(to.text, &pounds)),
+        ]
+    }
+}
 
 /// Items in `from` that `to` lacks; `order` maps the 2 meaning-word counts to
 /// (before, after) for the report.
 fn only_in(
-    from: &str,
-    to: &str,
+    from: &Extracted<'_>,
+    to: &Extracted<'_>,
     order: fn(usize, usize) -> (usize, usize),
 ) -> BTreeMap<&'static str, Vec<String>> {
     let mut out: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
-    // 'pound' names money or a weight: 'N pounds' is money when either text writes '£N'.
-    // shortcut: a weight of 5 pounds beside a '£5' amount then reads as money; telling them
-    // apart needs each sentence's sense.
-    let pounds: HashSet<String> = [from, to]
-        .iter()
-        .flat_map(|t| numbers(t, &HashSet::new()))
-        .filter(|n| n.contains('£'))
-        .map(|n| unsigned(&n))
-        .collect();
+    let [from_nums, to_nums, from_qtys, to_qtys] = numbers_and_quantities(from, to);
     // Unsigned values, as a quantity carries no sign or currency.
-    let values_to: HashSet<String> = numbers(to, &pounds).iter().map(|n| unsigned(n)).collect();
-    let extractors: [Extractor; 7] = [
-        ("number", &|t| numbers(t, &pounds)),
-        ("quantity", &|t| quantities(t, &pounds)),
-        ("month", &months),
-        ("weekday", &weekdays),
-        ("code", &code_spans),
-        ("url", &urls),
-        ("quotation", &quotations),
+    let values_to: HashSet<String> = to_nums.iter().map(|n| unsigned(n)).collect();
+    let pairs: [(&'static str, &[String], &[String]); 7] = [
+        ("number", &from_nums, &to_nums),
+        ("quantity", &from_qtys, &to_qtys),
+        ("month", &from.months, &to.months),
+        ("weekday", &from.weekdays, &to.weekdays),
+        ("code", &from.code_spans, &to.code_spans),
+        ("url", &from.urls, &to.urls),
+        ("quotation", &from.quotations, &to.quotations),
     ];
-    for (kind, extract) in extractors {
-        let key = |x: &String| match kind {
-            "number" => number_value(x),
-            "quotation" => quotation_key(x),
-            _ => x.clone(),
-        };
-        let kept: HashSet<String> = extract(to).iter().map(key).collect();
-        let lost: Vec<String> = dedup(extract(from))
-            .into_iter()
-            .filter(|x| !kept.contains(&key(x)))
-            // A lost number already reports itself; a quantity adds only a changed size or unit.
-            .filter(|x| {
-                kind != "quantity" || x.split(' ').next().is_some_and(|n| values_to.contains(n))
-            })
-            .collect();
+    for (kind, f_items, t_items) in pairs {
+        let lost = diff_kind(kind, f_items, t_items, &values_to);
         if !lost.is_empty() {
             out.insert(kind, lost);
         }
     }
-    let (in_from, in_to) = (meaning_tokens(from), meaning_tokens(to));
     let lost: Vec<String> = MEANING_WORDS
         .iter()
         .chain(MEANING_PHRASES)
         .filter_map(|w| {
-            let (mut f, mut t) = (count(&in_from, w), count(&in_to, w));
+            let (mut f, mut t) = (count(&from.meaning, w), count(&to.meaning, w));
             if matches!(*w, "may" | "will") {
-                f = f.saturating_sub(not_modal(from, w));
-                t = t.saturating_sub(not_modal(to, w));
+                f = f.saturating_sub(from.not_modal(w));
+                t = t.saturating_sub(to.not_modal(w));
             }
             let (b, a) = order(f, t);
             (t < f).then(|| format!("'{w}' ({b} before, {a} after)"))
@@ -622,12 +732,12 @@ fn uncontracted(word: String) -> Vec<String> {
 /// Uses of 'may' or 'will' that are a month or part of a name, such as 'Will Smith'.
 /// shortcut: 'Will Priya sign?' reads as a name, so its modal is listed as a name to check
 /// and not counted; telling them apart needs a parser.
-fn not_modal(text: &str, word: &str) -> usize {
-    let dated = months(text)
+fn not_modal_from(months: &[String], runs: &[String], word: &str) -> usize {
+    let dated = months
         .iter()
         .filter(|month| month.eq_ignore_ascii_case(word))
         .count();
-    let named = name_runs(text)
+    let named = runs
         .iter()
         .filter(|name| name.split(' ').any(|part| part.eq_ignore_ascii_case(word)))
         .count();

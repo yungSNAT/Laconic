@@ -106,9 +106,10 @@ function guarded(statusId, listId, check) {
   }
 }
 
+// Shows a check's result; `passed` is null when there was nothing to check.
 function show(statusId, passed, text) {
   const status = byId(statusId);
-  status.className = "status " + (passed ? "pass" : "fail");
+  status.className = "status" + (passed === null ? "" : passed ? " pass" : " fail");
   status.textContent = text;
 }
 
@@ -172,9 +173,10 @@ function choose(linted, finding) {
 
 function lint() {
   const text = byId("lint-text").value;
-  const report = call([text], () => wasm.lint());
   const list = byId("lint-findings");
   list.replaceChildren();
+  if (!text.trim()) return show("lint-status", null, "There is no text to lint.");
+  const report = call([text], () => wasm.lint());
   if (report.error) return show("lint-status", false, report.error);
   // The checker keeps each line's findings in rule order; a reader goes from left to right.
   report.findings.sort((a, b) => a.line - b.line || a.column - b.column);
@@ -187,9 +189,11 @@ function lint() {
 
 function preserve() {
   const strict = byId("strict").checked;
-  const report = call([byId("original").value, byId("edited").value], () => wasm.preserve(byId("loose").checked));
+  const original = byId("original").value;
   const list = byId("preserve-lines");
   list.replaceChildren();
+  if (!original.trim()) return show("preserve-status", null, "There is no original to check the edit against.");
+  const report = call([original, byId("edited").value], () => wasm.preserve(byId("loose").checked));
   if (report.error) return show("preserve-status", false, report.error);
   for (const line of report.lines) item(list, [[line]]);
   const failed = report.dropped || (strict && report.added);

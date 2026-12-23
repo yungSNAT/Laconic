@@ -56,6 +56,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: fixed
 
+- The browser page says when there is no text to check. It showed 'No findings.' and 'Passes.' for empty boxes.
 - The browser page lists `lint`'s findings in reading order. `lint` still reports each line's findings in rule order.
 - The browser page says what `laconic-check` is and links to the install steps, the list of rules and the project. It had no link.
 - `laconic-evals fact-audit` classifies `changed` lines apart from meaning-word failures, `laconic-evals humanise` counts `changed` lines beside `dropped` lines, `laconic-evals validate` pluralises a single-case catalogue cleanly, all 5 READMEs name all measured Codecov crates and describe `changed` items, and the `pre-commit` CI job asserts `us-spelling:` output on a temporary file inside the checkout (#333).

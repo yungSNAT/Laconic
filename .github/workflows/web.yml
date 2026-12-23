@@ -137,6 +137,11 @@ jobs:
               runLint(); \
               document.querySelector("#lint-findings button").click(); \
               document.title = Math.abs(box.scrollTop / box.scrollHeight - 0.5) < 0.05 ? "in view" : "out of view";'
+          # Empty boxes must not pass.
+          variant empty '/^    runPreserve();$/a \
+              byId("lint-text").value = byId("original").value = ""; \
+              runLint(); \
+              runPreserve();'
           cp "$RUNNER_TEMP/template.html" web/index.html
           expect "$RUNNER_TEMP/restart.html" \
             '<title>new instance</title>' \
@@ -150,6 +155,10 @@ jobs:
           expect "$RUNNER_TEMP/edited.html" \
             '<title>—</title>' \
             '<p id="lint-status" class="status fail">The text changed there, so it was linted again. 3 findings</p>'
+          expect "$RUNNER_TEMP/empty.html" \
+            '<p id="lint-status" class="status">There is no text to lint.</p>' \
+            '<ol id="lint-findings"></ol>' \
+            '<p id="preserve-status" class="status">There is no original to check the edit against.</p>'
           expect "$RUNNER_TEMP/far.html" '<title>in view</title>'
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

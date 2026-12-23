@@ -56,6 +56,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: fixed
 
+- On a narrow or enlarged screen, the browser page's boxes and long findings stay inside the page.
 - When a browser blocks WebAssembly or JavaScript, the page says that the checker did not load, and its buttons stay off. With no `WebAssembly` at all it said nothing.
 - The browser page says when there is no text to check. It showed 'No findings.' and 'Passes.' for empty boxes.
 - The browser page lists `lint`'s findings in reading order. `lint` still reports each line's findings in rule order.

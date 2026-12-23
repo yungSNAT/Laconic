@@ -146,6 +146,12 @@ jobs:
               runPreserve();'
           # Without WebAssembly, both checks must say so and their buttons must stay off.
           variant blocked '/^"use strict";$/a delete window.WebAssembly;'
+          # On a narrow page, no box or finding may be wider than the page.
+          variant narrow '/^    runPreserve();$/a \
+              document.body.style.width = "12rem"; \
+              byId("original").value = "https://example.com/" + "a".repeat(200); \
+              runPreserve(); \
+              document.title = document.querySelector("main").scrollWidth > document.querySelector("main").clientWidth ? "too wide" : "fits";'
           cp "$RUNNER_TEMP/template.html" web/index.html
           expect "$RUNNER_TEMP/restart.html" \
             '<title>new instance</title>' \
@@ -163,6 +169,7 @@ jobs:
             '<p id="lint-status" class="status">There is no text to lint.</p>' \
             '<ol id="lint-findings"></ol>' \
             '<p id="preserve-status" class="status">There is no original to check the edit against.</p>'
+          expect "$RUNNER_TEMP/narrow.html" '<title>fits</title>'
           expect "$RUNNER_TEMP/blocked.html" \
             '<p id="lint-status" class="status fail">The checker did not load. It needs WebAssembly' \
             '<p id="preserve-status" class="status fail">The checker did not load. It needs WebAssembly' \

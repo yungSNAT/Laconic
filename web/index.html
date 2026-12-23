@@ -23,6 +23,7 @@ a { color: #FFD32A; }
 textarea { box-sizing: border-box; width: 100%; min-height: 9rem; padding: 0.5rem; background: #000000; color: #E5E4E2; border: 1px solid #E5E4E2; font: 0.95rem/1.4 ui-monospace, monospace; }
 .pair { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); }
 button { margin: 0.75rem 0.75rem 0.75rem 0; padding: 0.5rem 1rem; background: #990024; color: #E5E4E2; border: 1px solid #E5E4E2; font: inherit; cursor: pointer; }
+button:disabled { background: #2A2727; color: #A8A8B4; border-color: #5B5B63; cursor: default; }
 a:focus-visible, textarea:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #FFD32A; outline-offset: 2px; }
 .status { display: inline-block; padding: 0.1rem 0.5rem; border: 1px solid #E5E4E2; }
 .status.pass { background: #0F4B32; }
@@ -41,12 +42,13 @@ textarea::selection { background: #FFD32A; color: #000000; }
 <h1>laconic-check in the browser</h1>
 <p class="note">laconic-check compares prose with an Australian house style: spelling, punctuation, numbers and stock phrases. It is a command-line program, and this page runs 2 of its checks, lint and preserve. <a href="https://github.com/yungSNAT/Laconic/blob/main/INSTALL.md#the-checker-optional">Install it</a>, read <a href="https://github.com/yungSNAT/Laconic/blob/main/docs/rules.md">the list of rules</a> or see <a href="https://github.com/yungSNAT/Laconic">the Laconic project</a>.</p>
 <p class="note">The checker runs here, compiled to WebAssembly. Your text never leaves this page: its security policy blocks every network request.</p>
+<noscript><p>The checker needs JavaScript and WebAssembly, and JavaScript is off here.</p></noscript>
 
 <h2 id="lint-heading">Lint</h2>
 <p class="note">Flags house-style candidates in Markdown prose. A finding is a reason to look, not proof of a defect. Choose a finding to select its words in the text.</p>
 <label for="lint-text">Text to lint</label>
 <textarea id="lint-text" spellcheck="false">We analyzed the color data — it's three days late.</textarea>
-<button type="button" id="lint-run">Lint</button>
+<button type="button" id="lint-run" disabled>Lint</button>
 <div aria-live="polite">
 <p id="lint-status"></p>
 </div>
@@ -62,7 +64,7 @@ textarea::selection { background: #FFD32A; color: #000000; }
 <label><input type="checkbox" id="loose"> Loose: list a lost word of frequency, cause or hedging to check instead of failing</label><br>
 <label><input type="checkbox" id="strict"> Strict: fail on an added item too</label>
 </p>
-<button type="button" id="preserve-run">Check the edit</button>
+<button type="button" id="preserve-run" disabled>Check the edit</button>
 <div aria-live="polite" aria-labelledby="preserve-heading">
 <p id="preserve-status"></p>
 <ul id="preserve-lines"></ul>
@@ -200,7 +202,10 @@ function preserve() {
   show("preserve-status", !failed, failed ? "Fails: the edit changed a protected item." : "Passes.");
 }
 
-WebAssembly.instantiate(Uint8Array.from(atob("{{WASM}}"), (c) => c.charCodeAt(0))).then(
+// A browser that blocks WebAssembly may refuse to compile it or have no `WebAssembly` at all.
+// The buttons stay off until the checker loads.
+const load = async () => WebAssembly.instantiate(Uint8Array.from(atob("{{WASM}}"), (c) => c.charCodeAt(0)));
+load().then(
   (loaded) => {
     module = loaded.module;
     wasm = loaded.instance.exports;
@@ -208,10 +213,15 @@ WebAssembly.instantiate(Uint8Array.from(atob("{{WASM}}"), (c) => c.charCodeAt(0)
     const runPreserve = () => guarded("preserve-status", "preserve-lines", preserve);
     byId("lint-run").addEventListener("click", runLint);
     byId("preserve-run").addEventListener("click", runPreserve);
+    byId("lint-run").disabled = byId("preserve-run").disabled = false;
     runLint();
     runPreserve();
   },
-  (error) => show("lint-status", false, "The checker did not load: " + error),
+  (error) => {
+    const reason = "The checker did not load. It needs WebAssembly, which this browser may block. " + error;
+    show("lint-status", false, reason);
+    show("preserve-status", false, reason);
+  },
 );
 </script>
 </body>

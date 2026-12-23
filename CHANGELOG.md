@@ -56,6 +56,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: fixed
 
+- When a browser blocks WebAssembly or JavaScript, the page says that the checker did not load, and its buttons stay off. With no `WebAssembly` at all it said nothing.
 - The browser page says when there is no text to check. It showed 'No findings.' and 'Passes.' for empty boxes.
 - The browser page lists `lint`'s findings in reading order. `lint` still reports each line's findings in rule order.
 - The browser page says what `laconic-check` is and links to the install steps, the list of rules and the project. It had no link.

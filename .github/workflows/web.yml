@@ -90,7 +90,7 @@ jobs:
           }
           expect "$RUNNER_TEMP/site/index.html" \
             '<p id="lint-status" class="status fail">4 findings</p>' \
-            '<ol id="lint-findings"><li><span>line 1, column 4: </span>' \
+            '<ol id="lint-findings"><li><button type="button"><span>line 1, column 4</span>' \
             '<span class="rule">us-spelling</span>' \
             '<span class="rule">number-word</span>' \
             '<p id="preserve-status" class="status fail">Fails: the edit changed a protected item.</p>' \
@@ -98,8 +98,8 @@ jobs:
             '<a href="https://github.com/yungSNAT/Laconic/blob/main/INSTALL.md#the-checker-optional">' \
             '<a href="https://github.com/yungSNAT/Laconic/blob/main/docs/rules.md">' \
             '<a href="https://github.com/yungSNAT/Laconic">'
-          # variant <name> <sed script>: the page built from web/index.html with a lint that
-          # throws, as a trap in the checker would.
+          # variant <name> <sed script>: the page built from web/index.html with a line added to
+          # its script: a lint that throws, as a trap in the checker would, or a visitor's steps.
           variant() {
             sed -e "$2" "$RUNNER_TEMP/template.html" > web/index.html
             cargo run --locked --quiet --manifest-path tools/laconic-tools/Cargo.toml -- web-page \
@@ -113,6 +113,30 @@ jobs:
           # A second lint throws: the first lint's findings must go.
           variant clear '/^function lint() {$/a if ((window.lints = (window.lints || 0) + 1) === 2) throw new Error("injected");
           /^    runPreserve();$/a runLint();'
+          # Choosing each finding must select its words, after emoji, accents and earlier lines.
+          variant choose '/^    runPreserve();$/a \
+              const box = byId("lint-text"); \
+              const words = (b) => (b.click(), box.value.slice(box.selectionStart, box.selectionEnd)); \
+              box.value = "Café 🚀 colour." + String.fromCharCode(10, 10) + "🚀 Cafe\\u0301 staff 👍🏽 analyzed “the wide plan” in three days — the end result."; \
+              runLint(); \
+              document.title = Array.from(document.querySelectorAll("#lint-findings button"), words).join("|");'
+          # After an edit before a finding, choosing it must still select its words; after an
+          # edit to its words, choosing it must lint the text again.
+          variant edited '/^    runPreserve();$/a \
+              const box = byId("lint-text"); \
+              const [first, , last] = document.querySelectorAll("#lint-findings button"); \
+              box.value = box.value.replace("analyzed", "went through"); \
+              last.click(); \
+              document.title = box.value.slice(box.selectionStart, box.selectionEnd); \
+              first.click();'
+          # Choosing a finding far down the text must scroll the box to it.
+          variant far '/^    runPreserve();$/a \
+              const box = byId("lint-text"); \
+              const lines = String.fromCharCode(10).repeat(300); \
+              box.value = lines + "We analyzed it." + lines; \
+              runLint(); \
+              document.querySelector("#lint-findings button").click(); \
+              document.title = Math.abs(box.scrollTop / box.scrollHeight - 0.5) < 0.05 ? "in view" : "out of view";'
           cp "$RUNNER_TEMP/template.html" web/index.html
           expect "$RUNNER_TEMP/restart.html" \
             '<title>new instance</title>' \
@@ -121,6 +145,12 @@ jobs:
           expect "$RUNNER_TEMP/clear.html" \
             '<p id="lint-status" class="status fail">The checker stopped on this text: injected</p>' \
             '<ol id="lint-findings"></ol>'
+          expect "$RUNNER_TEMP/choose.html" \
+            '<title>analyzed|“the wide plan”|three|—|end result</title>'
+          expect "$RUNNER_TEMP/edited.html" \
+            '<title>—</title>' \
+            '<p id="lint-status" class="status fail">The text changed there, so it was linted again. 3 findings</p>'
+          expect "$RUNNER_TEMP/far.html" '<title>in view</title>'
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

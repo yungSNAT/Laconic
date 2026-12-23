@@ -20,6 +20,10 @@ a:focus-visible, textarea:focus-visible, button:focus-visible, input:focus-visib
 .status.fail { background: #990024; }
 ol, ul { padding-left: 1.5rem; }
 li { margin: 0.25rem 0; }
+li button { margin: 0; padding: 0 0.5rem; background: #000000; border: 0; text-align: left; vertical-align: top; }
+li button:hover { background: #2A2727; }
+li button span:first-child { text-decoration: underline; }
+textarea::selection { background: #FFD32A; color: #000000; }
 .rule { color: #FFD32A; font-family: ui-monospace, monospace; }
 </style>
 </head>
@@ -29,14 +33,14 @@ li { margin: 0.25rem 0; }
 <p class="note">The checker runs here, compiled to WebAssembly. Your text never leaves this page: its security policy blocks every network request.</p>
 
 <h2 id="lint-heading">Lint</h2>
-<p class="note">Flags house-style candidates in Markdown prose. A finding is a reason to look, not proof of a defect.</p>
+<p class="note">Flags house-style candidates in Markdown prose. A finding is a reason to look, not proof of a defect. Choose a finding to select its words in the text.</p>
 <label for="lint-text">Text to lint</label>
 <textarea id="lint-text" spellcheck="false">We analyzed the color data — it's three days late.</textarea>
 <button type="button" id="lint-run">Lint</button>
-<div aria-live="polite" aria-labelledby="lint-heading">
+<div aria-live="polite">
 <p id="lint-status"></p>
-<ol id="lint-findings"></ol>
 </div>
+<ol id="lint-findings"></ol>
 
 <h2 id="preserve-heading">Preserve</h2>
 <p class="note">Lists numbers, code, URLs, quotations and words such as 'not' that the edit dropped or added.</p>
@@ -97,26 +101,74 @@ function show(statusId, passed, text) {
   status.textContent = text;
 }
 
-function item(list, parts) {
+// Adds a line to `list`: a button when there is something to do on choosing it.
+function item(list, parts, onChoose) {
   const li = document.createElement("li");
+  const line = onChoose ? document.createElement("button") : li;
+  if (onChoose) {
+    line.type = "button";
+    line.addEventListener("click", onChoose);
+    li.append(line);
+  }
   for (const [text, className] of parts) {
     const span = document.createElement("span");
     span.textContent = text;
     if (className) span.className = className;
-    li.append(span);
+    line.append(span);
   }
   list.append(li);
 }
 
+// The start and end in `text` of the words a finding means. A finding gives only where they
+// start, counted in characters; the browser counts an emoji as 2. They are the words the
+// message quotes, if the text has them there, or else the quotation, gap, word or mark there.
+function span(text, finding) {
+  const lines = text.split("\n", finding.line);
+  lines.push(Array.from(lines.pop()).slice(0, finding.column - 1).join(""));
+  const start = lines.join("\n").length;
+  const rest = text.slice(start);
+  const quoted = /'(.+?)'(?![\p{L}\p{N}])/u.exec(finding.message)?.[1];
+  const there = rest.slice(0, quoted?.length).replace(/\s/g, " ");
+  const words = quoted && there.toLowerCase() === quoted.toLowerCase()
+    ? quoted
+    : /^(?:["“][^"“”]*["”]|[^\S\n]+|[\p{L}\p{N}](?:['’-]?[\p{L}\p{M}\p{N}])*|[^])?/u.exec(rest)[0];
+  return [start, start + words.length];
+}
+
+// Selects a finding's words in the box, allowing for edits all before or all after them since
+// `linted` was checked. If an edit may have reached them, lints the text again.
+function choose(linted, finding) {
+  const box = byId("lint-text");
+  const [start, end] = span(linted, finding);
+  const moved = box.value.length - linted.length;
+  if (box.value.startsWith(linted.slice(0, end))) {
+    box.setSelectionRange(start, end);
+  } else if (box.value.endsWith(linted.slice(start))) {
+    box.setSelectionRange(start + moved, end + moved);
+  } else {
+    guarded("lint-status", "lint-findings", lint);
+    byId("lint-status").prepend("The text changed there, so it was linted again. ");
+  }
+  box.focus();
+  // Not every browser scrolls the box to its selection: a copy that ends there gives the height.
+  const copy = box.cloneNode();
+  copy.value = box.value.slice(0, box.selectionEnd);
+  copy.style.height = copy.style.minHeight = "0";
+  box.after(copy);
+  box.scrollTop = copy.scrollHeight - box.clientHeight / 2;
+  copy.remove();
+}
+
 function lint() {
-  const report = call([byId("lint-text").value], () => wasm.lint());
+  const text = byId("lint-text").value;
+  const report = call([text], () => wasm.lint());
   const list = byId("lint-findings");
   list.replaceChildren();
   if (report.error) return show("lint-status", false, report.error);
   // The checker keeps each line's findings in rule order; a reader goes from left to right.
   report.findings.sort((a, b) => a.line - b.line || a.column - b.column);
   for (const f of report.findings) {
-    item(list, [["line " + f.line + ", column " + f.column + ": "], [f.rule, "rule"], [": " + f.message]]);
+    item(list, [["line " + f.line + ", column " + f.column], [": "], [f.rule, "rule"], [": " + f.message]], () => choose(text, f));
   }
   const n = report.findings.length;
   show("lint-status", n === 0, n === 0 ? "No findings." : n + (n === 1 ? " finding" : " findings"));

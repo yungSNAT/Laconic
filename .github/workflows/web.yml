@@ -131,14 +131,18 @@ jobs:
               last.click(); \
               document.title = box.value.slice(box.selectionStart, box.selectionEnd); \
               first.click();'
-          # Choosing a finding far down the text must scroll the box to it.
+          # Choosing a finding far down the text and the list must scroll the box to its words
+          # and the page to the box.
           variant far '/^    runPreserve();$/a \
               const box = byId("lint-text"); \
-              const lines = String.fromCharCode(10).repeat(300); \
-              box.value = lines + "We analyzed it." + lines; \
+              box.value = ("We analyzed it." + String.fromCharCode(10, 10)).repeat(301); \
               runLint(); \
-              document.querySelector("#lint-findings button").click(); \
-              document.title = Math.abs(box.scrollTop / box.scrollHeight - 0.5) < 0.05 ? "in view" : "out of view";'
+              const button = document.querySelectorAll("#lint-findings button")[150]; \
+              button.scrollIntoView(); \
+              button.click(); \
+              const { top, bottom } = box.getBoundingClientRect(); \
+              const inBox = Math.abs(box.scrollTop / box.scrollHeight - 0.5) < 0.05; \
+              document.title = (inBox ? "words" : "no words") + (top >= 0 && bottom <= innerHeight ? " in view" : " out of view");'
           # Empty boxes must not pass.
           variant empty '/^    runPreserve();$/a \
               byId("lint-text").value = byId("original").value = ""; \
@@ -175,7 +179,7 @@ jobs:
             '<p id="preserve-status" class="status fail">The checker did not load. It needs WebAssembly' \
             '<button type="button" id="lint-run" disabled="">' \
             '<button type="button" id="preserve-run" disabled="">'
-          expect "$RUNNER_TEMP/far.html" '<title>in view</title>'
+          expect "$RUNNER_TEMP/far.html" '<title>words in view</title>'
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

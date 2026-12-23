@@ -90,8 +90,8 @@ jobs:
           }
           expect "$RUNNER_TEMP/site/index.html" \
             '<p id="lint-status" class="status fail">4 findings</p>' \
-            '<ol id="lint-findings"><li><button type="button"><span>line 1, column 4</span>' \
-            '<span class="rule">us-spelling</span>' \
+            '<ol id="lint-findings"><li><button type="button" aria-label="line 1, column 4: us-spelling: ' \
+            '<span>line 1, column 4</span></button><span>: </span><span class="rule">us-spelling</span>' \
             '<span class="rule">number-word</span>' \
             '<p id="preserve-status" class="status fail">Fails: the edit changed a protected item.</p>' \
             '<li><span>dropped number: 5%</span></li>' \

@@ -30,9 +30,8 @@ a:focus-visible, textarea:focus-visible, button:focus-visible, input:focus-visib
 .status.fail { background: #990024; }
 ol, ul { padding-left: 1.5rem; }
 li { margin: 0.25rem 0; overflow-wrap: anywhere; }
-li button { margin: 0; padding: 0 0.5rem; background: #000000; border: 0; text-align: left; vertical-align: top; }
+li button { margin: 0; padding: 0; background: #000000; border: 0; text-decoration: underline; }
 li button:hover { background: #2A2727; }
-li button span:first-child { text-decoration: underline; }
 textarea::selection { background: #FFD32A; color: #000000; }
 .rule { color: #FFD32A; font-family: ui-monospace, monospace; }
 </style>
@@ -115,20 +114,23 @@ function show(statusId, passed, text) {
   status.textContent = text;
 }
 
-// Adds a line to `list`: a button when there is something to do on choosing it.
+// Adds a line to `list`. When there is something to do on choosing it, its first part is a
+// button named by the whole line; the rest stays plain text, which a reader can copy.
 function item(list, parts, onChoose) {
   const li = document.createElement("li");
-  const line = onChoose ? document.createElement("button") : li;
-  if (onChoose) {
-    line.type = "button";
-    line.addEventListener("click", onChoose);
-    li.append(line);
-  }
   for (const [text, className] of parts) {
     const span = document.createElement("span");
     span.textContent = text;
     if (className) span.className = className;
-    line.append(span);
+    li.append(span);
+  }
+  if (onChoose) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-label", li.textContent);
+    button.addEventListener("click", onChoose);
+    button.append(li.firstChild);
+    li.prepend(button);
   }
   list.append(li);
 }

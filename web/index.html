@@ -113,6 +113,8 @@ function lint() {
   const list = byId("lint-findings");
   list.replaceChildren();
   if (report.error) return show("lint-status", false, report.error);
+  // The checker keeps each line's findings in rule order; a reader goes from left to right.
+  report.findings.sort((a, b) => a.line - b.line || a.column - b.column);
   for (const f of report.findings) {
     item(list, [["line " + f.line + ", column " + f.column + ": "], [f.rule, "rule"], [": " + f.message]]);
   }

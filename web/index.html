@@ -10,10 +10,11 @@
 body { margin: 0 auto; max-width: 60rem; padding: 1.5rem; background: #000000; color: #E5E4E2; font: 1rem/1.5 system-ui, sans-serif; }
 h1, h2 { font-weight: 600; }
 p.note, label { color: #E5E4E2; }
+a { color: #FFD32A; }
 textarea { box-sizing: border-box; width: 100%; min-height: 9rem; padding: 0.5rem; background: #000000; color: #E5E4E2; border: 1px solid #E5E4E2; font: 0.95rem/1.4 ui-monospace, monospace; }
 .pair { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); }
 button { margin: 0.75rem 0.75rem 0.75rem 0; padding: 0.5rem 1rem; background: #990024; color: #E5E4E2; border: 1px solid #E5E4E2; font: inherit; cursor: pointer; }
-textarea:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #FFD32A; outline-offset: 2px; }
+a:focus-visible, textarea:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #FFD32A; outline-offset: 2px; }
 .status { display: inline-block; padding: 0.1rem 0.5rem; border: 1px solid #E5E4E2; }
 .status.pass { background: #0F4B32; }
 .status.fail { background: #990024; }
@@ -24,6 +25,7 @@ li { margin: 0.25rem 0; }
 </head>
 <body>
 <h1>laconic-check in the browser</h1>
+<p class="note">laconic-check compares prose with an Australian house style: spelling, punctuation, numbers and stock phrases. It is a command-line program, and this page runs 2 of its checks, lint and preserve. <a href="https://github.com/yungSNAT/Laconic/blob/main/INSTALL.md#the-checker-optional">Install it</a>, read <a href="https://github.com/yungSNAT/Laconic/blob/main/docs/rules.md">the list of rules</a> or see <a href="https://github.com/yungSNAT/Laconic">the Laconic project</a>.</p>
 <p class="note">The checker runs here, compiled to WebAssembly. Your text never leaves this page: its security policy blocks every network request.</p>
 
 <h2 id="lint-heading">Lint</h2>

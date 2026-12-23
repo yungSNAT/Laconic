@@ -93,7 +93,10 @@ jobs:
             '<span class="rule">us-spelling</span>' \
             '<span class="rule">number-word</span>' \
             '<p id="preserve-status" class="status fail">Fails: the edit changed a protected item.</p>' \
-            '<li><span>dropped number: 5%</span></li>'
+            '<li><span>dropped number: 5%</span></li>' \
+            '<a href="https://github.com/yungSNAT/Laconic/blob/main/INSTALL.md#the-checker-optional">' \
+            '<a href="https://github.com/yungSNAT/Laconic/blob/main/docs/rules.md">' \
+            '<a href="https://github.com/yungSNAT/Laconic">'
           # variant <name> <sed script>: the page built from web/index.html with a lint that
           # throws, as a trap in the checker would.
           variant() {

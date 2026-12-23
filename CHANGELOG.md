@@ -54,6 +54,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: fixed
 
+- The browser page says what `laconic-check` is and links to the install steps, the list of rules and the project. It had no link.
 - `laconic-evals fact-audit` classifies `changed` lines apart from meaning-word failures, `laconic-evals humanise` counts `changed` lines beside `dropped` lines, `laconic-evals validate` pluralises a single-case catalogue cleanly, all 5 READMEs name all measured Codecov crates and describe `changed` items, and the `pre-commit` CI job asserts `us-spelling:` output on a temporary file inside the checkout (#333).
 - The rule reference's `bold-label` entry says where its suppression comment goes, `--only X` is described as running the rule alone, and 7 passing examples are now the corrected form of their failing example. `laconic-evals lint-speed` reports the true median for an even run count and the `laconic-check` version it timed, and the README timing names the commit it was measured at.
 - The evaluation preflight now reports a runner's nonzero exit even if the runner had already called the expected skill. It retains the reported cost.

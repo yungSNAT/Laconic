@@ -137,7 +137,8 @@ function item(list, parts, onChoose) {
 
 // The start and end in `text` of the words a finding means. A finding gives only where they
 // start, counted in characters; the browser counts an emoji as 2. They are the words the
-// message quotes, if the text has them there, or else the quotation, gap, word or mark there.
+// message quotes, if the text has them there, or else the quotation, gap,
+// abbreviation, word or mark there.
 function span(text, finding) {
   const lines = text.split("\n", finding.line);
   lines.push(Array.from(lines.pop()).slice(0, finding.column - 1).join(""));
@@ -147,12 +148,12 @@ function span(text, finding) {
   const there = rest.slice(0, quoted?.length).replace(/\s/g, " ");
   const words = quoted && there.toLowerCase() === quoted.toLowerCase()
     ? quoted
-    : /^(?:["“][^"“”]*["”]|[^\S\n]+|[\p{L}\p{N}](?:['’-]?[\p{L}\p{M}\p{N}])*|[^])?/u.exec(rest)[0];
+    : /^(?:["“][^"“”]*["”]|[^\S\n]+|(?:\p{L}\.){2,}|[\p{L}\p{N}](?:['’-]?[\p{L}\p{M}\p{N}])*|[^])?/u.exec(rest)[0];
   return [start, start + words.length];
 }
 
 // Selects a finding's words in the box, allowing for edits all before or all after them since
-// `linted` was checked. If an edit may have reached them, lints the text again.
+// `linted` was checked. After any other edit, lints the text again.
 function choose(linted, finding) {
   const box = byId("lint-text");
   const [start, end] = span(linted, finding);
@@ -163,7 +164,7 @@ function choose(linted, finding) {
     box.setSelectionRange(start + moved, end + moved);
   } else {
     guarded("lint-status", "lint-findings", lint);
-    byId("lint-status").prepend("The text changed there, so it was linted again. ");
+    byId("lint-status").prepend("The text has changed, so it was linted again. ");
   }
   box.focus();
   // Not every browser scrolls the box to its selection: a copy that ends there gives the height.

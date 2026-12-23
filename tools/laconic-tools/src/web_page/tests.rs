@@ -112,5 +112,14 @@ fn the_repository_page_builds() {
     let template = fs::read_to_string(root().join(TEMPLATE)).unwrap();
     let page = build(&template, b"\0asm").unwrap();
     assert!(page.contains("default-src 'none'"));
+    assert!(page.contains("; img-src data:;"), "only images in the page");
+    for wanted in [
+        "<main>",
+        "<meta name=\"description\"",
+        "<meta property=\"og:image\"",
+        "<link rel=\"icon\" href=\"data:image/svg+xml,",
+    ] {
+        assert!(page.contains(wanted), "no {wanted}");
+    }
     assert!(!page.contains("{{"), "a marker is left");
 }

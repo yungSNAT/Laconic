@@ -3,8 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{SCRIPT_HASH}} 'wasm-unsafe-eval'; style-src {{STYLE_HASH}}; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{SCRIPT_HASH}} 'wasm-unsafe-eval'; style-src {{STYLE_HASH}}; img-src data:; base-uri 'none'; form-action 'none'">
 <title>laconic-check in the browser</title>
+<meta name="description" content="Check prose against an Australian house style, in your browser. Your text never leaves the page.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://yungsnat.github.io/Laconic/">
+<meta property="og:title" content="laconic-check in the browser">
+<meta property="og:description" content="Check prose against an Australian house style, in your browser. Your text never leaves the page.">
+<meta property="og:image" content="https://raw.githubusercontent.com/yungSNAT/Laconic/main/.claude-plugin/icon.png">
+<meta property="og:image:alt" content="Pixel-art helmet with a red crest">
+<!-- The policy allows images written in the page, for this icon, and none from any address. -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M0 0h16v16H0z'/><path fill='%23990024' d='M5 1h6v1h2v1h1v3H2V3h1V2h2z'/><path fill='%23E5E4E2' d='M5 5h6v1h1v5h-1v2h-1v1H9V9h2V8H8v1H7V8H5v1h2v5H6v-1H5v-2H4V6h1z'/></svg>">
 <style>
 :root { color-scheme: dark; }
 body { margin: 0 auto; max-width: 60rem; padding: 1.5rem; background: #000000; color: #E5E4E2; font: 1rem/1.5 system-ui, sans-serif; }
@@ -28,6 +37,7 @@ textarea::selection { background: #FFD32A; color: #000000; }
 </style>
 </head>
 <body>
+<main>
 <h1>laconic-check in the browser</h1>
 <p class="note">laconic-check compares prose with an Australian house style: spelling, punctuation, numbers and stock phrases. It is a command-line program, and this page runs 2 of its checks, lint and preserve. <a href="https://github.com/yungSNAT/Laconic/blob/main/INSTALL.md#the-checker-optional">Install it</a>, read <a href="https://github.com/yungSNAT/Laconic/blob/main/docs/rules.md">the list of rules</a> or see <a href="https://github.com/yungSNAT/Laconic">the Laconic project</a>.</p>
 <p class="note">The checker runs here, compiled to WebAssembly. Your text never leaves this page: its security policy blocks every network request.</p>
@@ -57,6 +67,7 @@ textarea::selection { background: #FFD32A; color: #000000; }
 <p id="preserve-status"></p>
 <ul id="preserve-lines"></ul>
 </div>
+</main>
 
 <script>
 "use strict";

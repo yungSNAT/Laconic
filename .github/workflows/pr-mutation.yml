@@ -8,7 +8,7 @@ name: Pull request mutation
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
     paths:
       - 'tools/laconic-check/**/*.rs'
       - tools/laconic-check/Cargo.toml

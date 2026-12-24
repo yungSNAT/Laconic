@@ -49,6 +49,15 @@ pub fn from_env() -> ExitCode {
 /// Runs the Action's lint step for `files` (`LACONIC_FILES`) and `args` (`LACONIC_ARGS`),
 /// writing its output to `out`, and returns the exit status.
 pub fn run(files: &str, args: &str, exe: &Path, out: &mut impl Write) -> u8 {
+    run_with(files, args, out, |a, b| lint(exe, a, b))
+}
+
+fn run_with(
+    files: &str,
+    args: &str,
+    out: &mut impl Write,
+    mut invoke: impl FnMut(&[&str], &[String]) -> Result<(u8, String), String>,
+) -> u8 {
     let mut files = match listed(files) {
         Ok(files) => files,
         Err(message) => return fail(out, &message),
@@ -112,14 +121,16 @@ pub fn run(files: &str, args: &str, exe: &Path, out: &mut impl Write) -> u8 {
     for (index, file) in files.iter().enumerate() {
         let units = file.encode_utf16().count() + 3;
         if index > start && size + units > BATCH_LIMIT {
-            if let Err(message) = totals.call(exe, &args, &files[start..index], &settings, out) {
+            if let Err(message) =
+                totals.call(&args, &files[start..index], &settings, out, &mut invoke)
+            {
                 return fail(out, &format!("::error::{message}"));
             }
             (start, size) = (index, 0);
         }
         size += units;
     }
-    if let Err(message) = totals.call(exe, &args, &files[start..], &settings, out) {
+    if let Err(message) = totals.call(&args, &files[start..], &settings, out, &mut invoke) {
         return fail(out, &format!("::error::{message}"));
     }
     let Totals {
@@ -129,15 +140,13 @@ pub fn run(files: &str, args: &str, exe: &Path, out: &mut impl Write) -> u8 {
     } = totals;
     // --max-findings applies to each call, so when every call passed without --warn, the
     // failing findings of all the calls are judged against it here.
-    if !warn && calls > 1 && status == 0 && failing > 0 {
-        let max = settings.max_findings;
-        if failing > max {
-            let _ = writeln!(
-                out,
-                "::error::{failing} failing findings across all the files, more than --max-findings allows ({max})"
-            );
-            status = 1;
-        }
+    let max = settings.max_findings;
+    if !warn && calls > 1 && status == 0 && failing > max {
+        let _ = writeln!(
+            out,
+            "::error::{failing} failing findings across all the files, more than --max-findings allows ({max})"
+        );
+        status = 1;
     }
     status
 }
@@ -154,13 +163,13 @@ struct Totals {
 impl Totals {
     fn call(
         &mut self,
-        exe: &Path,
         args: &[&str],
         batch: &[String],
         settings: &Settings,
         out: &mut impl Write,
+        invoke: &mut impl FnMut(&[&str], &[String]) -> Result<(u8, String), String>,
     ) -> Result<(), String> {
-        let (code, text) = lint(exe, args, batch)?;
+        let (code, text) = invoke(args, batch)?;
         // `args` may name files too.
         let files = batch
             .iter()
@@ -612,7 +621,8 @@ mod tests {
     fn the_active_profile_decides_which_findings_are_advisory() {
         let file = env::temp_dir().join(format!("laconic-action-{}.cfg", std::process::id()));
         std::fs::write(&file, "profile = chat\nmax-findings = 3\n").unwrap();
-        let config = format!("--config={}", file.display());
+        let path_str = file.to_str().unwrap();
+        let config = format!("--config={path_str}");
         let line = "a.md:1:4: bold-label: text";
         for (args, failing) in [
             (&[][..], 0),
@@ -620,6 +630,7 @@ mod tests {
             (&["--profile=chat"], 1),
             (&["--profile=chat", "--profile", "docs"], 0),
             (&["--", "--profile=chat"], 0),
+            (&["--config", path_str], 1),
             (&[&config], 1),
             (&[&config, "--profile=docs"], 0),
         ] {
@@ -630,6 +641,7 @@ mod tests {
                 "{args:?}"
             );
         }
+        assert_eq!(lint_settings(&["--config", path_str]).max_findings, 3);
         assert_eq!(lint_settings(&[&config]).max_findings, 3);
         std::fs::remove_file(&file).unwrap();
     }
@@ -654,5 +666,31 @@ mod tests {
     #[test]
     fn a_list_names_each_file_once() {
         assert_eq!(listed("a.md\n\nb.md\na.md\n").unwrap(), ["a.md", "b.md"]);
+    }
+
+    #[test]
+    fn batches_follow_the_exact_limit_and_single_calls_skip_cross_call_check() {
+        let sizes = |list: &str| {
+            let mut batches = Vec::new();
+            let code = run_with(list, "", &mut Vec::new(), |_, batch| {
+                batches.push(batch.len());
+                Ok((0, String::new()))
+            });
+            assert_eq!(code, 0);
+            batches
+        };
+        assert_eq!(sizes(&"a".repeat(BATCH_LIMIT)), [1]);
+        let exact = format!("{}\nbbbb\n", "a".repeat(BATCH_LIMIT - 10));
+        assert_eq!(sizes(&exact), [2]);
+        let over = format!("{}\nbbbbb\n", "a".repeat(BATCH_LIMIT - 10));
+        assert_eq!(sizes(&over), [1, 1]);
+
+        let mut out = Vec::new();
+        let code = run_with("a.md", "--max-findings 0", &mut out, |_, _| {
+            Ok((0, "a.md:1:1: us-spelling: color\n".into()))
+        });
+        assert_eq!(code, 0);
+        let text = String::from_utf8(out).unwrap();
+        assert!(!text.contains("across all the files"), "{text}");
     }
 }

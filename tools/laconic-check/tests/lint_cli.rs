@@ -792,3 +792,12 @@ fn broken_pipe_does_not_panic_and_keeps_exit_status() {
         }
     }
 }
+
+#[test]
+fn bom_disable_directive_reports_no_fix() {
+    let no_fix =
+        laconic_check::lint::lint("\u{feff}<!-- laconic-check-disable-next-line -->\nFine text.\n");
+    assert_eq!(no_fix.len(), 1, "{no_fix:?}");
+    assert_eq!((no_fix[0].line, no_fix[0].column), (1, 2));
+    assert!(no_fix[0].fix.is_none());
+}

@@ -4351,10 +4351,6 @@ mod tests {
             [2],
             "{second:?}"
         );
-        let no_fix = lint("\u{feff}<!-- laconic-check-disable-next-line -->\nFine text.\n");
-        assert_eq!(no_fix.len(), 1, "{no_fix:?}");
-        assert_eq!((no_fix[0].line, no_fix[0].column), (1, 2));
-        assert!(no_fix[0].fix.is_none());
     }
 
     #[test]

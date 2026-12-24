@@ -111,6 +111,35 @@ fn a_template_without_exactly_one_of_each_marker_is_an_error() {
 fn the_repository_page_builds() {
     let template = fs::read_to_string(root().join(TEMPLATE)).unwrap();
     let page = build(&template, b"\0asm").unwrap();
-    assert!(page.contains("default-src 'none'"));
+    let (_, rest) = page
+        .split_once("<meta http-equiv=\"Content-Security-Policy\" content=\"")
+        .expect("CSP meta tag");
+    let (csp, _) = rest.split_once('"').expect("CSP ends");
+    let rest = csp
+        .strip_prefix("default-src 'none'; script-src 'sha256-")
+        .expect("CSP script-src prefix");
+    let (script_hash, rest) = rest
+        .split_once("' 'wasm-unsafe-eval'; style-src 'sha256-")
+        .expect("CSP style-src");
+    let style_hash = rest
+        .strip_suffix("'; img-src data:; base-uri 'none'; form-action 'none'")
+        .expect("CSP suffix");
+    for digest in [script_hash, style_hash] {
+        assert_eq!(digest.len(), 44, "unexpected hash length: {digest}");
+        assert!(
+            digest
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=')),
+            "unexpected hash bytes: {digest}"
+        );
+    }
+    for wanted in [
+        "<main>",
+        "<meta name=\"description\"",
+        "<meta property=\"og:image\"",
+        "<link rel=\"icon\" href=\"data:image/svg+xml,",
+    ] {
+        assert!(page.contains(wanted), "no {wanted}");
+    }
     assert!(!page.contains("{{"), "a marker is left");
 }

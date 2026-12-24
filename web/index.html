@@ -3,38 +3,55 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{SCRIPT_HASH}} 'wasm-unsafe-eval'; style-src {{STYLE_HASH}}; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{SCRIPT_HASH}} 'wasm-unsafe-eval'; style-src {{STYLE_HASH}}; img-src data:; base-uri 'none'; form-action 'none'">
 <title>laconic-check in the browser</title>
+<meta name="description" content="Check prose against an Australian house style, in your browser. Your text never leaves the page.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://yungsnat.github.io/Laconic/">
+<meta property="og:title" content="laconic-check in the browser">
+<meta property="og:description" content="Check prose against an Australian house style, in your browser. Your text never leaves the page.">
+<meta property="og:image" content="https://raw.githubusercontent.com/yungSNAT/Laconic/main/.claude-plugin/icon.png">
+<meta property="og:image:alt" content="Pixel-art helmet with a red crest">
+<!-- The policy allows images written in the page, for this icon, and none from any address. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%3E%3Cpath%20d='M0%200h16v16H0z'/%3E%3Cpath%20fill='%23990024'%20d='M5%201h6v1h2v1h1v3H2V3h1V2h2z'/%3E%3Cpath%20fill='%23E5E4E2'%20d='M5%205h6v1h1v5h-1v2h-1v1H9V9h2V8H8v1H7V8H5v1h2v5H6v-1H5v-2H4V6h1z'/%3E%3C/svg%3E">
 <style>
 :root { color-scheme: dark; }
 body { margin: 0 auto; max-width: 60rem; padding: 1.5rem; background: #000000; color: #E5E4E2; font: 1rem/1.5 system-ui, sans-serif; }
 h1, h2 { font-weight: 600; }
 p.note, label { color: #E5E4E2; }
-textarea { box-sizing: border-box; width: 100%; min-height: 9rem; padding: 0.5rem; background: #000000; color: #E5E4E2; border: 1px solid #E5E4E2; font: 0.95rem/1.4 ui-monospace, monospace; }
-.pair { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); }
+a { color: #FFD32A; }
+textarea { box-sizing: border-box; width: 100%; min-height: 9rem; padding: 0.5rem; background: #000000; color: #E5E4E2; border: 1px solid #E5E4E2; font: 0.95rem/1.4 ui-monospace, monospace; scroll-margin: 2.5rem; }
+.pair { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); }
 button { margin: 0.75rem 0.75rem 0.75rem 0; padding: 0.5rem 1rem; background: #990024; color: #E5E4E2; border: 1px solid #E5E4E2; font: inherit; cursor: pointer; }
-textarea:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #FFD32A; outline-offset: 2px; }
+button:disabled { background: #2A2727; color: #A8A8B4; border-color: #5B5B63; cursor: default; }
+a:focus-visible, textarea:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #FFD32A; outline-offset: 2px; }
 .status { display: inline-block; padding: 0.1rem 0.5rem; border: 1px solid #E5E4E2; }
 .status.pass { background: #0F4B32; }
 .status.fail { background: #990024; }
 ol, ul { padding-left: 1.5rem; }
-li { margin: 0.25rem 0; }
+li { margin: 0.25rem 0; overflow-wrap: anywhere; }
+li button { margin: 0; padding: 0; background: #000000; border: 0; text-decoration: underline; text-align: left; }
+li button:hover { background: #2A2727; }
+textarea::selection { background: #FFD32A; color: #000000; }
 .rule { color: #FFD32A; font-family: ui-monospace, monospace; }
 </style>
 </head>
 <body>
+<main>
 <h1>laconic-check in the browser</h1>
+<p class="note">laconic-check compares prose with an Australian house style: spelling, punctuation, numbers and stock phrases. It is a command-line program, and this page runs 2 of its checks, lint and preserve. <a href="https://github.com/yungSNAT/Laconic/blob/main/INSTALL.md#the-checker-optional">Install it</a>, read <a href="https://github.com/yungSNAT/Laconic/blob/main/docs/rules.md">the list of rules</a> or see <a href="https://github.com/yungSNAT/Laconic">the Laconic project</a>.</p>
 <p class="note">The checker runs here, compiled to WebAssembly. Your text never leaves this page: its security policy blocks every network request.</p>
+<noscript><p>The checker needs JavaScript and WebAssembly, and JavaScript is off here.</p></noscript>
 
 <h2 id="lint-heading">Lint</h2>
-<p class="note">Flags house-style candidates in Markdown prose. A finding is a reason to look, not proof of a defect.</p>
+<p class="note">Flags house-style candidates in Markdown prose. A finding is a reason to look, not proof of a defect. Choose a finding to select its words in the text.</p>
 <label for="lint-text">Text to lint</label>
 <textarea id="lint-text" spellcheck="false">We analyzed the color data — it's three days late.</textarea>
-<button type="button" id="lint-run">Lint</button>
-<div aria-live="polite" aria-labelledby="lint-heading">
+<button type="button" id="lint-run" disabled>Lint</button>
+<div aria-live="polite">
 <p id="lint-status"></p>
-<ol id="lint-findings"></ol>
 </div>
+<ol id="lint-findings"></ol>
 
 <h2 id="preserve-heading">Preserve</h2>
 <p class="note">Lists numbers, code, URLs, quotations and words such as 'not' that the edit dropped or added.</p>
@@ -46,11 +63,12 @@ li { margin: 0.25rem 0; }
 <label><input type="checkbox" id="loose"> Loose: list a lost word of frequency, cause or hedging to check instead of failing</label><br>
 <label><input type="checkbox" id="strict"> Strict: fail on an added item too</label>
 </p>
-<button type="button" id="preserve-run">Check the edit</button>
-<div aria-live="polite" aria-labelledby="preserve-heading">
+<button type="button" id="preserve-run" disabled>Check the edit</button>
+<div aria-live="polite">
 <p id="preserve-status"></p>
-<ul id="preserve-lines"></ul>
 </div>
+<ul id="preserve-lines"></ul>
+</main>
 
 <script>
 "use strict";
@@ -77,7 +95,7 @@ function call(texts, run) {
 // fresh checker before the next check runs.
 function guarded(statusId, listId, check) {
   try {
-    check();
+    return check();
   } catch (error) {
     byId(listId).replaceChildren();
     show(statusId, false, "The checker stopped on this text: " + error.message);
@@ -86,16 +104,20 @@ function guarded(statusId, listId, check) {
     } catch (restart) {
       show(statusId, false, "The checker stopped and could not restart: " + restart.message + ". Reload the page.");
     }
+    return false;
   }
 }
 
+// Shows a check's result; `passed` is null when there was nothing to check.
 function show(statusId, passed, text) {
   const status = byId(statusId);
-  status.className = "status " + (passed ? "pass" : "fail");
+  status.className = "status" + (passed === null ? "" : passed ? " pass" : " fail");
   status.textContent = text;
 }
 
-function item(list, parts) {
+// Adds a line to `list`. When there is something to do on choosing it, its first part is a
+// button named by the whole line; the rest stays plain text, which a reader can copy.
+function item(list, parts, onChoose) {
   const li = document.createElement("li");
   for (const [text, className] of parts) {
     const span = document.createElement("span");
@@ -103,33 +125,106 @@ function item(list, parts) {
     if (className) span.className = className;
     li.append(span);
   }
+  if (onChoose) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-label", li.textContent);
+    button.addEventListener("click", onChoose);
+    button.append(li.firstChild);
+    li.prepend(button);
+  }
   list.append(li);
 }
 
+// The start and end in `text` of the words a finding means. A finding gives only where they
+// start, counted in characters; the browser counts an emoji as 2. They are the words the
+// message quotes, if the text has them there, or else the quotation, gap,
+// abbreviation, word or mark there.
+function span(text, finding) {
+  const lines = text.split("\n", finding.line);
+  lines.push(Array.from(lines.pop()).slice(0, finding.column - 1).join(""));
+  const start = lines.join("\n").length;
+  const rest = text.slice(start);
+  const quoted = /'(.+?)'(?![\p{L}\p{N}])/u.exec(finding.message)?.[1];
+  const fold = (s) => s.replace(/\u2019/g, "'").toLowerCase();
+  const there = rest.slice(0, quoted?.length).replace(/\s/g, " ");
+  const words = quoted && there.length === quoted.length && fold(there) === fold(quoted)
+    ? quoted
+    : /^(?:["“][^"“”]*["”]|[^\S\n]+|(?:\p{L}\.){2,}|[\p{L}\p{N}](?:['’-]?[\p{L}\p{M}\p{N}])*|[^])?/u.exec(rest)[0];
+  return [start, start + words.length];
+}
+
+// Selects a finding's words in the box, allowing for edits all before or all after them since
+// `linted` was checked. After any other edit, lints the text again.
+function choose(linted, finding) {
+  const box = byId("lint-text");
+  const [start, end] = span(linted, finding);
+  const moved = box.value.length - linted.length;
+  if (box.value.startsWith(linted.slice(0, end))) {
+    box.setSelectionRange(start, end);
+  } else if (box.value.endsWith(linted.slice(start))) {
+    box.setSelectionRange(start + moved, end + moved);
+  } else {
+    if (guarded("lint-status", "lint-findings", lint)) {
+      byId("lint-status").prepend("The text has changed, so it was linted again. ");
+    }
+    box.focus();
+    box.scrollIntoView({ block: "nearest" });
+    return;
+  }
+  box.focus();
+  // Not every browser scrolls the box to its selection: a copy that ends there gives the height.
+  const copy = box.cloneNode();
+  copy.removeAttribute("id");
+  copy.value = box.value.slice(0, box.selectionEnd);
+  copy.style.height = copy.style.minHeight = "0";
+  box.after(copy);
+  box.scrollTop = copy.scrollHeight - box.clientHeight / 2;
+  copy.remove();
+  // Nor does every browser scroll the page to a box that takes focus.
+  box.scrollIntoView({ block: "nearest" });
+}
+
 function lint() {
-  const report = call([byId("lint-text").value], () => wasm.lint());
+  const text = byId("lint-text").value;
   const list = byId("lint-findings");
   list.replaceChildren();
-  if (report.error) return show("lint-status", false, report.error);
+  if (!text.trim()) {
+    show("lint-status", null, "There is no text to lint.");
+    return false;
+  }
+  const report = call([text], () => wasm.lint());
+  if (report.error) {
+    show("lint-status", false, report.error);
+    return false;
+  }
+  // The checker keeps each line's findings in rule order; a reader goes from left to right.
+  report.findings.sort((a, b) => a.line - b.line || a.column - b.column);
   for (const f of report.findings) {
-    item(list, [["line " + f.line + ", column " + f.column + ": "], [f.rule, "rule"], [": " + f.message]]);
+    item(list, [["line " + f.line + ", column " + f.column], [": "], [f.rule, "rule"], [": " + f.message]], () => choose(text, f));
   }
   const n = report.findings.length;
   show("lint-status", n === 0, n === 0 ? "No findings." : n + (n === 1 ? " finding" : " findings"));
+  return true;
 }
 
 function preserve() {
   const strict = byId("strict").checked;
-  const report = call([byId("original").value, byId("edited").value], () => wasm.preserve(byId("loose").checked));
+  const original = byId("original").value;
   const list = byId("preserve-lines");
   list.replaceChildren();
+  if (!original.trim()) return show("preserve-status", null, "There is no original to check the edit against.");
+  const report = call([original, byId("edited").value], () => wasm.preserve(byId("loose").checked));
   if (report.error) return show("preserve-status", false, report.error);
   for (const line of report.lines) item(list, [[line]]);
   const failed = report.dropped || (strict && report.added);
   show("preserve-status", !failed, failed ? "Fails: the edit changed a protected item." : "Passes.");
 }
 
-WebAssembly.instantiate(Uint8Array.from(atob("{{WASM}}"), (c) => c.charCodeAt(0))).then(
+// A browser that blocks WebAssembly may refuse to compile it or have no `WebAssembly` at all.
+// The buttons stay off until the checker loads.
+const load = async () => WebAssembly.instantiate(Uint8Array.from(atob("{{WASM}}"), (c) => c.charCodeAt(0)));
+load().then(
   (loaded) => {
     module = loaded.module;
     wasm = loaded.instance.exports;
@@ -137,10 +232,15 @@ WebAssembly.instantiate(Uint8Array.from(atob("{{WASM}}"), (c) => c.charCodeAt(0)
     const runPreserve = () => guarded("preserve-status", "preserve-lines", preserve);
     byId("lint-run").addEventListener("click", runLint);
     byId("preserve-run").addEventListener("click", runPreserve);
+    byId("lint-run").disabled = byId("preserve-run").disabled = false;
     runLint();
     runPreserve();
   },
-  (error) => show("lint-status", false, "The checker did not load: " + error),
+  (error) => {
+    const reason = "The checker did not load. It needs WebAssembly, which this browser may block. " + error;
+    show("lint-status", false, reason);
+    show("preserve-status", false, reason);
+  },
 );
 </script>
 </body>

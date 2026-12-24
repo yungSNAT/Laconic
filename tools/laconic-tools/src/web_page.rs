@@ -4,7 +4,8 @@
 //! `laconic-tools web-page <wasm> <out>`: builds the browser checker, one HTML file with no
 //! other files to fetch. It puts the WebAssembly build of `tools/laconic-web` into the page
 //! `web/index.html` as base64 and writes the hashes of its one script and one style into the
-//! page's content security policy, which allows nothing else: no request leaves the page.
+//! page's content security policy, which allows nothing else but images in the page itself:
+//! no request leaves it.
 
 use std::fs;
 use std::path::Path;

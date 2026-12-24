@@ -8,6 +8,8 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: added
 
+- The browser page has a main landmark, a description, an icon and a picture for shared links. Its content security policy now allows images written in the page, which the icon needs, and still blocks every network request.
+- The browser page selects a finding's words in the text when a reader chooses the finding, by mouse or keyboard, and scrolls the page and the text to them. It allows for edits all before or all after those words since the lint, and lints the text again after any other edit.
 - `skills/laconic-prose` clarifies voice-sample precedence over house style defaults, adds operational-verb, denominator, vivid-elaboration, caveat-gloss, drop-or-ground, embedded-instruction and starved-minimum rules, adds an on-demand `references/structured-documents.md` guide for briefs, guides and repository documentation, consolidates patterns and regression cases, adds 6 validated cases to `evals/cases.jsonl` (62 valid, 18 with regex checks), and adds `[drafting note`, `[note to assistant` and `[note to the assistant` to `laconic-check`'s opt-in `ai-placeholder` rule (#279).
 - `INSTALL.md` documents the `.laconic-always` opt-in marker requirement (bash and PowerShell commands), an `exec` + `args` example and `command` fallback quoting limits for the standalone Copilot CLI `sessionStart` hook, and hook contract tests cover both marker-absent and marker-present Copilot states plus a shell-level smoke test in a spaced profile directory.
 - `hooks/always-on.mjs` emits `{ "additionalContext": "..." }` JSON when `LACONIC_CLIENT=copilot` is set, `hooks/always-on.ps1` writes BOM-free UTF-8 bytes directly to standard output so Windows PowerShell 5.1 preserves non-ASCII characters, and `INSTALL.md` adds Kiro CLI install instructions, standalone Copilot `sessionStart` hook wiring and updated Hermes activation guidance (#275).
@@ -54,6 +56,11 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: fixed
 
+- On a narrow or enlarged screen, the browser page's boxes and long findings stay inside the page.
+- When a browser blocks WebAssembly or JavaScript, the page says that the checker did not load, and its buttons stay off. With no `WebAssembly` at all it said nothing.
+- The browser page says when there is no text to lint or no original to check. It showed 'No findings.' and 'Passes.' for empty inputs.
+- The browser page lists `lint`'s findings in reading order. `lint` still reports each line's findings in rule order.
+- The browser page says what `laconic-check` is and links to the install steps, the list of rules and the project. It had no link.
 - `laconic-evals fact-audit` classifies `changed` lines apart from meaning-word failures, `laconic-evals humanise` counts `changed` lines beside `dropped` lines, `laconic-evals validate` pluralises a single-case catalogue cleanly, all 5 READMEs name all measured Codecov crates and describe `changed` items, and the `pre-commit` CI job asserts `us-spelling:` output on a temporary file inside the checkout (#333).
 - The rule reference's `bold-label` entry says where its suppression comment goes, `--only X` is described as running the rule alone, and 7 passing examples are now the corrected form of their failing example. `laconic-evals lint-speed` reports the true median for an even run count and the `laconic-check` version it timed, and the README timing names the commit it was measured at.
 - The evaluation preflight now reports a runner's nonzero exit even if the runner had already called the expected skill. It retains the reported cost.

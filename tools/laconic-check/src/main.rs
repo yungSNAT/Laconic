@@ -239,32 +239,44 @@ fn commit_message(text: &str) -> String {
     kept
 }
 
-/// Writes one line to `out`, returning `Ok(true)` whilst open and `Ok(false)` on a broken pipe.
-fn write_line(out: &mut impl Write, line: std::fmt::Arguments<'_>) -> io::Result<bool> {
-    match writeln!(out, "{line}") {
-        Ok(()) => Ok(true),
-        Err(err) if err.kind() == io::ErrorKind::BrokenPipe => Ok(false),
-        Err(err) => Err(err),
+struct LineOut<W> {
+    out: W,
+    open: bool,
+    failed: bool,
+}
+
+impl<W: Write> LineOut<W> {
+    fn new(out: W) -> Self {
+        Self {
+            out,
+            open: true,
+            failed: false,
+        }
+    }
+
+    fn line(&mut self, line: std::fmt::Arguments<'_>) {
+        if !self.open {
+            return;
+        }
+        match writeln!(self.out, "{line}") {
+            Ok(()) => {}
+            Err(err) if err.kind() == io::ErrorKind::BrokenPipe => self.open = false,
+            Err(err) => {
+                eprintln!("laconic-check: {err}");
+                self.open = false;
+                self.failed = true;
+            }
+        }
     }
 }
 
 fn run_lint(options: &Options) -> ExitCode {
+    run_lint_to(options, &mut io::stdout().lock())
+}
+
+fn run_lint_to(options: &Options, out: &mut impl Write) -> ExitCode {
     let (mut findings, mut failing, mut suppressed, mut unread) = (Vec::new(), 0, 0, false);
-    let (mut stdout_open, mut write_failed) = (true, false);
-    let mut out = io::stdout().lock();
-    let mut emit = |line: std::fmt::Arguments<'_>| {
-        if !stdout_open {
-            return;
-        }
-        match write_line(&mut out, line) {
-            Ok(open) => stdout_open = open,
-            Err(err) => {
-                eprintln!("laconic-check: {err}");
-                stdout_open = false;
-                write_failed = true;
-            }
-        }
-    };
+    let mut out = LineOut::new(out);
     let (mut file_metrics, mut overall) = (Vec::new(), ProseMetrics::default());
     // `--statistics` counts each rule's findings after filtering.
     let mut counts: std::collections::BTreeMap<String, usize> = Default::default();
@@ -358,7 +370,7 @@ fn run_lint(options: &Options) -> ExitCode {
                     advisory,
                 ));
             } else {
-                emit(format_args!(
+                out.line(format_args!(
                     "{file}:{}:{}: {name}: {}",
                     f.line, f.column, f.message
                 ));
@@ -403,18 +415,18 @@ fn run_lint(options: &Options) -> ExitCode {
         if options.sample {
             fields.push(("sample".into(), profile.to_json()));
         }
-        emit(format_args!("{}", mcp::to_string(&Json::Object(fields))));
+        out.line(format_args!("{}", mcp::to_string(&Json::Object(fields))));
     } else if options.sarif {
-        emit(format_args!(
+        out.line(format_args!(
             "{}",
             mcp::to_string(&sarif::log(findings, !unread, &options.settings.rules))
         ));
     } else if options.metrics {
         for (file, m) in &file_metrics {
-            emit(format_args!("{}", m.format_line(file)));
+            out.line(format_args!("{}", m.format_line(file)));
         }
         if file_metrics.len() > 1 {
-            emit(format_args!("{}", overall.format_line("overall")));
+            out.line(format_args!("{}", overall.format_line("overall")));
         }
     }
     // Outside JSON, the statistics go to standard error, so standard output is unchanged.
@@ -428,7 +440,7 @@ fn run_lint(options: &Options) -> ExitCode {
     if options.sample && !options.json {
         eprint!("{}", profile.to_text());
     }
-    if unread || write_failed {
+    if unread || out.failed {
         ExitCode::from(2)
     } else if failing > options.settings.max_findings && !options.warn {
         ExitCode::from(1)

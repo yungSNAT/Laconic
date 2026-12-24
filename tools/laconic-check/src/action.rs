@@ -14,6 +14,7 @@ use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
 
+use crate::lint::RuleId;
 use crate::settings::{self, Settings};
 
 /// Windows caps a command line at 32,767 characters, so `lint` runs on batches of files whose
@@ -105,19 +106,20 @@ pub fn run(files: &str, args: &str, exe: &Path, out: &mut impl Write) -> u8 {
             file.insert_str(0, "./");
         }
     }
+    let settings = lint_settings(&args);
     let mut totals = Totals::default();
     let (mut start, mut size) = (0, 0);
     for (index, file) in files.iter().enumerate() {
         let units = file.encode_utf16().count() + 3;
         if index > start && size + units > BATCH_LIMIT {
-            if let Err(message) = totals.call(exe, &args, &files[start..index], out) {
+            if let Err(message) = totals.call(exe, &args, &files[start..index], &settings, out) {
                 return fail(out, &format!("::error::{message}"));
             }
             (start, size) = (index, 0);
         }
         size += units;
     }
-    if let Err(message) = totals.call(exe, &args, &files[start..], out) {
+    if let Err(message) = totals.call(exe, &args, &files[start..], &settings, out) {
         return fail(out, &format!("::error::{message}"));
     }
     let Totals {
@@ -128,7 +130,7 @@ pub fn run(files: &str, args: &str, exe: &Path, out: &mut impl Write) -> u8 {
     // --max-findings applies to each call, so when every call passed without --warn, the
     // failing findings of all the calls are judged against it here.
     if !warn && calls > 1 && status == 0 && failing > 0 {
-        let max = max_findings(&args);
+        let max = settings.max_findings;
         if failing > max {
             let _ = writeln!(
                 out,
@@ -155,10 +157,11 @@ impl Totals {
         exe: &Path,
         args: &[&str],
         batch: &[String],
+        settings: &Settings,
         out: &mut impl Write,
     ) -> Result<(), String> {
         let (code, text) = lint(exe, args, batch)?;
-        self.failing += annotate(&text, out);
+        self.failing += annotate(&text, settings, out);
         self.status = self.status.max(code);
         self.calls += 1;
         Ok(())
@@ -247,8 +250,9 @@ fn exit_code(code: Option<i32>, signal: Option<i32>) -> u8 {
 }
 
 /// Prints each line of lint's output, and an annotation for each finding in it. Returns the
-/// number of failing findings.
-pub fn annotate(text: &str, out: &mut impl Write) -> usize {
+/// number of failing findings. `settings` decide which those are, as a message may quote
+/// '(advisory)' from the linted text.
+pub fn annotate(text: &str, settings: &Settings, out: &mut impl Write) -> usize {
     let mut failing = 0;
     for line in text
         .split('\n')
@@ -261,7 +265,7 @@ pub fn annotate(text: &str, out: &mut impl Write) -> usize {
             continue;
         };
         let level =
-            if !finding.rule.starts_with("project/") && finding.message.contains("(advisory)") {
+            if RuleId::named(finding.rule).is_some_and(|id| settings.is_advisory(&id.into())) {
                 "warning"
             } else {
                 failing += 1;
@@ -344,18 +348,20 @@ fn property(text: &str) -> String {
     message(text).replace(',', "%2C").replace(':', "%3A")
 }
 
-/// The `--max-findings` that `lint` applies: the last one before any `--` in `args`, else the
-/// last in the project file (`--config`'s, or `.laconic-check` in this directory), else 0.
-/// The calls already rejected a bad option, value or project file, so these are well formed.
-fn max_findings(args: &[&str]) -> usize {
-    let (mut max, mut config) = (None, None);
+/// The settings that decide which of `lint`'s findings fail: those of the project file
+/// (`--config`'s, or the one in this directory), under the last `--max-findings` and `--profile`
+/// before any `--` in `args`. `lint` itself rejects a bad option, value or project file, and
+/// then reports no findings, so one is passed over here.
+fn lint_settings(args: &[&str]) -> Settings {
+    let (mut max, mut config, mut profile) = (None, None, None);
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match *arg {
             "--" => break,
             "--max-findings" => max = rest.next().copied(),
             "--config" => config = rest.next().copied(),
-            "--disable" | "--only" | "--profile" | "--format" => {
+            "--profile" => profile = rest.next().copied(),
+            "--disable" | "--only" | "--format" => {
                 rest.next();
             }
             _ => {
@@ -363,21 +369,28 @@ fn max_findings(args: &[&str]) -> usize {
                     max = Some(value);
                 } else if let Some(value) = arg.strip_prefix("--config=") {
                     config = Some(value);
+                } else if let Some(value) = arg.strip_prefix("--profile=") {
+                    profile = Some(value);
                 }
             }
         }
-    }
-    // A count too large to hold is beyond any count of findings.
-    if let Some(value) = max.filter(|value| !value.is_empty()) {
-        return settings::count(value).unwrap_or(usize::MAX);
     }
     let path = config
         .filter(|path| !path.is_empty())
         .map(str::to_owned)
         .or_else(|| settings::find_in(Path::new(".")).map(|p| p.to_string_lossy().into_owned()));
-    path.as_deref()
+    let mut settings = path
+        .as_deref()
         .and_then(|path| Settings::read(path).ok())
-        .map_or(0, |settings| settings.max_findings)
+        .unwrap_or_default();
+    if let Some(value) = max.filter(|value| !value.is_empty()) {
+        // A count too large to hold is beyond any count of findings.
+        settings.max_findings = settings::count(value).unwrap_or(usize::MAX);
+    }
+    if let Some(profile) = profile.and_then(|name| settings::profile(name).ok()) {
+        settings.profile = Some(profile);
+    }
+    settings
 }
 
 #[cfg(test)]
@@ -430,7 +443,8 @@ mod tests {
 
         let mut out = Vec::new();
         let failing = annotate(
-            "a.md:1:2: project/plain: 'utilise' (advisory)\r\nb.md:2:3: passive-voice: msg (advisory)\r\n",
+            "a.md:1:2: project/plain: 'utilise' (advisory)\r\nb.md:2:3: stacked-hedge: msg (advisory)\r\n",
+            &Settings::default(),
             &mut out,
         );
         assert_eq!(failing, 1);
@@ -439,8 +453,23 @@ mod tests {
             "::error file=a.md,line=1,col=2,title=laconic-check project/plain::'utilise' (advisory)"
         ));
         assert!(text.contains(
-            "::warning file=b.md,line=2,col=3,title=laconic-check passive-voice::msg (advisory)"
+            "::warning file=b.md,line=2,col=3,title=laconic-check stacked-hedge::msg (advisory)"
         ));
+    }
+
+    #[test]
+    fn a_quoted_advisory_tag_does_not_excuse_a_failing_finding() {
+        let mut out = Vec::new();
+        let line =
+            "a.md:1:4: broken-anchor: '#foo(advisory)' matches no heading or id in this file";
+        assert_eq!(annotate(line, &Settings::default(), &mut out), 1);
+        let text = String::from_utf8(out).unwrap();
+        assert!(
+            text.contains(
+                "\n::error file=a.md,line=1,col=4,title=laconic-check broken-anchor::'#foo(advisory)'"
+            ),
+            "{text}"
+        );
     }
 
     #[test]
@@ -505,6 +534,7 @@ mod tests {
 
     #[test]
     fn the_last_max_findings_before_a_double_dash_counts() {
+        let max = |args: &[&str]| lint_settings(args).max_findings;
         let args = [
             "--max-findings",
             "9",
@@ -514,19 +544,39 @@ mod tests {
             "--max-findings",
             "1",
         ];
-        assert_eq!(max_findings(&args), 2);
-        assert_eq!(max_findings(&["--max-findings=3", "--max-findings=007"]), 7);
+        assert_eq!(max(&args), 2);
+        assert_eq!(max(&["--max-findings=3", "--max-findings=007"]), 7);
         // Other options and operands leave the count alone.
-        assert_eq!(max_findings(&["--max-findings=5", "--warn", "a.md"]), 5);
+        assert_eq!(max(&["--max-findings=5", "--warn", "a.md"]), 5);
         // An option's value is not an option, as in lint.
-        assert_eq!(
-            max_findings(&["--only", "--max-findings", "--max-findings", "4"]),
-            4
-        );
-        assert_eq!(
-            max_findings(&["--max-findings=99999999999999999999999"]),
-            usize::MAX
-        );
+        assert_eq!(max(&["--only", "--max-findings", "--max-findings", "4"]), 4);
+        assert_eq!(max(&["--max-findings=99999999999999999999999"]), usize::MAX);
+    }
+
+    #[test]
+    fn the_active_profile_decides_which_findings_are_advisory() {
+        let file = env::temp_dir().join(format!("laconic-action-{}.cfg", std::process::id()));
+        std::fs::write(&file, "profile = chat\nmax-findings = 3\n").unwrap();
+        let config = format!("--config={}", file.display());
+        let line = "a.md:1:4: bold-label: text";
+        for (args, failing) in [
+            (&[][..], 0),
+            (&["--profile", "chat"], 1),
+            (&["--profile=chat"], 1),
+            (&["--profile=chat", "--profile", "docs"], 0),
+            (&["--", "--profile=chat"], 0),
+            (&[&config], 1),
+            (&[&config, "--profile=docs"], 0),
+        ] {
+            let settings = lint_settings(args);
+            assert_eq!(
+                annotate(line, &settings, &mut Vec::new()),
+                failing,
+                "{args:?}"
+            );
+        }
+        assert_eq!(lint_settings(&[&config]).max_findings, 3);
+        std::fs::remove_file(&file).unwrap();
     }
 
     #[test]

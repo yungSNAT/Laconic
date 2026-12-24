@@ -74,6 +74,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 ### `laconic-check`: fixed
 
 - `lint` reads the frontmatter, heading or code fence on line 1 of a file that opens with a byte order mark. It linted that frontmatter as prose, so a correct file failed, and `--metrics` counted its words.
+- The composite Action takes a finding's level from its rule and the active profile, not from '(advisory)' in its message. A link target that held those words turned a failing finding into a warning and left it out of the `--max-findings` total across batches.
 
 ## [laconic-check 0.15.0] - 2026-12-22
 

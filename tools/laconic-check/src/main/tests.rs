@@ -111,3 +111,66 @@ fn a_commit_message_keeps_what_git_keeps_on_the_same_lines() {
     );
     assert_eq!(commit_message("one\r\n#two\r\n"), "one\n\n");
 }
+
+#[test]
+fn line_out_stops_on_broken_pipe_and_reports_other_errors() {
+    struct Fail {
+        kind: io::ErrorKind,
+        calls: usize,
+    }
+    impl Write for Fail {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            self.calls += 1;
+            Err(io::Error::from(self.kind))
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut out = LineOut::new(Vec::new());
+    out.line(format_args!("ok {}", 1));
+    assert!(out.open && !out.failed && out.out == b"ok 1\n");
+
+    let mut broken = LineOut::new(Fail {
+        kind: io::ErrorKind::BrokenPipe,
+        calls: 0,
+    });
+    broken.line(format_args!("drop"));
+    broken.line(format_args!("skip"));
+    assert!(!broken.open && !broken.failed && broken.out.calls == 1);
+
+    let mut denied = LineOut::new(Fail {
+        kind: io::ErrorKind::PermissionDenied,
+        calls: 0,
+    });
+    denied.line(format_args!("fail"));
+    denied.line(format_args!("skip"));
+    assert!(!denied.open && denied.failed && denied.out.calls == 1);
+
+    let dir = std::env::temp_dir().join(format!("laconic-check-lineout-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("note.md");
+    fs::write(&file, "The color is red.\n").unwrap();
+    let opts = options(&args(&[file.to_str().unwrap()])).unwrap();
+    assert_eq!(
+        run_lint_to(
+            &opts,
+            &mut Fail {
+                kind: io::ErrorKind::BrokenPipe,
+                calls: 0
+            }
+        ),
+        ExitCode::from(1)
+    );
+    assert_eq!(
+        run_lint_to(
+            &opts,
+            &mut Fail {
+                kind: io::ErrorKind::PermissionDenied,
+                calls: 0
+            }
+        ),
+        ExitCode::from(2)
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

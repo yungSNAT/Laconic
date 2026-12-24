@@ -42,6 +42,8 @@ pub(super) fn anchors(text: &str) -> HashSet<String> {
         });
         *count += 1;
     };
+    // A byte order mark would hide the frontmatter or heading it stands before.
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut lines = text.lines().peekable();
     if text.starts_with("---") && text.lines().skip(1).any(|l| l.trim_end() == "---") {
         lines.next();

@@ -71,6 +71,13 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
+### `laconic-check`: fixed
+
+- `lint` reads the frontmatter, heading or code fence on line 1 of a file that opens with a byte order mark. It linted that frontmatter as prose, so a correct file failed, and `--metrics` counted its words (#346).
+- The composite Action takes a finding's level from its rule and the active profile, not from '(advisory)' in its message. A link target that held those words turned a failing finding into a warning and left it out of the `--max-findings` total across batches (#346).
+- The composite Action places each annotation on a file it linted. A link target shaped like a finding, such as `#a:3:4: bad: hmm`, put the annotation on a file that does not exist and could give the finding another rule's level (#346).
+- `lint` stops writing to standard output when the reader closes its pipe, instead of panicking with exit 101, and keeps the exit status the files earned (#346).
+
 ## [laconic-check 0.15.0] - 2026-12-22
 
 ### `laconic-check`: fixed

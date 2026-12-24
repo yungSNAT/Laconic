@@ -13,6 +13,7 @@
 use std::env;
 use std::ffi::OsString;
 use std::fs;
+use std::io::{self, Write};
 use std::process::ExitCode;
 
 use laconic_check::mcp::Json;
@@ -238,8 +239,44 @@ fn commit_message(text: &str) -> String {
     kept
 }
 
+struct LineOut<W> {
+    out: W,
+    open: bool,
+    failed: bool,
+}
+
+impl<W: Write> LineOut<W> {
+    fn new(out: W) -> Self {
+        Self {
+            out,
+            open: true,
+            failed: false,
+        }
+    }
+
+    fn line(&mut self, line: std::fmt::Arguments<'_>) {
+        if !self.open {
+            return;
+        }
+        match writeln!(self.out, "{line}") {
+            Ok(()) => {}
+            Err(err) if err.kind() == io::ErrorKind::BrokenPipe => self.open = false,
+            Err(err) => {
+                eprintln!("laconic-check: {err}");
+                self.open = false;
+                self.failed = true;
+            }
+        }
+    }
+}
+
 fn run_lint(options: &Options) -> ExitCode {
+    run_lint_to(options, &mut io::stdout().lock())
+}
+
+fn run_lint_to(options: &Options, out: &mut impl Write) -> ExitCode {
     let (mut findings, mut failing, mut suppressed, mut unread) = (Vec::new(), 0, 0, false);
+    let mut out = LineOut::new(out);
     let (mut file_metrics, mut overall) = (Vec::new(), ProseMetrics::default());
     // `--statistics` counts each rule's findings after filtering.
     let mut counts: std::collections::BTreeMap<String, usize> = Default::default();
@@ -333,7 +370,10 @@ fn run_lint(options: &Options) -> ExitCode {
                     advisory,
                 ));
             } else {
-                println!("{file}:{}:{}: {name}: {}", f.line, f.column, f.message);
+                out.line(format_args!(
+                    "{file}:{}:{}: {name}: {}",
+                    f.line, f.column, f.message
+                ));
             }
         }
     }
@@ -375,18 +415,18 @@ fn run_lint(options: &Options) -> ExitCode {
         if options.sample {
             fields.push(("sample".into(), profile.to_json()));
         }
-        println!("{}", mcp::to_string(&Json::Object(fields)));
+        out.line(format_args!("{}", mcp::to_string(&Json::Object(fields))));
     } else if options.sarif {
-        println!(
+        out.line(format_args!(
             "{}",
             mcp::to_string(&sarif::log(findings, !unread, &options.settings.rules))
-        );
+        ));
     } else if options.metrics {
         for (file, m) in &file_metrics {
-            println!("{}", m.format_line(file));
+            out.line(format_args!("{}", m.format_line(file)));
         }
         if file_metrics.len() > 1 {
-            println!("{}", overall.format_line("overall"));
+            out.line(format_args!("{}", overall.format_line("overall")));
         }
     }
     // Outside JSON, the statistics go to standard error, so standard output is unchanged.
@@ -400,7 +440,7 @@ fn run_lint(options: &Options) -> ExitCode {
     if options.sample && !options.json {
         eprint!("{}", profile.to_text());
     }
-    if unread {
+    if unread || out.failed {
         ExitCode::from(2)
     } else if failing > options.settings.max_findings && !options.warn {
         ExitCode::from(1)

@@ -1112,7 +1112,30 @@ pub fn lint_in(
     scan(text, project, include_opt_in, None, place)
 }
 
+/// `scan_body` past a leading byte order mark, which some Windows editors write and which would
+/// hide the frontmatter, heading or fence it stands before. Columns still count it, as callers
+/// look them up in the text they passed.
 fn scan(
+    text: &str,
+    project: &[Rc<ProjectRule>],
+    include_opt_in: bool,
+    prose: Option<&mut Vec<String>>,
+    place: Option<(&Workspace, &Path)>,
+) -> (Vec<Finding>, usize) {
+    let Some(body) = text.strip_prefix('\u{feff}') else {
+        return scan_body(text, project, include_opt_in, prose, place);
+    };
+    let (mut findings, suppressed) = scan_body(body, project, include_opt_in, prose, place);
+    for finding in findings.iter_mut().filter(|f| f.line == 1) {
+        finding.column += 1;
+        if let Some(fix) = &mut finding.fix {
+            fix.column += 1;
+        }
+    }
+    (findings, suppressed)
+}
+
+fn scan_body(
     text: &str,
     project: &[Rc<ProjectRule>],
     include_opt_in: bool,
@@ -2645,10 +2668,8 @@ fn check_residue(chars: &[char], line: usize, findings: &mut Vec<Finding>) {
             k = end;
             continue;
         }
-        // A byte order mark that opens the file is an encoding marker, not residue.
-        let bom = c == '\u{feff}' && line == 1 && k == 0;
         let kind = match c {
-            '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}' | '\u{feff}' if !bom => {
+            '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}' | '\u{feff}' => {
                 Some("zero-width character")
             }
             // Embeddings, overrides and isolates reorder what a reader sees.
@@ -4301,6 +4322,35 @@ mod tests {
     fn skips_frontmatter_and_compound_final_items() {
         assert!(lint("---\ntags: \"A, B\"\n---\nFine text.").is_empty());
         assert!(rules("Read the draft, the notes, and the facts or figures.").is_empty());
+    }
+
+    #[test]
+    fn a_byte_order_mark_does_not_hide_a_block_on_line_1() {
+        for text in [
+            "\u{feff}---\ntags: \"A, B\"\n---\nFine text.\n",
+            "\u{feff}---\r\ntags: \"A, B\"\r\n---\r\nFine text.\r\n",
+            "\u{feff}```\nThe color is red.\n```\n",
+        ] {
+            assert_eq!(lint(text), [], "{text:?}");
+        }
+        assert_eq!(rules("\u{feff}---\nThe color is red.\n"), ["us-spelling"]);
+    }
+
+    #[test]
+    fn columns_on_line_1_count_the_byte_order_mark() {
+        let found = lint("\u{feff}The color is red.\nThe flavor is sweet.\n");
+        let columns: Vec<_> = found
+            .iter()
+            .map(|f| (f.line, f.column, f.fix.as_ref().map(|fix| fix.column)))
+            .collect();
+        assert_eq!(columns, [(1, 6, Some(6)), (2, 5, Some(5))]);
+        // Only the first mark is the file's; a second is hidden text.
+        let second = lint("\u{feff}\u{feff}Fine text.\n");
+        assert_eq!(
+            second.iter().map(|f| f.column).collect::<Vec<_>>(),
+            [2],
+            "{second:?}"
+        );
     }
 
     #[test]

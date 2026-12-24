@@ -171,3 +171,9 @@ fn counts_sentences_ending_before_closing_quotes_or_brackets() {
         1
     );
 }
+
+#[test]
+fn frontmatter_after_a_byte_order_mark_is_not_measured() {
+    let m = ProseMetrics::measure("\u{feff}---\ntitle: Annual report\n---\nFine text.\n");
+    assert_eq!(m.words, 2);
+}

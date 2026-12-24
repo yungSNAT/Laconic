@@ -14,6 +14,7 @@ use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
 
+use crate::lint::RuleId;
 use crate::settings::{self, Settings};
 
 /// Windows caps a command line at 32,767 characters, so `lint` runs on batches of files whose
@@ -48,6 +49,15 @@ pub fn from_env() -> ExitCode {
 /// Runs the Action's lint step for `files` (`LACONIC_FILES`) and `args` (`LACONIC_ARGS`),
 /// writing its output to `out`, and returns the exit status.
 pub fn run(files: &str, args: &str, exe: &Path, out: &mut impl Write) -> u8 {
+    run_with(files, args, out, |a, b| lint(exe, a, b))
+}
+
+fn run_with(
+    files: &str,
+    args: &str,
+    out: &mut impl Write,
+    mut invoke: impl FnMut(&[&str], &[String]) -> Result<(u8, String), String>,
+) -> u8 {
     let mut files = match listed(files) {
         Ok(files) => files,
         Err(message) => return fail(out, &message),
@@ -105,19 +115,22 @@ pub fn run(files: &str, args: &str, exe: &Path, out: &mut impl Write) -> u8 {
             file.insert_str(0, "./");
         }
     }
+    let settings = lint_settings(&args);
     let mut totals = Totals::default();
     let (mut start, mut size) = (0, 0);
     for (index, file) in files.iter().enumerate() {
         let units = file.encode_utf16().count() + 3;
         if index > start && size + units > BATCH_LIMIT {
-            if let Err(message) = totals.call(exe, &args, &files[start..index], out) {
+            if let Err(message) =
+                totals.call(&args, &files[start..index], &settings, out, &mut invoke)
+            {
                 return fail(out, &format!("::error::{message}"));
             }
             (start, size) = (index, 0);
         }
         size += units;
     }
-    if let Err(message) = totals.call(exe, &args, &files[start..], out) {
+    if let Err(message) = totals.call(&args, &files[start..], &settings, out, &mut invoke) {
         return fail(out, &format!("::error::{message}"));
     }
     let Totals {
@@ -127,15 +140,13 @@ pub fn run(files: &str, args: &str, exe: &Path, out: &mut impl Write) -> u8 {
     } = totals;
     // --max-findings applies to each call, so when every call passed without --warn, the
     // failing findings of all the calls are judged against it here.
-    if !warn && calls > 1 && status == 0 && failing > 0 {
-        let max = max_findings(&args);
-        if failing > max {
-            let _ = writeln!(
-                out,
-                "::error::{failing} failing findings across all the files, more than --max-findings allows ({max})"
-            );
-            status = 1;
-        }
+    let max = settings.max_findings;
+    if !warn && calls > 1 && status == 0 && failing > max {
+        let _ = writeln!(
+            out,
+            "::error::{failing} failing findings across all the files, more than --max-findings allows ({max})"
+        );
+        status = 1;
     }
     status
 }
@@ -152,13 +163,20 @@ struct Totals {
 impl Totals {
     fn call(
         &mut self,
-        exe: &Path,
         args: &[&str],
         batch: &[String],
+        settings: &Settings,
         out: &mut impl Write,
+        invoke: &mut impl FnMut(&[&str], &[String]) -> Result<(u8, String), String>,
     ) -> Result<(), String> {
-        let (code, text) = lint(exe, args, batch)?;
-        self.failing += annotate(&text, out);
+        let (code, text) = invoke(args, batch)?;
+        // `args` may name files too.
+        let files = batch
+            .iter()
+            .map(String::as_str)
+            .chain(args.iter().copied())
+            .collect();
+        self.failing += annotate(&text, &files, settings, out);
         self.status = self.status.max(code);
         self.calls += 1;
         Ok(())
@@ -246,9 +264,15 @@ fn exit_code(code: Option<i32>, signal: Option<i32>) -> u8 {
     }
 }
 
-/// Prints each line of lint's output, and an annotation for each finding in it. Returns the
-/// number of failing findings.
-pub fn annotate(text: &str, out: &mut impl Write) -> usize {
+/// Prints each line of lint's output, and an annotation for each finding in `files`. Returns the
+/// number of failing findings. `settings` decide which those are, as a message may quote
+/// '(advisory)' from the linted text.
+pub fn annotate(
+    text: &str,
+    files: &HashSet<&str>,
+    settings: &Settings,
+    out: &mut impl Write,
+) -> usize {
     let mut failing = 0;
     for line in text
         .split('\n')
@@ -257,11 +281,11 @@ pub fn annotate(text: &str, out: &mut impl Write) -> usize {
     {
         // Filename and message text must not be interpreted as workflow commands.
         let _ = writeln!(out, "laconic-check: {line}");
-        let Some(finding) = Finding::parse(line) else {
+        let Some(finding) = Finding::parse(line, files) else {
             continue;
         };
         let level =
-            if !finding.rule.starts_with("project/") && finding.message.contains("(advisory)") {
+            if RuleId::named(finding.rule).is_some_and(|id| settings.is_advisory(&id.into())) {
                 "warning"
             } else {
                 failing += 1;
@@ -290,11 +314,12 @@ struct Finding<'a> {
 }
 
 impl<'a> Finding<'a> {
-    /// The file name is as long as it can be, so a message holding `:1:2: rule:` stays in the
-    /// message; `rule` is a built-in slug or `project/<id>`.
-    fn parse(line: &'a str) -> Option<Finding<'a>> {
+    /// The file is the longest of `files` that fits. Both a file name and a message, which may
+    /// quote the linted text, can hold `:1:2: rule:`, so the line alone does not show where the
+    /// name ends. `rule` is a built-in slug or `project/<id>`.
+    fn parse(line: &'a str, files: &HashSet<&str>) -> Option<Finding<'a>> {
         line.match_indices(':').rev().find_map(|(at, _)| {
-            if at == 0 {
+            if !files.contains(&line[..at]) {
                 return None;
             }
             let (number, rest) = digits(&line[at + 1..])?;
@@ -344,18 +369,20 @@ fn property(text: &str) -> String {
     message(text).replace(',', "%2C").replace(':', "%3A")
 }
 
-/// The `--max-findings` that `lint` applies: the last one before any `--` in `args`, else the
-/// last in the project file (`--config`'s, or `.laconic-check` in this directory), else 0.
-/// The calls already rejected a bad option, value or project file, so these are well formed.
-fn max_findings(args: &[&str]) -> usize {
-    let (mut max, mut config) = (None, None);
+/// The settings that decide which of `lint`'s findings fail: those of the project file
+/// (`--config`'s, or the one in this directory), under the last `--max-findings` and `--profile`
+/// before any `--` in `args`. `lint` itself rejects a bad option, value or project file, and
+/// then reports no findings, so one is passed over here.
+fn lint_settings(args: &[&str]) -> Settings {
+    let (mut max, mut config, mut profile) = (None, None, None);
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match *arg {
             "--" => break,
             "--max-findings" => max = rest.next().copied(),
             "--config" => config = rest.next().copied(),
-            "--disable" | "--only" | "--profile" | "--format" => {
+            "--profile" => profile = rest.next().copied(),
+            "--disable" | "--only" | "--format" => {
                 rest.next();
             }
             _ => {
@@ -363,21 +390,28 @@ fn max_findings(args: &[&str]) -> usize {
                     max = Some(value);
                 } else if let Some(value) = arg.strip_prefix("--config=") {
                     config = Some(value);
+                } else if let Some(value) = arg.strip_prefix("--profile=") {
+                    profile = Some(value);
                 }
             }
         }
-    }
-    // A count too large to hold is beyond any count of findings.
-    if let Some(value) = max.filter(|value| !value.is_empty()) {
-        return settings::count(value).unwrap_or(usize::MAX);
     }
     let path = config
         .filter(|path| !path.is_empty())
         .map(str::to_owned)
         .or_else(|| settings::find_in(Path::new(".")).map(|p| p.to_string_lossy().into_owned()));
-    path.as_deref()
+    let mut settings = path
+        .as_deref()
         .and_then(|path| Settings::read(path).ok())
-        .map_or(0, |settings| settings.max_findings)
+        .unwrap_or_default();
+    if let Some(value) = max.filter(|value| !value.is_empty()) {
+        // A count too large to hold is beyond any count of findings.
+        settings.max_findings = settings::count(value).unwrap_or(usize::MAX);
+    }
+    if let Some(profile) = profile.and_then(|name| settings::profile(name).ok()) {
+        settings.profile = Some(profile);
+    }
+    settings
 }
 
 #[cfg(test)]
@@ -386,7 +420,11 @@ mod tests {
 
     #[test]
     fn parses_a_finding_with_the_longest_file_name() {
-        let found = Finding::parse("a:1:2: x: b:3:4: color-rule: say 'colour'").unwrap();
+        let found = Finding::parse(
+            "a:1:2: x: b:3:4: color-rule: say 'colour'",
+            &HashSet::from(["a", "a:1:2: x: b"]),
+        )
+        .unwrap();
         assert_eq!(
             (
                 found.file,
@@ -396,6 +434,28 @@ mod tests {
                 found.message
             ),
             ("a:1:2: x: b", "3", "4", "color-rule", "say 'colour'")
+        );
+    }
+
+    #[test]
+    fn a_message_that_quotes_a_finding_stays_a_message() {
+        let mut out = Vec::new();
+        let line = "docs/a.md:1:4: broken-anchor: '#a:3:4: bad: hmm' matches no heading or id in this file";
+        assert_eq!(
+            annotate(
+                line,
+                &HashSet::from(["docs/a.md"]),
+                &Settings::default(),
+                &mut out
+            ),
+            1
+        );
+        let text = String::from_utf8(out).unwrap();
+        assert!(
+            text.contains(
+                "\n::error file=docs/a.md,line=1,col=4,title=laconic-check broken-anchor::'#a:3:4: bad: hmm'"
+            ),
+            "{text}"
         );
     }
 
@@ -414,14 +474,22 @@ mod tests {
             "a.md:1:2:rule: text",
             "a.md:1:2: : text",
             "a.md: unreadable",
+            "b.md:1:2: rule: text",
         ] {
-            assert!(Finding::parse(line).is_none(), "{line:?}");
+            assert!(
+                Finding::parse(line, &HashSet::from(["a.md"])).is_none(),
+                "{line:?}"
+            );
         }
     }
 
     #[test]
     fn project_rule_lines_parse_and_count_as_failing() {
-        let parsed = Finding::parse("a.md:1:2: project/no-pass-2: text (advisory)").unwrap();
+        let parsed = Finding::parse(
+            "a.md:1:2: project/no-pass-2: text (advisory)",
+            &HashSet::from(["a.md"]),
+        )
+        .unwrap();
         assert_eq!(parsed.file, "a.md");
         assert_eq!(parsed.line, "1");
         assert_eq!(parsed.column, "2");
@@ -430,7 +498,9 @@ mod tests {
 
         let mut out = Vec::new();
         let failing = annotate(
-            "a.md:1:2: project/plain: 'utilise' (advisory)\r\nb.md:2:3: passive-voice: msg (advisory)\r\n",
+            "a.md:1:2: project/plain: 'utilise' (advisory)\r\nb.md:2:3: stacked-hedge: msg (advisory)\r\n",
+            &HashSet::from(["a.md", "b.md"]),
+            &Settings::default(),
             &mut out,
         );
         assert_eq!(failing, 1);
@@ -439,8 +509,31 @@ mod tests {
             "::error file=a.md,line=1,col=2,title=laconic-check project/plain::'utilise' (advisory)"
         ));
         assert!(text.contains(
-            "::warning file=b.md,line=2,col=3,title=laconic-check passive-voice::msg (advisory)"
+            "::warning file=b.md,line=2,col=3,title=laconic-check stacked-hedge::msg (advisory)"
         ));
+    }
+
+    #[test]
+    fn a_quoted_advisory_tag_does_not_excuse_a_failing_finding() {
+        let mut out = Vec::new();
+        let line =
+            "a.md:1:4: broken-anchor: '#foo(advisory)' matches no heading or id in this file";
+        assert_eq!(
+            annotate(
+                line,
+                &HashSet::from(["a.md"]),
+                &Settings::default(),
+                &mut out
+            ),
+            1
+        );
+        let text = String::from_utf8(out).unwrap();
+        assert!(
+            text.contains(
+                "\n::error file=a.md,line=1,col=4,title=laconic-check broken-anchor::'#foo(advisory)'"
+            ),
+            "{text}"
+        );
     }
 
     #[test]
@@ -505,6 +598,7 @@ mod tests {
 
     #[test]
     fn the_last_max_findings_before_a_double_dash_counts() {
+        let max = |args: &[&str]| lint_settings(args).max_findings;
         let args = [
             "--max-findings",
             "9",
@@ -514,19 +608,42 @@ mod tests {
             "--max-findings",
             "1",
         ];
-        assert_eq!(max_findings(&args), 2);
-        assert_eq!(max_findings(&["--max-findings=3", "--max-findings=007"]), 7);
+        assert_eq!(max(&args), 2);
+        assert_eq!(max(&["--max-findings=3", "--max-findings=007"]), 7);
         // Other options and operands leave the count alone.
-        assert_eq!(max_findings(&["--max-findings=5", "--warn", "a.md"]), 5);
+        assert_eq!(max(&["--max-findings=5", "--warn", "a.md"]), 5);
         // An option's value is not an option, as in lint.
-        assert_eq!(
-            max_findings(&["--only", "--max-findings", "--max-findings", "4"]),
-            4
-        );
-        assert_eq!(
-            max_findings(&["--max-findings=99999999999999999999999"]),
-            usize::MAX
-        );
+        assert_eq!(max(&["--only", "--max-findings", "--max-findings", "4"]), 4);
+        assert_eq!(max(&["--max-findings=99999999999999999999999"]), usize::MAX);
+    }
+
+    #[test]
+    fn the_active_profile_decides_which_findings_are_advisory() {
+        let file = env::temp_dir().join(format!("laconic-action-{}.cfg", std::process::id()));
+        std::fs::write(&file, "profile = chat\nmax-findings = 3\n").unwrap();
+        let path_str = file.to_str().unwrap();
+        let config = format!("--config={path_str}");
+        let line = "a.md:1:4: bold-label: text";
+        for (args, failing) in [
+            (&[][..], 0),
+            (&["--profile", "chat"], 1),
+            (&["--profile=chat"], 1),
+            (&["--profile=chat", "--profile", "docs"], 0),
+            (&["--", "--profile=chat"], 0),
+            (&["--config", path_str], 1),
+            (&[&config], 1),
+            (&[&config, "--profile=docs"], 0),
+        ] {
+            let settings = lint_settings(args);
+            assert_eq!(
+                annotate(line, &HashSet::from(["a.md"]), &settings, &mut Vec::new()),
+                failing,
+                "{args:?}"
+            );
+        }
+        assert_eq!(lint_settings(&["--config", path_str]).max_findings, 3);
+        assert_eq!(lint_settings(&[&config]).max_findings, 3);
+        std::fs::remove_file(&file).unwrap();
     }
 
     #[test]
@@ -549,5 +666,31 @@ mod tests {
     #[test]
     fn a_list_names_each_file_once() {
         assert_eq!(listed("a.md\n\nb.md\na.md\n").unwrap(), ["a.md", "b.md"]);
+    }
+
+    #[test]
+    fn batches_follow_the_exact_limit_and_single_calls_skip_cross_call_check() {
+        let sizes = |list: &str| {
+            let mut batches = Vec::new();
+            let code = run_with(list, "", &mut Vec::new(), |_, batch| {
+                batches.push(batch.len());
+                Ok((0, String::new()))
+            });
+            assert_eq!(code, 0);
+            batches
+        };
+        assert_eq!(sizes(&"a".repeat(BATCH_LIMIT)), [1]);
+        let exact = format!("{}\nbbbb\n", "a".repeat(BATCH_LIMIT - 10));
+        assert_eq!(sizes(&exact), [2]);
+        let over = format!("{}\nbbbbb\n", "a".repeat(BATCH_LIMIT - 10));
+        assert_eq!(sizes(&over), [1, 1]);
+
+        let mut out = Vec::new();
+        let code = run_with("a.md", "--max-findings 0", &mut out, |_, _| {
+            Ok((0, "a.md:1:1: us-spelling: color\n".into()))
+        });
+        assert_eq!(code, 0);
+        let text = String::from_utf8(out).unwrap();
+        assert!(!text.contains("across all the files"), "{text}");
     }
 }

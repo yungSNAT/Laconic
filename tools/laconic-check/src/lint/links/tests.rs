@@ -76,6 +76,12 @@ fn headings_in_code_and_frontmatter_are_not_anchors() {
 }
 
 #[test]
+fn a_byte_order_mark_hides_neither_a_heading_nor_frontmatter() {
+    assert!(anchors("\u{feff}# Title\n").contains("title"));
+    assert!(anchors("\u{feff}---\n# Hidden\n---\n").is_empty());
+}
+
+#[test]
 fn a_reference_link_needs_a_definition() {
     let text = "Read [the guide][guide], [the notes][Missing Notes] and [Setup][].\n\nA [shortcut] and a footnote[^1] pass.\n\n[GUIDE]: docs/guide.md\n[setup]: <docs/set up.md>\n";
     assert_eq!(

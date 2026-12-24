@@ -750,3 +750,54 @@ fn sample_counts_every_kept_finding_of_every_rule() {
         assert_eq!(profiled, found, "{args:?}");
     }
 }
+
+#[test]
+fn broken_pipe_does_not_panic_and_keeps_exit_status() {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+
+    let many = "The color is red.\n".repeat(20_000);
+    let dir = folder("broken-pipe", &[("many.md", &many)]);
+    for (args, expected_code, expected_err) in [
+        (&["many.md"][..], 1, None),
+        (&["--warn", "many.md"], 0, None),
+        (&["--json", "many.md"], 1, None),
+        (&["--warn", "many.md", "missing.md"], 2, Some("missing.md")),
+    ] {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
+            .current_dir(&dir)
+            .arg("lint")
+            .args(args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdout = child.stdout.take().unwrap();
+        let mut buf = [0u8; 64];
+        assert!(stdout.read(&mut buf).unwrap() > 0, "{args:?}");
+        drop(stdout);
+        let mut stderr = String::new();
+        child
+            .stderr
+            .take()
+            .unwrap()
+            .read_to_string(&mut stderr)
+            .unwrap();
+        let code = child.wait().unwrap().code().unwrap();
+        assert_eq!(code, expected_code, "{args:?}: stderr={stderr}");
+        assert!(!stderr.contains("panicked"), "{args:?}: stderr={stderr}");
+        match expected_err {
+            Some(needle) => assert!(stderr.contains(needle), "{args:?}: stderr={stderr}"),
+            None => assert!(stderr.is_empty(), "{args:?}: stderr={stderr}"),
+        }
+    }
+}
+
+#[test]
+fn bom_disable_directive_reports_no_fix() {
+    let no_fix =
+        laconic_check::lint::lint("\u{feff}<!-- laconic-check-disable-next-line -->\nFine text.\n");
+    assert_eq!(no_fix.len(), 1, "{no_fix:?}");
+    assert_eq!((no_fix[0].line, no_fix[0].column), (1, 2));
+    assert!(no_fix[0].fix.is_none());
+}

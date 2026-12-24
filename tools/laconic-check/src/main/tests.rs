@@ -111,3 +111,29 @@ fn a_commit_message_keeps_what_git_keeps_on_the_same_lines() {
     );
     assert_eq!(commit_message("one\r\n#two\r\n"), "one\n\n");
 }
+
+#[test]
+fn write_line_stops_on_broken_pipe_and_reports_other_errors() {
+    struct Fail(io::ErrorKind);
+    impl Write for Fail {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::Error::from(self.0))
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut buf = Vec::new();
+    assert!(write_line(&mut buf, format_args!("ok {}", 1)).unwrap());
+    assert_eq!(buf, b"ok 1\n");
+    assert!(!write_line(&mut Fail(io::ErrorKind::BrokenPipe), format_args!("drop")).unwrap());
+    assert_eq!(
+        write_line(
+            &mut Fail(io::ErrorKind::PermissionDenied),
+            format_args!("fail")
+        )
+        .unwrap_err()
+        .kind(),
+        io::ErrorKind::PermissionDenied
+    );
+}

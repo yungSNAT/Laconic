@@ -71,6 +71,10 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
+### `laconic-check`: fixed
+
+- `lint` reads the frontmatter, heading or code fence on line 1 of a file that opens with a byte order mark. It linted that frontmatter as prose, so a correct file failed, and `--metrics` counted its words.
+
 ## [laconic-check 0.15.0] - 2026-12-22
 
 ### `laconic-check`: fixed

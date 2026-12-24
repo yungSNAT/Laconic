@@ -129,9 +129,9 @@ jobs:
           # edit to its words, choosing it must lint the text again.
           variant edited '/^    runPreserve();$/a \
               const box = byId("lint-text"); \
-              const [first, , last] = document.querySelectorAll("#lint-findings button"); \
+              const [first, , third] = document.querySelectorAll("#lint-findings button"); \
               box.value = box.value.replace("analyzed", "went through"); \
-              last.click(); \
+              third.click(); \
               document.title = box.value.slice(box.selectionStart, box.selectionEnd); \
               first.click();'
           # Choosing a finding far down the text and the list must scroll the box to its words
@@ -156,9 +156,11 @@ jobs:
           # On a narrow page, no box or finding may be wider than the page.
           variant narrow '/^    runPreserve();$/a \
               document.body.style.width = "12rem"; \
+              byId("lint-text").value = "https://example.com/" + "a".repeat(200); \
               byId("original").value = "https://example.com/" + "a".repeat(200); \
+              runLint(); \
               runPreserve(); \
-              document.title = document.querySelector("main").scrollWidth > document.querySelector("main").clientWidth ? "too wide" : "fits";'
+              document.title = (document.documentElement.scrollWidth > document.documentElement.clientWidth || document.querySelector("main").scrollWidth > document.querySelector("main").clientWidth) ? "too wide" : "fits";'
           cp "$RUNNER_TEMP/template.html" web/index.html
           expect "$RUNNER_TEMP/restart.html" \
             '<title>new instance</title>' \

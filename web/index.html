@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://raw.githubusercontent.com/yungSNAT/Laconic/main/.claude-plugin/icon.png">
 <meta property="og:image:alt" content="Pixel-art helmet with a red crest">
 <!-- The policy allows images written in the page, for this icon, and none from any address. -->
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M0 0h16v16H0z'/><path fill='%23990024' d='M5 1h6v1h2v1h1v3H2V3h1V2h2z'/><path fill='%23E5E4E2' d='M5 5h6v1h1v5h-1v2h-1v1H9V9h2V8H8v1H7V8H5v1h2v5H6v-1H5v-2H4V6h1z'/></svg>">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%3E%3Cpath%20d='M0%200h16v16H0z'/%3E%3Cpath%20fill='%23990024'%20d='M5%201h6v1h2v1h1v3H2V3h1V2h2z'/%3E%3Cpath%20fill='%23E5E4E2'%20d='M5%205h6v1h1v5h-1v2h-1v1H9V9h2V8H8v1H7V8H5v1h2v5H6v-1H5v-2H4V6h1z'/%3E%3C/svg%3E">
 <style>
 :root { color-scheme: dark; }
 body { margin: 0 auto; max-width: 60rem; padding: 1.5rem; background: #000000; color: #E5E4E2; font: 1rem/1.5 system-ui, sans-serif; }
@@ -30,7 +30,7 @@ a:focus-visible, textarea:focus-visible, button:focus-visible, input:focus-visib
 .status.fail { background: #990024; }
 ol, ul { padding-left: 1.5rem; }
 li { margin: 0.25rem 0; overflow-wrap: anywhere; }
-li button { margin: 0; padding: 0; background: #000000; border: 0; text-decoration: underline; }
+li button { margin: 0; padding: 0; background: #000000; border: 0; text-decoration: underline; text-align: left; }
 li button:hover { background: #2A2727; }
 textarea::selection { background: #FFD32A; color: #000000; }
 .rule { color: #FFD32A; font-family: ui-monospace, monospace; }
@@ -64,10 +64,10 @@ textarea::selection { background: #FFD32A; color: #000000; }
 <label><input type="checkbox" id="strict"> Strict: fail on an added item too</label>
 </p>
 <button type="button" id="preserve-run" disabled>Check the edit</button>
-<div aria-live="polite" aria-labelledby="preserve-heading">
+<div aria-live="polite">
 <p id="preserve-status"></p>
-<ul id="preserve-lines"></ul>
 </div>
+<ul id="preserve-lines"></ul>
 </main>
 
 <script>
@@ -95,7 +95,7 @@ function call(texts, run) {
 // fresh checker before the next check runs.
 function guarded(statusId, listId, check) {
   try {
-    check();
+    return check();
   } catch (error) {
     byId(listId).replaceChildren();
     show(statusId, false, "The checker stopped on this text: " + error.message);
@@ -104,6 +104,7 @@ function guarded(statusId, listId, check) {
     } catch (restart) {
       show(statusId, false, "The checker stopped and could not restart: " + restart.message + ". Reload the page.");
     }
+    return false;
   }
 }
 
@@ -145,8 +146,9 @@ function span(text, finding) {
   const start = lines.join("\n").length;
   const rest = text.slice(start);
   const quoted = /'(.+?)'(?![\p{L}\p{N}])/u.exec(finding.message)?.[1];
+  const fold = (s) => s.replace(/\u2019/g, "'").toLowerCase();
   const there = rest.slice(0, quoted?.length).replace(/\s/g, " ");
-  const words = quoted && there.toLowerCase() === quoted.toLowerCase()
+  const words = quoted && there.length === quoted.length && fold(there) === fold(quoted)
     ? quoted
     : /^(?:["“][^"“”]*["”]|[^\S\n]+|(?:\p{L}\.){2,}|[\p{L}\p{N}](?:['’-]?[\p{L}\p{M}\p{N}])*|[^])?/u.exec(rest)[0];
   return [start, start + words.length];
@@ -163,12 +165,17 @@ function choose(linted, finding) {
   } else if (box.value.endsWith(linted.slice(start))) {
     box.setSelectionRange(start + moved, end + moved);
   } else {
-    guarded("lint-status", "lint-findings", lint);
-    byId("lint-status").prepend("The text has changed, so it was linted again. ");
+    if (guarded("lint-status", "lint-findings", lint)) {
+      byId("lint-status").prepend("The text has changed, so it was linted again. ");
+    }
+    box.focus();
+    box.scrollIntoView({ block: "nearest" });
+    return;
   }
   box.focus();
   // Not every browser scrolls the box to its selection: a copy that ends there gives the height.
   const copy = box.cloneNode();
+  copy.removeAttribute("id");
   copy.value = box.value.slice(0, box.selectionEnd);
   copy.style.height = copy.style.minHeight = "0";
   box.after(copy);
@@ -182,9 +189,15 @@ function lint() {
   const text = byId("lint-text").value;
   const list = byId("lint-findings");
   list.replaceChildren();
-  if (!text.trim()) return show("lint-status", null, "There is no text to lint.");
+  if (!text.trim()) {
+    show("lint-status", null, "There is no text to lint.");
+    return false;
+  }
   const report = call([text], () => wasm.lint());
-  if (report.error) return show("lint-status", false, report.error);
+  if (report.error) {
+    show("lint-status", false, report.error);
+    return false;
+  }
   // The checker keeps each line's findings in rule order; a reader goes from left to right.
   report.findings.sort((a, b) => a.line - b.line || a.column - b.column);
   for (const f of report.findings) {
@@ -192,6 +205,7 @@ function lint() {
   }
   const n = report.findings.length;
   show("lint-status", n === 0, n === 0 ? "No findings." : n + (n === 1 ? " finding" : " findings"));
+  return true;
 }
 
 function preserve() {

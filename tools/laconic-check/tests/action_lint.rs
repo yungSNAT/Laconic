@@ -472,6 +472,33 @@ fn warn_as_option_value_or_operand_still_enforces_max_findings() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Files named in `LACONIC_ARGS` are annotated too, and a link target that looks like an advisory
+/// finding neither moves nor excuses the finding that quotes it.
+#[test]
+fn a_quoted_finding_changes_no_annotation() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("action-quoted-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in ["a.md", "b.md"] {
+        std::fs::write(
+            dir.join(name),
+            "[x](<#a:3:4: stacked-hedge: hmm (advisory)>)\n",
+        )
+        .unwrap();
+    }
+    let (stdout, code) = run_action(&dir, "a.md", "--only broken-anchor -- b.md");
+    assert_eq!(code, 1, "{stdout}");
+    let annotations: Vec<_> = stdout.lines().filter(|l| l.starts_with("::")).collect();
+    let expected = ["b.md", "a.md"].map(|file| {
+        format!(
+            "::error file={file},line=1,col=6,title=laconic-check broken-anchor::'#a:3:4: stacked-hedge: hmm (advisory)' matches no heading or id in this file"
+        )
+    });
+    assert_eq!(annotations, expected);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn crlf_inputs_and_multi_batch_project_rules_work() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))

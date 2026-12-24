@@ -161,7 +161,13 @@ impl Totals {
         out: &mut impl Write,
     ) -> Result<(), String> {
         let (code, text) = lint(exe, args, batch)?;
-        self.failing += annotate(&text, settings, out);
+        // `args` may name files too.
+        let files = batch
+            .iter()
+            .map(String::as_str)
+            .chain(args.iter().copied())
+            .collect();
+        self.failing += annotate(&text, &files, settings, out);
         self.status = self.status.max(code);
         self.calls += 1;
         Ok(())
@@ -249,10 +255,15 @@ fn exit_code(code: Option<i32>, signal: Option<i32>) -> u8 {
     }
 }
 
-/// Prints each line of lint's output, and an annotation for each finding in it. Returns the
+/// Prints each line of lint's output, and an annotation for each finding in `files`. Returns the
 /// number of failing findings. `settings` decide which those are, as a message may quote
 /// '(advisory)' from the linted text.
-pub fn annotate(text: &str, settings: &Settings, out: &mut impl Write) -> usize {
+pub fn annotate(
+    text: &str,
+    files: &HashSet<&str>,
+    settings: &Settings,
+    out: &mut impl Write,
+) -> usize {
     let mut failing = 0;
     for line in text
         .split('\n')
@@ -261,7 +272,7 @@ pub fn annotate(text: &str, settings: &Settings, out: &mut impl Write) -> usize 
     {
         // Filename and message text must not be interpreted as workflow commands.
         let _ = writeln!(out, "laconic-check: {line}");
-        let Some(finding) = Finding::parse(line) else {
+        let Some(finding) = Finding::parse(line, files) else {
             continue;
         };
         let level =
@@ -294,11 +305,12 @@ struct Finding<'a> {
 }
 
 impl<'a> Finding<'a> {
-    /// The file name is as long as it can be, so a message holding `:1:2: rule:` stays in the
-    /// message; `rule` is a built-in slug or `project/<id>`.
-    fn parse(line: &'a str) -> Option<Finding<'a>> {
+    /// The file is the longest of `files` that fits. Both a file name and a message, which may
+    /// quote the linted text, can hold `:1:2: rule:`, so the line alone does not show where the
+    /// name ends. `rule` is a built-in slug or `project/<id>`.
+    fn parse(line: &'a str, files: &HashSet<&str>) -> Option<Finding<'a>> {
         line.match_indices(':').rev().find_map(|(at, _)| {
-            if at == 0 {
+            if !files.contains(&line[..at]) {
                 return None;
             }
             let (number, rest) = digits(&line[at + 1..])?;
@@ -399,7 +411,11 @@ mod tests {
 
     #[test]
     fn parses_a_finding_with_the_longest_file_name() {
-        let found = Finding::parse("a:1:2: x: b:3:4: color-rule: say 'colour'").unwrap();
+        let found = Finding::parse(
+            "a:1:2: x: b:3:4: color-rule: say 'colour'",
+            &HashSet::from(["a", "a:1:2: x: b"]),
+        )
+        .unwrap();
         assert_eq!(
             (
                 found.file,
@@ -409,6 +425,28 @@ mod tests {
                 found.message
             ),
             ("a:1:2: x: b", "3", "4", "color-rule", "say 'colour'")
+        );
+    }
+
+    #[test]
+    fn a_message_that_quotes_a_finding_stays_a_message() {
+        let mut out = Vec::new();
+        let line = "docs/a.md:1:4: broken-anchor: '#a:3:4: bad: hmm' matches no heading or id in this file";
+        assert_eq!(
+            annotate(
+                line,
+                &HashSet::from(["docs/a.md"]),
+                &Settings::default(),
+                &mut out
+            ),
+            1
+        );
+        let text = String::from_utf8(out).unwrap();
+        assert!(
+            text.contains(
+                "\n::error file=docs/a.md,line=1,col=4,title=laconic-check broken-anchor::'#a:3:4: bad: hmm'"
+            ),
+            "{text}"
         );
     }
 
@@ -427,14 +465,22 @@ mod tests {
             "a.md:1:2:rule: text",
             "a.md:1:2: : text",
             "a.md: unreadable",
+            "b.md:1:2: rule: text",
         ] {
-            assert!(Finding::parse(line).is_none(), "{line:?}");
+            assert!(
+                Finding::parse(line, &HashSet::from(["a.md"])).is_none(),
+                "{line:?}"
+            );
         }
     }
 
     #[test]
     fn project_rule_lines_parse_and_count_as_failing() {
-        let parsed = Finding::parse("a.md:1:2: project/no-pass-2: text (advisory)").unwrap();
+        let parsed = Finding::parse(
+            "a.md:1:2: project/no-pass-2: text (advisory)",
+            &HashSet::from(["a.md"]),
+        )
+        .unwrap();
         assert_eq!(parsed.file, "a.md");
         assert_eq!(parsed.line, "1");
         assert_eq!(parsed.column, "2");
@@ -444,6 +490,7 @@ mod tests {
         let mut out = Vec::new();
         let failing = annotate(
             "a.md:1:2: project/plain: 'utilise' (advisory)\r\nb.md:2:3: stacked-hedge: msg (advisory)\r\n",
+            &HashSet::from(["a.md", "b.md"]),
             &Settings::default(),
             &mut out,
         );
@@ -462,7 +509,15 @@ mod tests {
         let mut out = Vec::new();
         let line =
             "a.md:1:4: broken-anchor: '#foo(advisory)' matches no heading or id in this file";
-        assert_eq!(annotate(line, &Settings::default(), &mut out), 1);
+        assert_eq!(
+            annotate(
+                line,
+                &HashSet::from(["a.md"]),
+                &Settings::default(),
+                &mut out
+            ),
+            1
+        );
         let text = String::from_utf8(out).unwrap();
         assert!(
             text.contains(
@@ -570,7 +625,7 @@ mod tests {
         ] {
             let settings = lint_settings(args);
             assert_eq!(
-                annotate(line, &settings, &mut Vec::new()),
+                annotate(line, &HashSet::from(["a.md"]), &settings, &mut Vec::new()),
                 failing,
                 "{args:?}"
             );

@@ -657,12 +657,15 @@ impl<'a> Extracted<'a> {
         }
     }
 
-    pub(crate) fn effective_meaning_count(&self, idx: usize, word: &str) -> usize {
-        let count = self.meaning_counts[idx];
+    pub(crate) fn raw_meaning_count(&self, idx: usize) -> usize {
+        self.meaning_counts[idx]
+    }
+
+    pub(crate) fn not_modal_count(&self, word: &str) -> usize {
         if matches!(word, "may" | "will") {
-            count.saturating_sub(self.not_modal(word))
+            self.not_modal(word)
         } else {
-            count
+            0
         }
     }
 
@@ -1546,7 +1549,37 @@ pub(crate) fn split_code_with_meta(text: &str) -> (Vec<String>, Vec<(usize, usiz
 }
 
 pub(crate) fn split_code_has_unmatched(text: &str) -> bool {
-    split_code_with_meta(text).2
+    let bytes = text.as_bytes();
+    let Some(first) = text.find('`') else {
+        return false;
+    };
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    let mut by_len: HashMap<usize, VecDeque<usize>> = HashMap::new();
+    let mut i = first;
+    while let Some(rel) = text[i..].find('`') {
+        let start = i + rel;
+        let len = bytes[start..].iter().take_while(|&&b| b == b'`').count();
+        runs.push((start, len));
+        by_len.entry(len).or_default().push_back(start);
+        i = start + len;
+    }
+    let mut cursor = 0;
+    for (start, len) in runs {
+        if start < cursor {
+            continue;
+        }
+        let close = by_len.get_mut(&len).and_then(|positions| {
+            while positions.front().is_some_and(|&p| p <= start) {
+                positions.pop_front();
+            }
+            positions.pop_front()
+        });
+        match close {
+            Some(end) => cursor = end + len,
+            None => return true,
+        }
+    }
+    false
 }
 
 fn split_code(text: &str) -> (Vec<String>, String) {
@@ -2925,6 +2958,7 @@ Priya said.",
 
     #[test]
     fn dash_ranges_and_meaning_counts_cover_dense_boundaries() {
+        assert!(MEANING_PHRASES.iter().all(|p| p.split(' ').count() == 2));
         assert_eq!(
             dash_ranges("45-60 10\u{2013}20 2026-11-14 a-b plain"),
             "45 to 60 10 to 20 2026-11-14 a-b plain"

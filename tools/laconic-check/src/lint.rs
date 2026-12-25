@@ -2863,20 +2863,12 @@ fn clause_dashes(chars: &[char]) -> Vec<usize> {
     if chars.iter().find(|c| !c.is_whitespace()) == Some(&'|') {
         return Vec::new();
     }
-    let word_before = |i: usize| {
-        chars[..i]
-            .iter()
-            .rev()
-            .find(|c| !c.is_whitespace())
-            .is_some_and(|&c| c.is_alphanumeric() || matches!(c, ')' | '\'' | '\u{2019}' | '%'))
-    };
-    let word_after = |i: usize| {
-        chars[i..]
-            .iter()
-            .find(|c| !c.is_whitespace())
-            .is_some_and(|&c| c.is_alphanumeric() || matches!(c, '(' | '\'' | '\u{2018}' | '$'))
-    };
+    let is_word_before =
+        |c: char| c.is_alphanumeric() || matches!(c, ')' | '\'' | '\u{2019}' | '%');
+    let is_word_after = |c: char| c.is_alphanumeric() || matches!(c, '(' | '\'' | '\u{2018}' | '$');
     let mut found = Vec::new();
+    let mut prev_non_ws = None;
+    let mut next_non_ws = 0;
     let mut i = 0;
     while i < chars.len() {
         let width = if chars[i..].starts_with(&['-', '-']) {
@@ -2885,22 +2877,150 @@ fn clause_dashes(chars: &[char]) -> Vec<usize> {
             1
         };
         let dash = match chars[i] {
-            '\u{2014}' => word_before(i),
+            '\u{2014}' => prev_non_ws.is_some_and(is_word_before),
             '\u{2013}' | '-' => {
-                i > 0
+                let after_idx = i + width;
+                let spaced = i > 0
                     && chars[i - 1].is_whitespace()
-                    && chars.get(i + width).is_some_and(|c| c.is_whitespace())
-                    && word_before(i)
-                    && word_after(i + width)
+                    && chars.get(after_idx).is_some_and(|c| c.is_whitespace());
+                if spaced {
+                    let from = next_non_ws.max(after_idx);
+                    next_non_ws = chars[from..]
+                        .iter()
+                        .position(|c| !c.is_whitespace())
+                        .map_or(chars.len(), |off| from + off);
+                }
+                spaced
+                    && prev_non_ws.is_some_and(is_word_before)
+                    && chars.get(next_non_ws).copied().is_some_and(is_word_after)
             }
             _ => false,
         };
         if dash {
             found.push(i);
         }
+        if !chars[i].is_whitespace() {
+            prev_non_ws = Some(chars[i]);
+        }
         i += width;
     }
     found
+}
+
+/// Exclusive `(char_end, byte_end)` offsets of each sentence ending in `plain`.
+/// `plain` maps `masked` one char per char with identical whitespace semantics.
+fn sentence_ends_in_plain(plain: &str) -> Vec<(usize, usize)> {
+    let mut ends = Vec::new();
+    let mut iter = plain.char_indices().peekable();
+    let mut char_idx = 0;
+    while let Some((byte_idx, c)) = iter.next() {
+        char_idx += 1;
+        if matches!(c, '.' | '!' | '?') && iter.peek().is_none_or(|&(_, next)| next.is_whitespace())
+        {
+            ends.push((char_idx, byte_idx + c.len_utf8()));
+        }
+    }
+    ends
+}
+
+/// Advances `sent_idx` to the sentence containing `col` given exclusive `(char_end, byte_end)`
+/// endings.
+fn sentence_at(ends: &[(usize, usize)], col: usize, sent_idx: &mut usize) -> usize {
+    *sent_idx += ends[*sent_idx..].partition_point(|&(end, _)| end <= col);
+    *sent_idx
+}
+
+fn check_clause_dashes(
+    masked: &[char],
+    ends: &[(usize, usize)],
+    line: usize,
+    findings: &mut Vec<Finding>,
+) {
+    // A pair of dashes around one aside is one device; dashes count once per sentence.
+    let mut first_start = None;
+    let mut sent_idx = 0;
+    for at in clause_dashes(masked) {
+        let idx = sentence_at(ends, at, &mut sent_idx);
+        let start = idx.checked_sub(1).map_or(0, |i| ends[i].0);
+        match first_start {
+            None => first_start = Some(start),
+            Some(first) if first != start => {
+                findings.push(Finding {
+                    line,
+                    column: at + 1,
+                    rule: RuleId::ClauseDashes.into(),
+                    message: "clause dashes in 2 or more sentences of one paragraph (advisory); use a comma, colon or full stop where one reads as well".into(),
+                    fix: None,
+                });
+                break;
+            }
+            Some(_) => {}
+        }
+    }
+}
+
+fn check_ai_vocabulary(
+    masked: &[char],
+    plain: &str,
+    ends: &[(usize, usize)],
+    line: usize,
+    findings: &mut Vec<Finding>,
+) {
+    for &(phrase, next, literal) in AI_VOCABULARY {
+        let (mut counted, mut column) = (0, 0);
+        let mut sent_idx = 0;
+        let mut cached_sent = usize::MAX;
+        let mut cached_literal: Option<bool> = None;
+        for (at, _) in plain.match_indices(phrase) {
+            let end = at + phrase.len();
+            column += plain[counted..at].chars().count();
+            counted = at;
+            let whole = !plain[..at].ends_with(|c: char| c.is_alphanumeric())
+                && !plain[end..].starts_with(|c: char| c.is_alphanumeric());
+            if !whole {
+                continue;
+            }
+            let rest = plain[end..].trim_start();
+            // The word that must follow, if any, joins the phrase the message quotes.
+            let follows = if next.is_empty() {
+                Some(phrase.to_owned())
+            } else {
+                next.iter()
+                    .find(|word| opens_with_word(rest, word))
+                    .map(|word| format!("{phrase} {}", word.trim_end_matches(['.', ','])))
+            };
+            let Some(quoted) = follows else {
+                continue;
+            };
+            let idx = sentence_at(ends, column, &mut sent_idx);
+            let (start_char, start_byte) = idx.checked_sub(1).map_or((0, 0), |i| ends[i]);
+            let end_byte = ends.get(idx).map_or(plain.len(), |&(_, b)| b);
+            if idx != cached_sent {
+                cached_sent = idx;
+                cached_literal = None;
+            }
+            let is_literal = !literal.is_empty()
+                && *cached_literal.get_or_insert_with(|| {
+                    let sentence = &plain[start_byte..end_byte];
+                    literal.iter().any(|word| has_word(sentence, word))
+                });
+            // 'Delve' capitalised after a sentence's first word is a name, such as a debugger's.
+            let name = phrase.starts_with("delv")
+                && masked[column].is_uppercase()
+                && masked[start_char..column]
+                    .iter()
+                    .any(|c| c.is_alphanumeric());
+            if !is_literal && !name {
+                findings.push(Finding {
+                    line,
+                    column: column + 1,
+                    rule: RuleId::AiVocabulary.into(),
+                    message: format!("'{quoted}' (advisory); say what happens in plain words"),
+                    fix: None,
+                });
+            }
+        }
+    }
 }
 
 fn check_line(masked: &[char], line: usize, heading: bool, findings: &mut Vec<Finding>) {
@@ -2915,37 +3035,6 @@ fn check_line(masked: &[char], line: usize, heading: bool, findings: &mut Vec<Fi
             });
         }
     }
-    // A pair of dashes around one aside is one device; dashes count once per sentence.
-    let mut sentences = clause_dashes(masked)
-        .into_iter()
-        .map(|at| (sentence_start(masked, at), at));
-    let first = sentences.next();
-    if let Some((_, at)) = sentences.find(|&(start, _)| Some(start) != first.map(|f| f.0)) {
-        findings.push(Finding {
-            line,
-            column: at + 1,
-            rule: RuleId::ClauseDashes.into(),
-            message: "clause dashes in 2 or more sentences of one paragraph (advisory); use a comma, colon or full stop where one reads as well".into(),
-            fix: None,
-        });
-    }
-    let text: String = masked.iter().collect();
-    let lower = lower_exact(&text);
-    let lower_chars: Vec<char> = lower.chars().collect();
-    for phrase in CLOSERS {
-        let mut from = 0;
-        while let Some(pos) = lower[from..].find(phrase) {
-            let col = lower[..from + pos].chars().count() + 1;
-            findings.push(Finding {
-                line,
-                column: col,
-                rule: RuleId::Closer.into(),
-                message: format!("chatbot phrase '{phrase}'"),
-                fix: None,
-            });
-            from += pos + phrase.len();
-        }
-    }
     // One output char per input char, so columns stay exact (to_lowercase can expand
     // a character); every listed phrase is ASCII.
     let plain: String = masked
@@ -2958,18 +3047,41 @@ fn check_line(masked: &[char], line: usize, heading: bool, findings: &mut Vec<Fi
             }
         })
         .collect();
+    let ends = sentence_ends_in_plain(&plain);
+    check_clause_dashes(masked, &ends, line, findings);
+    let text: String = masked.iter().collect();
+    let lower = lower_exact(&text);
+    let lower_chars: Vec<char> = lower.chars().collect();
+    for phrase in CLOSERS {
+        let (mut from, mut counted, mut col) = (0, 0, 0);
+        while let Some(pos) = lower[from..].find(phrase) {
+            let at = from + pos;
+            col += lower[counted..at].chars().count();
+            counted = at;
+            findings.push(Finding {
+                line,
+                column: col + 1,
+                rule: RuleId::Closer.into(),
+                message: format!("chatbot phrase '{phrase}'"),
+                fix: None,
+            });
+            from = at + phrase.len();
+        }
+    }
     for phrase in STOCK_PHRASES {
-        let mut from = 0;
+        let (mut from, mut counted, mut col) = (0, 0, 0);
         while let Some(pos) = plain[from..].find(phrase) {
             let at = from + pos;
             let end = at + phrase.len();
+            col += plain[counted..at].chars().count();
+            counted = at;
             let bounded = !plain[..at].ends_with(|c: char| c.is_alphanumeric())
                 && (phrase.ends_with(':')
                     || !plain[end..].starts_with(|c: char| c.is_alphanumeric()));
             if bounded {
                 findings.push(Finding {
                     line,
-                    column: plain[..at].chars().count() + 1,
+                    column: col + 1,
                     rule: RuleId::StockPhrase.into(),
                     message: format!("stock phrase '{phrase}'; state the point directly"),
                     fix: None,
@@ -2979,16 +3091,18 @@ fn check_line(masked: &[char], line: usize, heading: bool, findings: &mut Vec<Fi
         }
     }
     for phrase in STACKED_HEDGES {
-        let mut from = 0;
+        let (mut from, mut counted, mut col) = (0, 0, 0);
         while let Some(pos) = plain[from..].find(phrase) {
             let at = from + pos;
             let end = at + phrase.len();
+            col += plain[counted..at].chars().count();
+            counted = at;
             if !plain[..at].ends_with(|c: char| c.is_alphanumeric())
                 && !plain[end..].starts_with(|c: char| c.is_alphanumeric())
             {
                 findings.push(Finding {
                     line,
-                    column: plain[..at].chars().count() + 1,
+                    column: col + 1,
                     rule: RuleId::StackedHedge.into(),
                     message: format!("stacked hedge '{phrase}' (advisory); keep one qualifier at the confidence the source supports"),
                     fix: None,
@@ -2997,51 +3111,14 @@ fn check_line(masked: &[char], line: usize, heading: bool, findings: &mut Vec<Fi
             from = end;
         }
     }
-    for &(phrase, next, literal) in AI_VOCABULARY {
-        let mut from = 0;
-        while let Some(pos) = plain[from..].find(phrase) {
-            let at = from + pos;
-            let end = at + phrase.len();
-            from = end;
-            let rest = plain[end..].trim_start();
-            let column = plain[..at].chars().count();
-            let start = sentence_start(masked, column);
-            let sentence: String = plain
-                .chars()
-                .skip(start)
-                .take(sentence_end(masked, start) - start)
-                .collect();
-            // The word that must follow, if any, joins the phrase the message quotes.
-            let follows = if next.is_empty() {
-                Some(phrase.to_owned())
-            } else {
-                next.iter()
-                    .find(|word| opens_with_word(rest, word))
-                    .map(|word| format!("{phrase} {}", word.trim_end_matches(['.', ','])))
-            };
-            let whole = !plain[..at].ends_with(|c: char| c.is_alphanumeric())
-                && !plain[end..].starts_with(|c: char| c.is_alphanumeric());
-            let literal = literal.iter().any(|word| has_word(&sentence, word));
-            // 'Delve' capitalised after a sentence's first word is a name, such as a debugger's.
-            let name = phrase.starts_with("delv")
-                && masked[column].is_uppercase()
-                && masked[start..column].iter().any(|c| c.is_alphanumeric());
-            if let Some(quoted) = follows.filter(|_| whole && !literal && !name) {
-                findings.push(Finding {
-                    line,
-                    column: column + 1,
-                    rule: RuleId::AiVocabulary.into(),
-                    message: format!("'{quoted}' (advisory); say what happens in plain words"),
-                    fix: None,
-                });
-            }
-        }
-    }
+    check_ai_vocabulary(masked, &plain, &ends, line, findings);
     for (hyphenated, house, suffixes) in HYPHENATED_FORMS {
-        let mut from = 0;
+        let (mut from, mut counted, mut column) = (0, 0, 0);
         while let Some(pos) = plain[from..].find(hyphenated) {
             let at = from + pos;
             from = at + hyphenated.len();
+            column += plain[counted..at].chars().count();
+            counted = at;
             if plain[..at].ends_with(|c: char| c.is_alphanumeric() || c == '-') {
                 continue;
             }
@@ -3051,7 +3128,6 @@ fn check_line(masked: &[char], line: usize, heading: bool, findings: &mut Vec<Fi
             }) else {
                 continue;
             };
-            let column = plain[..at].chars().count();
             let len = hyphenated.len() + suffix.len();
             findings.push(Finding {
                 line,
@@ -5829,5 +5905,132 @@ mod tests {
         ] {
             assert_eq!(spellings(text), expected, "{text:?}");
         }
+    }
+
+    #[test]
+    fn sentence_at_and_cached_scans_match_reference_semantics() {
+        // Direct boundary checks kill <= vs < and < vs <= mutants in sentence_at and
+        // sentence_ends_in_plain.
+        assert_eq!(sentence_ends_in_plain("a. b!"), [(2, 2), (5, 5)]);
+        let ends = [(4, 4), (9, 10)];
+        let mut cursor = 0;
+        assert_eq!(sentence_at(&[], 0, &mut cursor), 0);
+        assert_eq!(sentence_at(&ends, 3, &mut cursor), 0);
+        assert_eq!(sentence_at(&ends, 4, &mut cursor), 1);
+        assert_eq!(sentence_at(&ends, 8, &mut cursor), 1);
+        assert_eq!(sentence_at(&ends, 9, &mut cursor), 2);
+        assert_eq!(sentence_at(&ends, 20, &mut cursor), 2);
+
+        // Multiple spaces around dashes, consecutive dashes and trailing whitespace match
+        // the original rescanning definition byte for byte.
+        let ref_clause_dashes = |chars: &[char]| -> Vec<usize> {
+            if chars.iter().find(|c| !c.is_whitespace()) == Some(&'|') {
+                return Vec::new();
+            }
+            let word_before = |i: usize| {
+                chars[..i]
+                    .iter()
+                    .rev()
+                    .find(|c| !c.is_whitespace())
+                    .is_some_and(|&c| {
+                        c.is_alphanumeric() || matches!(c, ')' | '\'' | '\u{2019}' | '%')
+                    })
+            };
+            let word_after = |i: usize| {
+                chars[i..]
+                    .iter()
+                    .find(|c| !c.is_whitespace())
+                    .is_some_and(|&c| {
+                        c.is_alphanumeric() || matches!(c, '(' | '\'' | '\u{2018}' | '$')
+                    })
+            };
+            let mut found = Vec::new();
+            let mut i = 0;
+            while i < chars.len() {
+                let width = if chars[i..].starts_with(&['-', '-']) {
+                    2
+                } else {
+                    1
+                };
+                let dash = match chars[i] {
+                    '\u{2014}' => word_before(i),
+                    '\u{2013}' | '-' => {
+                        i > 0
+                            && chars[i - 1].is_whitespace()
+                            && chars.get(i + width).is_some_and(|c| c.is_whitespace())
+                            && word_before(i)
+                            && word_after(i + width)
+                    }
+                    _ => false,
+                };
+                if dash {
+                    found.push(i);
+                }
+                i += width;
+            }
+            found
+        };
+        for sample in [
+            "",
+            "| a - b |",
+            "a  -  b. c  -  d.",
+            "a - - b",
+            "a  --  b",
+            "a  \u{2013}  b",
+            "a  \u{2014}  b",
+            "a  -   ",
+            "a- b",
+            " - b",
+            "a --- b",
+            "(a)  -  'b' and 5%  \u{2013}  $2",
+        ] {
+            let chars: Vec<char> = sample.chars().collect();
+            assert_eq!(
+                clause_dashes(&chars),
+                ref_clause_dashes(&chars),
+                "{sample:?}"
+            );
+        }
+
+        // Literal-guard caching handles repeated hits inside one sentence (both literal and
+        // non-literal) and invalidates when moving to the next sentence.
+        let ai_found = |text: &str| {
+            of(RuleId::AiVocabulary, text)
+                .into_iter()
+                .map(|(_, col, msg)| (col, msg))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            ai_found(
+                "Synergies grow and synergies compound. Cost synergies stay. Synergies return."
+            ),
+            [
+                (
+                    1,
+                    "'synergies' (advisory); say what happens in plain words".to_owned()
+                ),
+                (
+                    20,
+                    "'synergies' (advisory); say what happens in plain words".to_owned()
+                ),
+                (
+                    61,
+                    "'synergies' (advisory); say what happens in plain words".to_owned()
+                ),
+            ]
+        );
+        // UTF-8 prefix before repeated matches keeps incremental columns exact across rules.
+        let utf8 = "\u{130} feel free to ask and feel free to ask. Circle back and circle back. Could possibly and could possibly. Open-source and open-source.";
+        let got = lint(utf8);
+        let cols_for = |rule: RuleId| -> Vec<usize> {
+            got.iter()
+                .filter(|f| f.rule == rule)
+                .map(|f| f.column)
+                .collect()
+        };
+        assert_eq!(cols_for(RuleId::Closer), [3, 24]);
+        assert_eq!(cols_for(RuleId::StockPhrase), [42, 58]);
+        assert_eq!(cols_for(RuleId::StackedHedge), [71, 90]);
+        assert_eq!(cols_for(RuleId::Hyphen), [106, 122]);
     }
 }

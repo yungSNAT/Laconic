@@ -86,14 +86,17 @@ fn usage() -> ExitCode {
 }
 
 /// Reads a file, or standard input when the path is `-`.
-fn read(path: &str) -> Result<String, ExitCode> {
-    let result = if path == "-" {
+fn read_raw(path: &str) -> io::Result<String> {
+    if path == "-" {
         let mut text = String::new();
         std::io::Read::read_to_string(&mut std::io::stdin(), &mut text).map(|_| text)
     } else {
         fs::read_to_string(path)
-    };
-    result.map_err(|e| {
+    }
+}
+
+fn read(path: &str) -> Result<String, ExitCode> {
+    read_raw(path).map_err(|e| {
         eprintln!("{path}: {e}");
         ExitCode::from(2)
     })
@@ -268,10 +271,25 @@ impl<W: Write> LineOut<W> {
             }
         }
     }
+    fn flush(&mut self) {
+        if !self.open {
+            return;
+        }
+        match self.out.flush() {
+            Ok(()) => {}
+            Err(err) if err.kind() == io::ErrorKind::BrokenPipe => self.open = false,
+            Err(err) => {
+                eprintln!("laconic-check: {err}");
+                self.open = false;
+                self.failed = true;
+            }
+        }
+    }
 }
 
 fn run_lint(options: &Options) -> ExitCode {
-    run_lint_to(options, &mut io::stdout().lock())
+    let mut out = io::BufWriter::with_capacity(65_536, io::stdout().lock());
+    run_lint_to(options, &mut out)
 }
 
 fn run_lint_to(options: &Options, out: &mut impl Write) -> ExitCode {
@@ -288,11 +306,13 @@ fn run_lint_to(options: &Options, out: &mut impl Write) -> ExitCode {
         .then(|| lint::Workspace::new(std::path::Path::new(".")))
         .flatten();
     for file in &options.files {
-        // `read` reports an unreadable file; the rest are still linted, and lint exits 2.
-        let text = match read(file) {
+        // Flush stdout before reporting an unreadable file so merged pipes keep exact order.
+        let text = match read_raw(file) {
             Ok(t) if options.commit_msg => commit_message(&t),
             Ok(t) => t,
-            Err(_) => {
+            Err(e) => {
+                out.flush();
+                eprintln!("{file}: {e}");
                 unread = true;
                 continue;
             }
@@ -429,6 +449,7 @@ fn run_lint_to(options: &Options, out: &mut impl Write) -> ExitCode {
             out.line(format_args!("{}", overall.format_line("overall")));
         }
     }
+    out.flush();
     // Outside JSON, the statistics go to standard error, so standard output is unchanged.
     if options.statistics && !options.json {
         let width = counts.iter().map(|(r, _)| r.len()).max().unwrap_or(0);

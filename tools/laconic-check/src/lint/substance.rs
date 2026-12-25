@@ -24,6 +24,45 @@ struct ParagraphView<'a> {
     raw_lower: Vec<char>,
     /// `raw` with each space that joins 2 of the paragraph's lines read as a line break.
     lined: &'a [char],
+    /// Interior sentence-ending punctuation indices in `raw`.
+    breaks: Vec<usize>,
+}
+
+#[derive(Clone, Copy)]
+enum AnchorKind {
+    Magnitude = 0,
+    Attribution = 1,
+    Evidence = 2,
+}
+
+struct AnchorCache {
+    flags: Vec<[Option<bool>; 3]>,
+}
+
+impl AnchorCache {
+    fn new(sentence_count: usize) -> Self {
+        Self {
+            flags: vec![[None; 3]; sentence_count],
+        }
+    }
+
+    fn is_anchored(&mut self, view: &ParagraphView<'_>, col_idx: usize, kind: AnchorKind) -> bool {
+        let pos = col_idx.min(view.raw.len());
+        let sent_idx = view.breaks.partition_point(|&b| b < pos);
+        if let Some(cached) = self.flags[sent_idx][kind as usize] {
+            return cached;
+        }
+        let (start, end) = sentence_span(&view.breaks, view.raw.len(), sent_idx);
+        let orig: String = view.raw[start..end].iter().collect();
+        let low: String = view.raw_lower[start..end].iter().collect();
+        let anchored = match kind {
+            AnchorKind::Magnitude => has_magnitude_anchor(&orig, &low),
+            AnchorKind::Attribution => has_attribution_anchor(&orig, &low),
+            AnchorKind::Evidence => has_evidence_anchor(&orig, &low),
+        };
+        self.flags[sent_idx][kind as usize] = Some(anchored);
+        anchored
+    }
 }
 
 /// Runs all opt-in substance and chat-filler rules on a single masked paragraph.
@@ -32,6 +71,8 @@ pub(super) fn check(masked: &[char], raw: &[char], lined: &[char], findings: &mu
     let lower = lower_exact(&masked_str);
     let lower_chars: Vec<char> = lower.chars().collect();
     let raw_str: String = raw.iter().collect();
+    let breaks = sentence_breaks(raw);
+    let mut cache = AnchorCache::new(breaks.len() + 1);
     let view = ParagraphView {
         masked,
         lower,
@@ -39,14 +80,16 @@ pub(super) fn check(masked: &[char], raw: &[char], lined: &[char], findings: &mu
         raw,
         raw_lower: lower_exact(&raw_str).chars().collect(),
         lined,
+        breaks,
     };
 
-    check_magnitudes(&view, findings);
+    check_magnitudes(&view, &mut cache, findings);
     check_phrases(
         &view,
+        &mut cache,
         SUPERLATIVES,
         RuleId::UnattributedSuperlative,
-        Some(has_attribution_anchor),
+        Some(AnchorKind::Attribution),
         findings,
         |phrase| {
             format!(
@@ -56,9 +99,10 @@ pub(super) fn check(masked: &[char], raw: &[char], lined: &[char], findings: &mu
     );
     check_phrases(
         &view,
+        &mut cache,
         UNNAMED_EVIDENCE,
         RuleId::UnnamedEvidence,
-        Some(has_evidence_anchor),
+        Some(AnchorKind::Evidence),
         findings,
         |phrase| {
             format!(
@@ -66,9 +110,10 @@ pub(super) fn check(masked: &[char], raw: &[char], lined: &[char], findings: &mu
             )
         },
     );
-    check_ai_placeholders(&view, findings);
+    check_ai_placeholders(&view, &mut cache, findings);
     check_phrases(
         &view,
+        &mut cache,
         CHAT_FILLER,
         RuleId::ChatFiller,
         None,
@@ -98,37 +143,25 @@ fn is_decimal_dot(chars: &[char], i: usize) -> bool {
         && chars.get(i + 1).is_some_and(char::is_ascii_digit)
 }
 
-/// Finds the `[start, end)` char range of the sentence containing `col_idx` in `raw`.
-fn sentence_bounds(raw: &[char], col_idx: usize) -> (usize, usize) {
-    let pos = col_idx.min(raw.len());
-    let mut start = 0;
-    for i in (0..pos).rev() {
+/// Interior indices where `.`, `!` or `?` followed by whitespace ends a sentence in `raw`.
+fn sentence_breaks(raw: &[char]) -> Vec<usize> {
+    let mut breaks = Vec::new();
+    for i in 0..raw.len() {
         if matches!(raw[i], '.' | '!' | '?')
             && raw.get(i + 1).is_some_and(|c| c.is_whitespace())
             && !is_decimal_dot(raw, i)
         {
-            start = i + 2;
-            break;
+            breaks.push(i);
         }
     }
-    let mut end = raw.len();
-    for i in pos..raw.len() {
-        if matches!(raw[i], '.' | '!' | '?')
-            && (i + 1 == raw.len() || raw[i + 1].is_whitespace())
-            && !is_decimal_dot(raw, i)
-        {
-            end = i + 1;
-            break;
-        }
-    }
-    (start, end)
+    breaks
 }
 
-fn sentence_slice(view: &ParagraphView<'_>, col_idx: usize) -> (String, String) {
-    let (s, e) = sentence_bounds(view.raw, col_idx);
-    let orig: String = view.raw[s..e].iter().collect();
-    let low: String = view.raw_lower[s..e.max(s)].iter().collect();
-    (orig, low)
+/// `[start, end)` char range of sentence `sent_idx` given precomputed `breaks` and paragraph `len`.
+fn sentence_span(breaks: &[usize], len: usize, sent_idx: usize) -> (usize, usize) {
+    let start = sent_idx.checked_sub(1).map_or(0, |i| breaks[i] + 2);
+    let end = breaks.get(sent_idx).map_or(len, |&b| b + 1);
+    (start, end)
 }
 
 /// True when `sent` has a Markdown link, bare URL, bracketed numeric citation (`[1]`)
@@ -246,12 +279,17 @@ fn has_evidence_anchor(orig: &str, low: &str) -> bool {
     false
 }
 
-fn check_magnitudes(view: &ParagraphView<'_>, findings: &mut Vec<Finding>) {
+fn check_magnitudes(
+    view: &ParagraphView<'_>,
+    cache: &mut AnchorCache,
+    findings: &mut Vec<Finding>,
+) {
     check_phrases(
         view,
+        cache,
         VAGUE_MAGNITUDES,
         RuleId::UnanchoredMagnitude,
-        Some(has_magnitude_anchor),
+        Some(AnchorKind::Magnitude),
         findings,
         |phrase| {
             format!(
@@ -259,10 +297,14 @@ fn check_magnitudes(view: &ParagraphView<'_>, findings: &mut Vec<Finding>) {
             )
         },
     );
-    check_numeric_multipliers(view, findings);
+    check_numeric_multipliers(view, cache, findings);
 }
 
-fn check_numeric_multipliers(view: &ParagraphView<'_>, findings: &mut Vec<Finding>) {
+fn check_numeric_multipliers(
+    view: &ParagraphView<'_>,
+    cache: &mut AnchorCache,
+    findings: &mut Vec<Finding>,
+) {
     let mut i = 0;
     while i < view.masked.len() {
         if !view.masked[i].is_ascii_digit() || (i > 0 && is_word_char(view.masked[i - 1])) {
@@ -288,8 +330,7 @@ fn check_numeric_multipliers(view: &ParagraphView<'_>, findings: &mut Vec<Findin
         if !MAGNITUDE_SUFFIXES.contains(&word.as_str()) {
             continue;
         }
-        let (orig, low) = sentence_slice(view, start);
-        if !has_magnitude_anchor(&orig, &low) {
+        if !cache.is_anchored(view, start, AnchorKind::Magnitude) {
             let claim: String = view.masked[start..word_end].iter().collect();
             findings.push(Finding {
                 line: 0,
@@ -307,9 +348,10 @@ fn check_numeric_multipliers(view: &ParagraphView<'_>, findings: &mut Vec<Findin
 
 fn check_phrases(
     view: &ParagraphView<'_>,
+    cache: &mut AnchorCache,
     phrases: &[&str],
     rule: RuleId,
-    anchor: Option<fn(&str, &str) -> bool>,
+    anchor: Option<AnchorKind>,
     findings: &mut Vec<Finding>,
     mut message: impl FnMut(&str) -> String,
 ) {
@@ -321,10 +363,7 @@ fn check_phrases(
         while let Some(pos) = view.lower[from..].find(phrase) {
             col_idx += view.lower[from..from + pos].chars().count();
             if whole_word_at(&view.lower_chars, col_idx, plen)
-                && anchor.is_none_or(|f| {
-                    let (orig, low) = sentence_slice(view, col_idx);
-                    !f(&orig, &low)
-                })
+                && anchor.is_none_or(|kind| !cache.is_anchored(view, col_idx, kind))
             {
                 findings.push(Finding {
                     line: 0,
@@ -438,9 +477,14 @@ fn markdown_link_label_ranges(raw: &[char]) -> Vec<(usize, usize)> {
     ranges
 }
 
-fn check_ai_placeholders(view: &ParagraphView<'_>, findings: &mut Vec<Finding>) {
+fn check_ai_placeholders(
+    view: &ParagraphView<'_>,
+    cache: &mut AnchorCache,
+    findings: &mut Vec<Finding>,
+) {
     check_phrases(
         view,
+        cache,
         AI_RESIDUE,
         RuleId::AiPlaceholder,
         None,

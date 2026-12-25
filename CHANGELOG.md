@@ -85,6 +85,10 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - The composite Action places each annotation on a file it linted. A link target shaped like a finding, such as `#a:3:4: bad: hmm`, put the annotation on a file that does not exist and could give the finding another rule's level (#346).
 - `lint` stops writing to standard output when the reader closes its pipe, instead of panicking with exit 101, and keeps the exit status the files earned (#346).
 
+### `laconic-check`: changed
+
+- Precompute sentence bounds and incremental column counts in `lint` and `substance`, pre-expand the `en_AU` Hunspell dictionary into a static front-coded table at build time, and buffer `lint` standard output with a 64 KiB writer.
+
 ## [laconic-check 0.15.0] - 2026-12-22
 
 ### `laconic-check`: fixed

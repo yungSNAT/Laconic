@@ -172,5 +172,57 @@ fn line_out_stops_on_broken_pipe_and_reports_other_errors() {
         ),
         ExitCode::from(2)
     );
+
+    struct FailFlush {
+        kind: io::ErrorKind,
+        flushes: usize,
+    }
+    impl Write for FailFlush {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            self.flushes += 1;
+            Err(io::Error::from(self.kind))
+        }
+    }
+    let mut broken_flush = LineOut::new(FailFlush {
+        kind: io::ErrorKind::BrokenPipe,
+        flushes: 0,
+    });
+    broken_flush.flush();
+    broken_flush.flush();
+    assert!(!broken_flush.open && !broken_flush.failed && broken_flush.out.flushes == 1);
+    let mut denied_flush = LineOut::new(FailFlush {
+        kind: io::ErrorKind::PermissionDenied,
+        flushes: 0,
+    });
+    denied_flush.flush();
+    denied_flush.flush();
+    assert!(!denied_flush.open && denied_flush.failed && denied_flush.out.flushes == 1);
+    let mut ok_out = LineOut::new(io::BufWriter::new(Vec::new()));
+    ok_out.line(format_args!("buffered"));
+    ok_out.flush();
+    assert!(ok_out.open && !ok_out.failed && ok_out.out.get_ref() == b"buffered\n");
+    assert_eq!(
+        run_lint_to(
+            &opts,
+            &mut FailFlush {
+                kind: io::ErrorKind::BrokenPipe,
+                flushes: 0
+            }
+        ),
+        ExitCode::from(1)
+    );
+    assert_eq!(
+        run_lint_to(
+            &opts,
+            &mut FailFlush {
+                kind: io::ErrorKind::PermissionDenied,
+                flushes: 0
+            }
+        ),
+        ExitCode::from(2)
+    );
     let _ = fs::remove_dir_all(&dir);
 }

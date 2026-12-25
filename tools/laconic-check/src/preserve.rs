@@ -669,12 +669,8 @@ impl<'a> Extracted<'a> {
         }
     }
 
-    pub(crate) fn first_item_with_key(&self, kind: &'static str, key: &str) -> Option<&str> {
-        let items = self.kind_items(kind);
-        items
-            .iter()
-            .find(|item| item_key(kind, item) == key)
-            .map(String::as_str)
+    pub(crate) fn contains_item(&self, kind: &'static str, item: &str) -> bool {
+        self.kind_items(kind).iter().any(|x| x == item)
     }
 
     fn kind_items(&self, kind: &'static str) -> &[String] {

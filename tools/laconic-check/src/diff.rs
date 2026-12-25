@@ -132,7 +132,6 @@ fn analyse<'a>(original: &'a str, edited: &'a str) -> Analysis<'a> {
         orig: &orig,
         orig_pounds,
         global: &global,
-        wanted: &wanted,
         orig_counts: &orig_counts,
         orig_unsigned: orig_unsigned.as_ref(),
         need_blank,
@@ -462,7 +461,6 @@ struct LocalContext<'a, 'b> {
     orig: &'b Extracted<'a>,
     orig_pounds: &'b HashSet<String>,
     global: &'b [Entry],
-    wanted: &'b HashSet<String>,
     orig_counts: &'b HashMap<&'static str, HashMap<String, usize>>,
     orig_unsigned: Option<&'b HashMap<String, usize>>,
     need_blank: bool,
@@ -645,7 +643,6 @@ fn local_hunk_entries(
     let mut local_edit_keys: HashMap<&'static str, HashMap<String, usize>> = HashMap::new();
     let mut local_orig_unsigned: Option<HashMap<String, usize>> = None;
     let mut local_edit_unsigned: Option<HashMap<String, usize>> = None;
-    let mut seen_added: HashSet<(&'static str, String)> = HashSet::new();
     let mut out = Vec::new();
     for (verb, kind, item) in ctx.global {
         if *kind == "meaning word" {
@@ -672,17 +669,6 @@ fn local_hunk_entries(
             }
             continue;
         }
-        let key = item_key(kind, item);
-        let lo_c = *local_orig_keys
-            .entry(kind)
-            .or_insert_with(|| local_orig.key_counts(kind))
-            .get(&key)
-            .unwrap_or(&0);
-        let le_c = *local_edit_keys
-            .entry(kind)
-            .or_insert_with(|| local_edit.key_counts(kind))
-            .get(&key)
-            .unwrap_or(&0);
         let mut qty_ok = |is_drop: bool| {
             let Some(o_u) = ctx.orig_unsigned.filter(|_| *kind == "quantity") else {
                 return true;
@@ -704,19 +690,23 @@ fn local_hunk_entries(
             }
         };
         if *verb == "dropped" {
+            let key = item_key(kind, item);
+            let lo_c = *local_orig_keys
+                .entry(kind)
+                .or_insert_with(|| local_orig.key_counts(kind))
+                .get(&key)
+                .unwrap_or(&0);
+            let le_c = *local_edit_keys
+                .entry(kind)
+                .or_insert_with(|| local_edit.key_counts(kind))
+                .get(&key)
+                .unwrap_or(&0);
             let full_c = *ctx.orig_counts[kind].get(&key).unwrap_or(&0);
             if full_c > 0 && lo_c == full_c && le_c == 0 && qty_ok(true) {
                 out.push((*verb, *kind, item.clone()));
             }
-        } else if le_c > 0 && qty_ok(false) {
-            let shown = local_edit
-                .first_item_with_key(kind, &key)
-                .unwrap_or(item.as_str())
-                .to_owned();
-            let entry = (*verb, *kind, shown);
-            if ctx.wanted.contains(&entry_key(&entry)) && seen_added.insert((*kind, key)) {
-                out.push(entry);
-            }
+        } else if local_edit.contains_item(kind, item) && qty_ok(false) {
+            out.push((*verb, *kind, item.clone()));
         }
     }
     out
@@ -1038,7 +1028,7 @@ mod tests {
             assert_matches_full_doc(&orig, &edit);
         }
 
-        // 5. Added quotation surface-form mismatch (`can I afford it` vs `Can I afford it?`).
+        // 5. Added surface-form mismatches across separate hunks and within a single hunk.
         let quote_orig = "Opening line with enough words for guard zone.\n\n\
                           Middle plain paragraph with no quote at all.\n\n\
                           Closing line with enough words for guard zone.\n";
@@ -1046,6 +1036,12 @@ mod tests {
             .replace("Opening line", "Opening said 'can I afford it'")
             .replace("Closing line", "Closing asked 'Can I afford it?'");
         assert_matches_full_doc(quote_orig, &quote_edit);
+
+        let same_hunk_edit = quote_orig.replace(
+            "Middle plain paragraph with no quote at all.",
+            "Pay 1000 and 1,000. Said 'can I afford it' and 'Can I afford it?'.",
+        );
+        assert_matches_full_doc(quote_orig, &same_hunk_edit);
 
         // 6. Code-span fast path with non-code items, multiple code spans, unplaced items and
         // blank fence line after the hunk.

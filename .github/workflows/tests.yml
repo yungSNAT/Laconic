@@ -164,7 +164,7 @@ jobs:
           cargo run --quiet --locked -- lint \
             ../../skills/laconic/SKILL.md ../../skills/laconic-prose/SKILL.md \
             ../../rules/laconic.md ../../README.md ../../INSTALL.md ../../AGENTS.md \
-            ../../evals/README.md ../../docs/rules.md
+            ../../evals/README.md ../../docs/checker.md ../../docs/rules.md
       # The .cursor copy is a real folder, not a symlink, so Windows clones and GitHub ZIP
       # downloads work; it must match skills/, references included.
       - name: Fail if the .cursor copy differs from skills

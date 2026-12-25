@@ -10,7 +10,7 @@ while IFS= read -r -d '' change; do
   case "$path" in
     README.md|README.es.md|README.ja.md|README.ko.md|README.zh-CN.md|\
     INSTALL.md|CONTRIBUTING.md|CHANGELOG.md|SECURITY.md|\
-    docs/brief-factcheck.md|docs/lint-speed-benchmark.md|docs/pattern-coverage.md|docs/rules.md)
+    docs/brief-factcheck.md|docs/checker.md|docs/lint-speed-benchmark.md|docs/pattern-coverage.md|docs/rules.md)
       seen=true ;;
     *) exit 1 ;;
   esac

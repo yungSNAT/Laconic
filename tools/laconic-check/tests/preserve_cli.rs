@@ -126,6 +126,15 @@ fn facts_fails_only_on_literal_facts_in_any_option_order() {
 }
 
 #[test]
+fn an_option_after_the_separator_is_a_file() {
+    let pair = files("separator", "Pay $5.", "Pay $5.");
+    for option in ["--strict", "--loose", "--facts"] {
+        // A third file is a usage error.
+        assert_eq!(preserve(&["--", option], &pair).0, 2, "{option}");
+    }
+}
+
+#[test]
 fn a_dropped_name_is_advisory_even_with_strict() {
     let pair = files(
         "name",

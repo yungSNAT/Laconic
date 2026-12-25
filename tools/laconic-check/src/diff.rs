@@ -82,69 +82,14 @@ fn analyse<'a>(original: &'a str, edited: &'a str) -> Analysis<'a> {
         .chain(entries("added", added_extracted(&orig, &edit)))
         .collect();
     let wanted: HashSet<String> = global.iter().map(entry_key).collect();
-    let global_has_changed = global.iter().any(|(verb, _, _)| *verb == "changed");
-    let need_local = !global.is_empty() && !global_has_changed;
-    let orig_pounds = orig.pound_amounts();
-    let line_starts: Vec<usize> = if need_local {
-        let mut starts = Vec::with_capacity(a.len() + 1);
-        let mut pos = 0;
-        for line in &a {
-            starts.push(pos);
-            pos += line.len();
-        }
-        starts.push(pos);
-        starts
-    } else {
-        Vec::new()
-    };
-    let mut orig_counts: HashMap<&'static str, HashMap<String, usize>> = HashMap::new();
-    let mut orig_unsigned: Option<HashMap<String, usize>> = None;
-    let mut need_blank = false;
-    if need_local {
-        for &(_, kind, _) in &global {
-            if kind == "quotation" {
-                need_blank = true;
-            }
-            if kind != "meaning word" {
-                orig_counts
-                    .entry(kind)
-                    .or_insert_with(|| orig.key_counts_with_pounds(kind, orig_pounds));
-                if kind == "quantity" && orig_unsigned.is_none() {
-                    orig_unsigned = Some(orig.unsigned_number_counts_with_pounds(orig_pounds));
-                }
-            }
-        }
-    }
+    let ctx = LocalContext::new(original, &a, &b, &orig, &global);
     let mut placed = HashSet::new();
     let mut placed_hunks = Vec::with_capacity(raw_hunks.len());
     let mut marked_hunks = 0;
-    let code_span_safe = need_local
-        && !global.iter().any(|(_, kind, item)| {
-            matches!(*kind, "url" | "number" | "quantity")
-                || (*kind == "meaning word"
-                    && matches!(meaning_word_name(item), Some("may" | "will")))
-        });
-    let ctx = LocalContext {
-        original,
-        a: &a,
-        b: &b,
-        line_starts: &line_starts,
-        orig: &orig,
-        orig_pounds,
-        global: &global,
-        orig_counts: &orig_counts,
-        orig_unsigned: orig_unsigned.as_ref(),
-        need_blank,
-        code_span_safe,
-    };
     for &hunk @ ((a0, a1), (b0, b1)) in &raw_hunks {
         let found: Vec<Entry> = if global.is_empty() {
             Vec::new()
-        } else if need_local
-            && !a[a0..a1].iter().any(|l| l.contains('£'))
-            && !b[b0..b1].iter().any(|l| l.contains('£'))
-            && let Some(entries) = try_local_hunk(&ctx, hunk)
-        {
+        } else if let Some(entries) = try_local_hunk(&ctx, hunk) {
             entries
         } else {
             let mut text = a[..a0].concat();
@@ -453,21 +398,96 @@ fn enclosing_code_span(
     (s + run <= start && end <= e - run).then_some(idx)
 }
 
+fn compute_line_starts(lines: &[&str]) -> Vec<usize> {
+    let mut starts = Vec::with_capacity(lines.len() + 1);
+    let mut pos = 0;
+    for line in lines {
+        starts.push(pos);
+        pos += line.len();
+    }
+    starts.push(pos);
+    starts
+}
+
 struct LocalContext<'a, 'b> {
     original: &'a str,
     a: &'b [&'a str],
     b: &'b [&'a str],
-    line_starts: &'b [usize],
+    line_starts: Vec<usize>,
     orig: &'b Extracted<'a>,
     orig_pounds: &'b HashSet<String>,
     global: &'b [Entry],
-    orig_counts: &'b HashMap<&'static str, HashMap<String, usize>>,
-    orig_unsigned: Option<&'b HashMap<String, usize>>,
+    orig_counts: HashMap<&'static str, HashMap<String, usize>>,
+    orig_unsigned: Option<HashMap<String, usize>>,
+    need_local: bool,
     need_blank: bool,
     code_span_safe: bool,
 }
 
+impl<'a, 'b> LocalContext<'a, 'b> {
+    fn new(
+        original: &'a str,
+        a: &'b [&'a str],
+        b: &'b [&'a str],
+        orig: &'b Extracted<'a>,
+        global: &'b [Entry],
+    ) -> Self {
+        let global_has_changed = global.iter().any(|(verb, _, _)| *verb == "changed");
+        let need_local = !global.is_empty() && !global_has_changed;
+        let orig_pounds = orig.pound_amounts();
+        let line_starts = if need_local {
+            compute_line_starts(a)
+        } else {
+            Vec::new()
+        };
+        let mut orig_counts: HashMap<&'static str, HashMap<String, usize>> = HashMap::new();
+        let mut orig_unsigned: Option<HashMap<String, usize>> = None;
+        let mut need_blank = false;
+        if need_local {
+            for &(_, kind, _) in global {
+                if kind == "quotation" {
+                    need_blank = true;
+                }
+                if kind != "meaning word" {
+                    orig_counts
+                        .entry(kind)
+                        .or_insert_with(|| orig.key_counts_with_pounds(kind, orig_pounds));
+                    if kind == "quantity" && orig_unsigned.is_none() {
+                        orig_unsigned = Some(orig.unsigned_number_counts_with_pounds(orig_pounds));
+                    }
+                }
+            }
+        }
+        let code_span_safe = need_local
+            && !global.iter().any(|(_, kind, item)| {
+                matches!(*kind, "url" | "number" | "quantity")
+                    || (*kind == "meaning word"
+                        && matches!(meaning_word_name(item), Some("may" | "will")))
+            });
+        Self {
+            original,
+            a,
+            b,
+            line_starts,
+            orig,
+            orig_pounds,
+            global,
+            orig_counts,
+            orig_unsigned,
+            need_local,
+            need_blank,
+            code_span_safe,
+        }
+    }
+}
+
 fn try_local_hunk(ctx: &LocalContext<'_, '_>, ((a0, a1), (b0, b1)): Hunk) -> Option<Vec<Entry>> {
+    if !ctx.need_local
+        || ctx.a[a0..a1].iter().any(|l| l.contains('£'))
+        || ctx.b[b0..b1].iter().any(|l| l.contains('£'))
+    {
+        return None;
+    }
     let (hunk_start, hunk_end) = (ctx.line_starts[a0], ctx.line_starts[a1]);
     let has_bt = ctx.a[a0..a1].iter().any(|l| l.contains('`'))
         || ctx.b[b0..b1].iter().any(|l| l.contains('`'));
@@ -494,7 +514,7 @@ fn try_local_hunk(ctx: &LocalContext<'_, '_>, ((a0, a1), (b0, b1)): Hunk) -> Opt
     }
     let (lo, hi) = safe_window(
         ctx.a,
-        ctx.line_starts,
+        &ctx.line_starts,
         &ctx.orig.code_ranges,
         a0,
         a1,
@@ -553,23 +573,11 @@ fn prose_guard_stats(
     code_ranges: &[(usize, usize)],
 ) -> (usize, usize) {
     let line_end = line_start + line.len();
-    let mut idx = code_ranges.partition_point(|&(_, e)| e <= line_start);
+    let idx = code_ranges.partition_point(|&(_, e)| e <= line_start);
     let mut pos = line_start;
     let (mut bytes, mut words) = (0usize, 0usize);
-    while pos < line_end {
-        let seg_end = match code_ranges.get(idx) {
-            Some(&(s, e)) if s < line_end => {
-                if s <= pos {
-                    pos = e.min(line_end);
-                    idx += 1;
-                    continue;
-                }
-                s
-            }
-            _ => line_end,
-        };
-        let slice = &line[pos - line_start..seg_end - line_start];
-        for tok in slice.split_whitespace() {
+    let mut add_slice = |from: usize, to: usize| {
+        for tok in line[from - line_start..to - line_start].split_whitespace() {
             if !tok.contains("http://")
                 && !tok.contains("https://")
                 && tok.chars().any(char::is_alphanumeric)
@@ -578,7 +586,18 @@ fn prose_guard_stats(
                 words += 1;
             }
         }
-        pos = seg_end;
+    };
+    let spans = code_ranges[idx..]
+        .iter()
+        .take_while(|&&(s, _)| s < line_end);
+    for &(s, e) in spans {
+        if s > pos {
+            add_slice(pos, s);
+        }
+        pos = pos.max(e).min(line_end);
+    }
+    if pos < line_end {
+        add_slice(pos, line_end);
     }
     (bytes, words)
 }
@@ -670,7 +689,7 @@ fn local_hunk_entries(
             continue;
         }
         let mut qty_ok = |is_drop: bool| {
-            let Some(o_u) = ctx.orig_unsigned.filter(|_| *kind == "quantity") else {
+            let Some(o_u) = ctx.orig_unsigned.as_ref().filter(|_| *kind == "quantity") else {
                 return true;
             };
             let num = item.split(' ').next().unwrap_or(item.as_str());
@@ -941,6 +960,12 @@ mod tests {
             .into_iter()
             .filter(|e| !placed.contains(&entry_key(e)))
             .collect();
+        if raw_hunks.is_empty() && unplaced.is_empty() {
+            return Report {
+                lines: vec!["No changes.".to_string()],
+                marked: 0,
+            };
+        }
         lines.extend(
             unplaced
                 .iter()
@@ -1062,5 +1087,198 @@ mod tests {
         assert!(!split_code_has_unmatched("no backticks here"));
         assert!(!split_code_has_unmatched("a ``x`y`` b `z` c"));
         assert!(split_code_has_unmatched("a `unmatched b"));
+    }
+
+    #[test]
+    fn local_helpers_enforcing_boundaries_and_guards() {
+        assert_eq!(compute_line_starts(&["ab\n", "c", "def\r\n"]), [0, 3, 4, 9]);
+        assert!(is_blank_line("\n"));
+        assert!(is_blank_line("\r\n"));
+        assert!(!is_blank_line(" \n"));
+        assert!(!is_blank_line("\r"));
+
+        let ranges = [(2, 8), (12, 16)];
+        assert!(!strictly_inside_code(&ranges, 1));
+        assert!(!strictly_inside_code(&ranges, 2));
+        assert!(strictly_inside_code(&ranges, 3));
+        assert!(strictly_inside_code(&ranges, 7));
+        assert!(!strictly_inside_code(&ranges, 8));
+        assert!(!strictly_inside_code(&ranges, 12));
+        assert!(strictly_inside_code(&ranges, 13));
+
+        let fenced = "x ```ab\ncd``` y ``z`` w";
+        let f_ranges = [(2, 13), (16, 21)];
+        assert_eq!(enclosing_code_span(fenced, &f_ranges, 5, 10), Some(0));
+        assert_eq!(enclosing_code_span(fenced, &f_ranges, 4, 10), None);
+        assert_eq!(enclosing_code_span(fenced, &f_ranges, 5, 11), None);
+        assert_eq!(enclosing_code_span(fenced, &f_ranges, 13, 14), None);
+        assert_eq!(enclosing_code_span(fenced, &f_ranges, 18, 19), Some(1));
+        assert_eq!(enclosing_code_span(fenced, &f_ranges, 22, 23), None);
+
+        // prose_guard_stats: plain, leading code, middle code, full code, future range, URLs/punct.
+        assert_eq!(prose_guard_stats("alpha beta ---\n", 0, &[]), (9, 2));
+        assert_eq!(prose_guard_stats("code` end\n", 10, &[(5, 15)]), (3, 1));
+        assert_eq!(
+            prose_guard_stats("pre `code` post http://x https://y ...\n", 0, &[(4, 10)]),
+            (7, 2)
+        );
+        assert_eq!(prose_guard_stats("inside\n", 10, &[(5, 20)]), (0, 0));
+        assert_eq!(prose_guard_stats("abc\n", 0, &[(4, 10)]), (3, 1));
+        assert_eq!(prose_guard_stats("abc\n", 0, &[(5, 10)]), (3, 1));
+
+        // Direct LocalContext + try_local_hunk assertions on eligible and ineligible hunks.
+        let orig_txt = "Intro words.\n\n```sh\ncargo build --release\n```\n\n\
+                        End words.\n";
+        let edit_txt = orig_txt.replace("cargo build --release", "cargo build");
+        let a: Vec<&str> = orig_txt.split_inclusive('\n').collect();
+        let b: Vec<&str> = edit_txt.split_inclusive('\n').collect();
+        let orig = Extracted::new(orig_txt);
+        let edit = Extracted::new(&edit_txt);
+        let global: Vec<Entry> = entries("dropped", missing_extracted(&orig, &edit))
+            .chain(entries("changed", changed_extracted(&orig, &edit)))
+            .chain(entries("added", added_extracted(&orig, &edit)))
+            .collect();
+        let ctx = LocalContext::new(orig_txt, &a, &b, &orig, &global);
+        assert!(ctx.need_local);
+        assert!(ctx.code_span_safe);
+        assert!(!ctx.need_blank);
+        assert!(ctx.orig_unsigned.is_none());
+        let found = try_local_hunk(&ctx, ((3, 4), (3, 4))).expect("code span fast path");
+        assert_eq!(found.len(), 2, "{found:?}");
+
+        // Ineligible: empty global, changed entry, pound in removed/added line, unmatched bt.
+        let empty_ctx = LocalContext::new(orig_txt, &a, &b, &orig, &[]);
+        assert!(!empty_ctx.need_local);
+        assert!(try_local_hunk(&empty_ctx, ((3, 4), (3, 4))).is_none());
+
+        let changed_global = vec![("changed", "quantifier", "narrowed".to_string())];
+        let changed_ctx = LocalContext::new(orig_txt, &a, &b, &orig, &changed_global);
+        assert!(!changed_ctx.need_local);
+        assert!(!changed_ctx.code_span_safe);
+
+        let quote_global = vec![("dropped", "quotation", "x".to_string())];
+        let quote_ctx = LocalContext::new(orig_txt, &a, &b, &orig, &quote_global);
+        assert!(quote_ctx.need_blank);
+        assert!(quote_ctx.code_span_safe);
+
+        let qty_global = vec![("dropped", "quantity", "5 kg".to_string())];
+        let qty_ctx = LocalContext::new(orig_txt, &a, &b, &orig, &qty_global);
+        assert!(qty_ctx.orig_unsigned.is_some());
+        assert!(!qty_ctx.code_span_safe);
+
+        for bad in [
+            ("url", "https://example.com"),
+            ("number", "5"),
+            ("meaning word", "'may' (1 before, 0 after)"),
+            ("meaning word", "'will' (1 before, 0 after)"),
+        ] {
+            let g = vec![("dropped", bad.0, bad.1.to_string())];
+            let c = LocalContext::new(orig_txt, &a, &b, &orig, &g);
+            assert!(!c.code_span_safe, "{bad:?}");
+        }
+
+        let pound_a = ["Cost £5.\n"];
+        let pound_b = ["Cost $5.\n"];
+        let p_orig = Extracted::new("Cost £5.\n");
+        let p_global = vec![("dropped", "number", "£5".to_string())];
+        let p_ctx = LocalContext::new("Cost £5.\n", &pound_a, &pound_b, &p_orig, &p_global);
+        assert!(try_local_hunk(&p_ctx, ((0, 1), (0, 1))).is_none());
+        let plain_a = ["Cost $5.\n"];
+        let p_ins_ctx = LocalContext::new("Cost $5.\n", &plain_a, &pound_a, &p_orig, &p_global);
+        assert!(try_local_hunk(&p_ins_ctx, ((0, 1), (0, 1))).is_none());
+
+        // has_bt on removed line only vs added line only with unmatched backticks.
+        let um_orig_txt = "Use ``unmatched here.\nPlain line.\n";
+        let um_a: Vec<&str> = um_orig_txt.split_inclusive('\n').collect();
+        let um_b = ["Clean line.\n", "Plain line.\n"];
+        let um_orig = Extracted::new(um_orig_txt);
+        let um_global = vec![("dropped", "code", "x".to_string())];
+        let um_ctx = LocalContext::new(um_orig_txt, &um_a, &um_b, &um_orig, &um_global);
+        assert!(try_local_hunk(&um_ctx, ((0, 1), (0, 1))).is_none());
+        let um_clean_txt = "Plain line.\nAnother plain line.\n";
+        let um_clean_a: Vec<&str> = um_clean_txt.split_inclusive('\n').collect();
+        let um_ins_b = ["Plain line.\n", "Added `unmatched.\n"];
+        let um_clean_orig = Extracted::new(um_clean_txt);
+        let um_ins_ctx = LocalContext::new(
+            um_clean_txt,
+            &um_clean_a,
+            &um_ins_b,
+            &um_clean_orig,
+            &um_global,
+        );
+        assert!(try_local_hunk(&um_ins_ctx, ((1, 2), (1, 2))).is_none());
+
+        // Balanced inline backtick in both orig and edited line stays on the local fast path.
+        let bal_txt = "Intro prose line with enough words for the guard zone.\n\n\
+                       Run `ok` now.\n\n\
+                       Outro prose line with enough words for the guard zone.\n";
+        let bal_edit = bal_txt.replace("`ok`", "`go`");
+        let ba: Vec<&str> = bal_txt.split_inclusive('\n').collect();
+        let bb: Vec<&str> = bal_edit.split_inclusive('\n').collect();
+        let b_orig = Extracted::new(bal_txt);
+        let b_edit = Extracted::new(&bal_edit);
+        let b_global: Vec<Entry> = entries("dropped", missing_extracted(&b_orig, &b_edit))
+            .chain(entries("added", added_extracted(&b_orig, &b_edit)))
+            .collect();
+        let b_ctx = LocalContext::new(bal_txt, &ba, &bb, &b_orig, &b_global);
+        let b_found = try_local_hunk(&b_ctx, ((2, 3), (2, 3))).expect("balanced local hunk");
+        assert_eq!(
+            b_found,
+            vec![
+                ("dropped", "code", "ok".to_string()),
+                ("added", "code", "go".to_string())
+            ]
+        );
+    }
+
+    #[test]
+    fn randomized_multi_hunk_markdown_matches_full_doc() {
+        let fragments = [
+            "The team may ship 1000 items within 45-60 minutes.\n",
+            "On 5 May Jones left after paying £5 and 5 pounds.\n",
+            "Will Smith must not skip `cargo test` at https://example.com/a.\n",
+            "She said 'can I afford it' before lunch.\n",
+            "He asked \"Can I afford it?\" after 10 kg arrived.\n",
+            "Run ``a`b`` for up to 4 retries and pay 1,000 today.\n",
+            "```sh\ncurl https://example.org/v1\necho 42\nMay Smith\n\nline two\n```\n",
+            "--- ... --- ... --- ... ---\n",
+            "\n",
+            "Keep the closing sentence plain and brief.\n",
+        ];
+        let mut seed: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for _ in 0..600 {
+            let n = 4 + (next() as usize % 8);
+            let mut orig_lines: Vec<&str> = (0..n)
+                .map(|_| fragments[next() as usize % fragments.len()])
+                .collect();
+            let mut edit_lines = orig_lines.clone();
+            let edits = 1 + (next() as usize % 4);
+            for _ in 0..edits {
+                let idx = next() as usize % edit_lines.len().max(1);
+                match next() % 3 {
+                    0 if !edit_lines.is_empty() => {
+                        edit_lines[idx] = fragments[next() as usize % fragments.len()];
+                    }
+                    1 if !edit_lines.is_empty() => {
+                        edit_lines.remove(idx);
+                    }
+                    _ => {
+                        edit_lines.insert(idx, fragments[next() as usize % fragments.len()]);
+                    }
+                }
+            }
+            if next() % 5 == 0 {
+                orig_lines.push("No trailing newline");
+            }
+            let original = orig_lines.concat();
+            let edited = edit_lines.concat();
+            assert_matches_full_doc(&original, &edited);
+        }
     }
 }

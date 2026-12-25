@@ -131,21 +131,26 @@ This measures `laconic-check preserve` against a fact checker Laconic's author d
 cargo build --release --manifest-path tools/laconic-check/Cargo.toml
 laconic-evals fact-audit --laconic-check tools/laconic-check/target/release/laconic-check
 laconic-evals fact-audit --laconic-check tools/laconic-check/target/release/laconic-check --loose
+laconic-evals fact-audit --laconic-check tools/laconic-check/target/release/laconic-check --facts
 ```
+
+On 25 December 2026 Hugging Face had disabled the benchmark's dataset and answered its downloads with HTTP 401, so the command stops at the first rewrite file it has not cached. The benchmark's own deposit of the [2026-10 cycle on Zenodo](https://zenodo.org/records/23076646) holds the same rewrites: put the files of its `data/cycles/2026-10/data` folder in `evals/results/fact-audit/6306b2043736dd958cf39ee1d9a64956c54dd78a/2026-10` and run the command again. With them, `main` gave the default and `--loose` figures below unchanged.
 
 Measured on 13 November 2026 over the 363 rewrites the paper judged (11 commercial humanisers, 33 texts each), benchmark revision `6306b2043736dd958cf39ee1d9a64956c54dd78a` and `humanizer-fact-audit` commit `e665dda0506a64c834886c94d8f328d447119a07`. A document counts under a kind when the paper marks at least one of its units of that kind altered, and `preserve` counts as reporting it when it reports any dropped item of that kind, not necessarily the same unit, so '43 of 47' is not a recall figure. Both versions ran on Linux (x86_64) as release binaries; the 0.5.0 counts, rerun on 14 November, match those first measured on commit `882cb7e` before its release:
 
-| Documents the paper marks as | Documents | laconic-check 0.4.0 | laconic-check 0.5.0 | `main` with `--loose` |
-| --- | --- | --- | --- | --- |
-| Any unit altered | 105 | 105 fail | 105 fail | 105 fail |
-| Numbers altered | 47 | 44 report a dropped number or quantity | 43 | 43 |
-| Quotations of 3 or more words altered | 58 | 58 report a dropped quotation | 58 | 58 |
-| Names altered | 28 | 20 list a name to check | 20 | 20 |
-| Every unit kept | 258 | 17 pass; 224 fail only on meaning words; 0 fail on a month, inline code or URL; 17 fail on a number, quantity or quotation | 23 pass; 222; 0; 13 | 64 pass; 182; 0; 12 |
+| Documents the paper marks as | Documents | laconic-check 0.4.0 | laconic-check 0.5.0 | `main` with `--loose` | `main` with `--facts` |
+| --- | --- | --- | --- | --- | --- |
+| Any unit altered | 105 | 105 fail | 105 fail | 105 fail | 96 fail |
+| Numbers altered | 47 | 44 report a dropped number or quantity | 43 | 43 | 43 |
+| Quotations of 3 or more words altered | 58 | 58 report a dropped quotation | 58 | 58 | 58 |
+| Names altered | 28 | 20 list a name to check | 20 | 20 | 20 |
+| Every unit kept | 258 | 17 pass; 224 fail only on meaning words; 0 fail on a month, inline code or URL; 17 fail on a number, quantity or quotation | 23 pass; 222; 0; 13 | 64 pass; 182; 0; 12 | 246 pass; 0; 0; 12 |
 
 Both versions fail every document the paper marks altered. In each of the 4 documents whose altered number 0.5.0 misses, the altered unit is a 'first', and `preserve` does not read ordinal words, so neither version can see it. 0.4.0 reported one of the 4, cleverhumanizer's s17, for a wrong reason: it read the source's bold list markers ('**1.**') as numbers the rewrite dropped. 0.5.0 reads them as layout, so it no longer reports a number in that document, which still fails on dropped meaning words ('not' 6 times to 2). It also stops reporting bold markers in 7 documents the paper marks fully kept.
 
 `main` without `--loose` gives the 0.5.0 counts but for 1 kept document, which now fails only on meaning words: since 15 November `preserve` compares a quotation set as its own sentence without its new capital or question mark, and reads a range written with a spaced dash, or with a hyphen before 'to', in its unit. No altered document stopped failing. With `--loose`, a lost word of frequency, quantity, ability, prediction, cause or hedging is listed to check instead of failing, so 64 of the 258 documents the paper marks fully kept pass instead of 23. That column was measured on 15 November 2026 with release builds of `main` on Windows and Linux (x86_64), and again on Linux after the quotation and range change.
+
+With `--facts`, measured on 25 December 2026 with a release build on Windows (x86_64), no meaning word, name or quantifier fails, so 246 of the 258 kept documents pass. The other 12 each lost something literal: 7 a short quotation such as 'good enough' or its marks, and 5 a figure or its unit, such as a dropped 'two weeks'. The cost is 9 altered documents that pass: 5 lost only a name and 4 only the ordinal 'first'. With `--strict` too, 217 of the 258 pass, as the other 29 add a figure or quotation. `--facts` suits a rewrite free to change its wording; where a lost 'not' or 'must' would matter, keep the default or read each `check` line.
 
 The default stays as it is, on a hand reading of the 41 documents that `--loose` newly passes (15 November 2026; picked from 0.5.0's default output as the kept documents whose every failing line is a word on the `--loose` list). The paper judges numbers, names and quotations only, so a document it marks kept can still lose meaning. In 10 of the 41, the rewrite keeps a claim but drops its hedge, so the claim overstates the source. For instance, 'Technology evolves rapidly, often outpacing legislation' becomes 'laws can't keep up'; 7 of the 10 drop 'often' from 2 source sentences. In 19 the word's sense survives in a paraphrase ('because of' becomes 'due to'). In 12 the clause that held it is cut or replaced by a different claim. A `--loose` default would stop failing those 10 overstatements to spare 31 failures that are not overstatements, and would still fail 194 of the 258 documents. The labels are one reader's, and the documents are not independent: 11 tools rewrote the same 10 source texts.
 
@@ -157,13 +162,15 @@ Two documents the paper marks kept, cleverhumanizer's s24 and s28, keep scare-qu
 
 The rules above were tuned on the 2026-10 cycle. To test them on rewrites they were not tuned on, `factalign.py`, the checker in `humanizer-fact-audit` at the commit above, judged the benchmark's 2026-11 cycle at revision `35cf47ea697819c30d2d7845d37389db318e0363`: 330 rewrites, 33 by each of 10 commercial humanisers. Run with spaCy 3.8.7 and `en_core_web_sm` 3.8.0, it first reproduced all 363 of the paper's 2026-10 judgements exactly, all 1,034 units. `preserve` ran as a release build on Windows (x86_64) on 17 November 2026, with 2 fixes this cycle prompted, so the cycle is not wholly held out: it reports a dropped day name, and '5:00 p.m.' matches '5 p.m.', but '5:30' does not match 5.
 
-| Documents `factalign.py` marks as | Documents | `preserve` | `preserve --loose` |
-| --- | --- | --- | --- |
-| Any unit altered | 82 | 79 fail | 76 fail |
-| Numbers and dates altered | 48 | 30 report a dropped number or quantity | 30 |
-| Quotations of 3 or more words altered | 28 | 28 report a dropped quotation | 28 |
-| Names altered | 35 | 23 list a name to check | 23 |
-| Every unit kept | 248 | 19 pass; 203 fail only on meaning words; 0 fail on a month, inline code or URL; 26 fail on a number, quantity or quotation | 51 pass; 171; 0; 26 |
+| Documents `factalign.py` marks as | Documents | `preserve` | `preserve --loose` | `preserve --facts` |
+| --- | --- | --- | --- | --- |
+| Any unit altered | 82 | 79 fail | 76 fail | 56 fail |
+| Numbers and dates altered | 48 | 30 report a dropped number or quantity | 30 | 30 |
+| Quotations of 3 or more words altered | 28 | 28 report a dropped quotation | 28 | 28 |
+| Names altered | 35 | 23 list a name to check | 23 | 23 |
+| Every unit kept | 248 | 19 pass; 203 fail only on meaning words; 0 fail on a month, inline code or URL; 26 fail on a number, quantity or quotation | 51 pass; 171; 0; 26 | 222 pass; 0; 0; 26 |
+
+The `--facts` column was measured on 25 December 2026 from the benchmark's [2026-11 deposit on Zenodo](https://zenodo.org/records/23869067), judged again by the same `factalign.py`, spaCy and model; the other 2 columns came out the same. Of the 26 altered documents that pass with `--facts`, 15 lost only a name and 11 an ordinal, a list marker or the '00' of a time.
 
 Of the 3 altered documents that pass, 2 lost only a name and 1 only the ordinal 'first'. Of the 18 number documents without a dropped number, 15 lost a list item's marker ('7.' or '2.') or the ordinal 'first', which `preserve` does not track; 2 lost 'Thursday', which `preserve` now reports as a dropped day name, a line the table counts under neither kind; and in 1 `factalign.py` counts the '00' of '5:00 p.m.' as a number, though the rewrite says '5 p.m.'. Without the 2 fixes, `preserve` failed 78 altered documents, reported that '00' as a dropped number and failed 3 more kept documents on a number. Of the 26 kept documents that fail on a number, quantity or quotation, 21 fail on a quotation: 14 lost a quotation of 1 or 2 words, which the paper does not judge, and 7 kept a longer quotation's words but not its quotation marks as written.
 

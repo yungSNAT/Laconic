@@ -60,13 +60,28 @@ fn preserve_reports_a_dropped_and_an_added_item() {
     let lines = laconic_check::preserve::report(
         "Revenue rose 5% to $47.3 million.",
         "Revenue rose to $47.3 billion.",
-        false,
+        Tier::Full,
     )
     .lines;
     assert_eq!(
         get("lines"),
         &Json::Array(lines.into_iter().map(Json::String).collect())
     );
+}
+
+#[test]
+fn loose_lists_a_lost_hedge_without_failing() {
+    write(0, b"It often passes.");
+    write(1, b"It passes.");
+    for (loose, dropped) in [(false, true), (true, false)] {
+        let Json::Object(report) = read(preserve(loose)) else {
+            panic!("not an object");
+        };
+        assert!(
+            report.contains(&("dropped".into(), Json::Bool(dropped))),
+            "{loose}: {report:?}"
+        );
+    }
 }
 
 #[test]

@@ -91,6 +91,41 @@ fn loose_lists_a_lost_hedge_or_frequency_word_to_check_and_passes() {
 }
 
 #[test]
+fn facts_fails_only_on_literal_facts_in_any_option_order() {
+    let reworded = files(
+        "facts-reworded",
+        "You must not pay the $1,200 fee before 3 May.",
+        "Hold the $1,200 fee until 3 May.",
+    );
+    assert_eq!(preserve(&[], &reworded).0, 1);
+    assert_eq!(preserve(&["--loose"], &reworded).0, 1);
+    let wanted = "No tracked items dropped; meaning not checked.\ncheck meaning word: 'not' (1 before, 0 after)\ncheck meaning word: 'must' (1 before, 0 after)\ncheck meaning word: 'before' (1 before, 0 after)\ncheck added meaning word: 'until' (0 before, 1 after)\nlength: 10 to 7 words (70% of the original)\n";
+    for args in [
+        &["--facts"][..],
+        &["--facts", "--strict"],
+        &["--facts", "--loose"],
+        &["--loose", "--facts"],
+        &["--facts", "--"],
+    ] {
+        assert_eq!(preserve(args, &reworded), (0, wanted.into()), "{args:?}");
+    }
+    let changed = files(
+        "facts-changed",
+        "Pay the $1,200 fee.",
+        "Pay the $1,300 fee.",
+    );
+    assert_eq!(preserve(&["--facts"], &changed).0, 1);
+    // An invented figure passes until --strict, as it does without --facts.
+    let invented = files(
+        "facts-invented",
+        "Refund the fee.",
+        "Refund the $1,200 fee.",
+    );
+    assert_eq!(preserve(&["--facts"], &invented).0, 0);
+    assert_eq!(preserve(&["--facts", "--strict"], &invented).0, 1);
+}
+
+#[test]
 fn a_dropped_name_is_advisory_even_with_strict() {
     let pair = files(
         "name",

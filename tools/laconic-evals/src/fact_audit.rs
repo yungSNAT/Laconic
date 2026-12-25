@@ -229,21 +229,19 @@ pub fn preserve_files(
     Ok((dir, [original, edited].map(|p| p.display().to_string())))
 }
 
-/// Whether `preserve` fails the rewrite, and what it flags, run with `--loose` when `loose`.
+/// Whether `preserve` fails the rewrite, and what it flags, run with `flag` such as `--loose`.
 /// `binary` is the executable file `main` resolved; exit 0 is a pass, 1 a failure and any
 /// other status an error.
 pub fn preserve(
     binary: &str,
     source: &str,
     rewrite: &str,
-    loose: bool,
+    flag: Option<&str>,
     exec: Exec,
 ) -> Result<(bool, Kinds), String> {
     let (_dir, files) = preserve_files(source, rewrite)?;
     let mut command = vec![binary.to_owned(), "preserve".to_owned()];
-    if loose {
-        command.push("--loose".to_owned());
-    }
+    command.extend(flag.map(str::to_owned));
     command.extend(files);
     let done = exec(&command, &Input::Inherit).map_err(|e| e.message(binary))?;
     if done.code != 0 && done.code != 1 {

@@ -169,27 +169,25 @@ fn the_fact_audit_reads_its_cache_and_prints_the_report() {
         preserve: &preserve,
         ..NONE
     };
-    let (status, printed) = call(
-        &[
-            "fact-audit",
-            "--laconic-check",
-            "lc",
-            "--cache",
-            &arg(dir.path()),
-            "--loose",
-        ],
-        &tools,
-    );
-    assert_eq!(status, Ok(0));
-    assert!(printed.starts_with("Judged documents: 1\n\n"), "{printed}");
-    assert!(
-        printed.ends_with("Documents where the checkers differ on numbers or quotations: 0\n"),
-        "{printed}"
-    );
-    assert_eq!(
-        calls.lock().unwrap()[0][..3],
-        ["/bin/lc", "preserve", "--loose"]
-    );
+    let cache = arg(dir.path());
+    let command = ["fact-audit", "--laconic-check", "lc", "--cache", &cache];
+    for flags in [&[][..], &["--loose"], &["--facts"]] {
+        let (status, printed) = call(&[&command, flags].concat(), &tools);
+        assert_eq!(status, Ok(0));
+        assert!(printed.starts_with("Judged documents: 1\n\n"), "{printed}");
+        assert!(
+            printed.ends_with("Documents where the checkers differ on numbers or quotations: 0\n"),
+            "{printed}"
+        );
+        // The 2 files come last.
+        let ran = calls.lock().unwrap().pop().unwrap();
+        assert_eq!(
+            ran[..ran.len() - 2],
+            [&["/bin/lc", "preserve"], flags].concat()
+        );
+    }
+    let both = ["laconic-evals", "fact-audit", "--loose", "--facts"];
+    assert!(Cli::try_parse_from(both).is_err());
 }
 
 #[test]

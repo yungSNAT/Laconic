@@ -7,8 +7,9 @@
 
 use std::io::{BufRead, Read, Write};
 
+use crate::preserve::{self, Tier};
 use crate::settings::{LineProtectCache, Settings};
-use crate::{instructions, lint, preserve};
+use crate::{instructions, lint};
 
 /// The longest text argument, in characters.
 const MAX_INPUT: usize = 200_000;
@@ -393,10 +394,16 @@ fn tools() -> Json {
                 ("original", "The text before editing."),
                 ("edited", "The text after editing."),
             ],
-            &[(
-                "loose",
-                "If true, list a lost word of frequency, quantity, ability, prediction, cause or hedging, such as 'often', 'some', 'can' or 'likely', as a 'check meaning word' line instead of a dropped one, as the CLI's --loose does. A lost hedge can still overstate a claim. Default false.",
-            )],
+            &[
+                (
+                    "loose",
+                    "If true, list a lost word of frequency, quantity, ability, prediction, cause or hedging, such as 'often', 'some', 'can' or 'likely', as a 'check meaning word' line instead of a dropped one, as the CLI's --loose does. A lost hedge can still overstate a claim. Default false.",
+                ),
+                (
+                    "facts",
+                    "If true, report only numbers, quantities, dates, quotations, inline code, URLs and swapped payments as dropped, changed or added, and list every meaning word, name and quantifier on a 'check' line, as the CLI's --facts does, for a rewrite free to change its wording. A lost 'not' is then only listed, so read those lines. It covers all that loose does. Default false.",
+                ),
+            ],
         ),
     ])
 }
@@ -477,9 +484,9 @@ fn call_tool(params: Option<&Json>) -> Result<String, String> {
         Some(_) => return Err("arguments must be an object".into()),
     };
     for (key, value) in args {
-        if name == "preserve" && key == "loose" {
+        if name == "preserve" && matches!(key.as_str(), "loose" | "facts") {
             if !matches!(value, Json::Bool(_)) {
-                return Err("loose must be true or false".into());
+                return Err(format!("{key} must be true or false"));
             }
             continue;
         }
@@ -525,11 +532,18 @@ fn call_tool(params: Option<&Json>) -> Result<String, String> {
             let (Some(original), Some(edited)) = (arg("original"), arg("edited")) else {
                 return Err("original and edited are required".into());
             };
-            let loose = params
-                .and_then(|p| p.get("arguments"))
-                .and_then(|a| a.get("loose"))
-                == Some(&Json::Bool(true));
-            Ok(preserve::report(original, edited, loose).lines.join("\n"))
+            let on = |flag: &str| {
+                let arguments = params.and_then(|p| p.get("arguments"));
+                arguments.and_then(|a| a.get(flag)) == Some(&Json::Bool(true))
+            };
+            let tier = if on("facts") {
+                Tier::Facts
+            } else if on("loose") {
+                Tier::Loose
+            } else {
+                Tier::Full
+            };
+            Ok(preserve::report(original, edited, tier).lines.join("\n"))
         }
         _ => Err(format!("unknown tool: {name}")),
     }
@@ -1209,12 +1223,14 @@ mod tests {
                 Json::Array(vec![text("original"), text("edited")])
             ]
         );
-        let loose = tools[1]
-            .get("inputSchema")
-            .and_then(|s| s.get("properties"))
-            .and_then(|p| p.get("loose"))
-            .and_then(|l| l.get("type"));
-        assert_eq!(loose, Some(&text("boolean")));
+        for flag in ["loose", "facts"] {
+            let kind = tools[1]
+                .get("inputSchema")
+                .and_then(|s| s.get("properties"))
+                .and_then(|p| p.get(flag))
+                .and_then(|l| l.get("type"));
+            assert_eq!(kind, Some(&text("boolean")), "{flag}");
+        }
         let lint = tools[0]
             .get("inputSchema")
             .and_then(|s| s.get("properties"))
@@ -1240,7 +1256,7 @@ mod tests {
         );
         assert_eq!(
             report,
-            preserve::report("Keep 42 items.\n", "Keep items.\n", false)
+            preserve::report("Keep 42 items.\n", "Keep items.\n", Tier::Full)
                 .lines
                 .join("\n")
         );
@@ -1265,7 +1281,9 @@ mod tests {
             assert!(!report.contains(check), "{report}");
             assert_eq!(
                 report,
-                preserve::report(original, edited, false).lines.join("\n")
+                preserve::report(original, edited, Tier::Full)
+                    .lines
+                    .join("\n")
             );
         }
         let (report, failed) = call_preserve(r#","loose":true"#);
@@ -1273,7 +1291,9 @@ mod tests {
         assert!(report.lines().any(|line| line == check), "{report}");
         assert_eq!(
             report,
-            preserve::report(original, edited, true).lines.join("\n")
+            preserve::report(original, edited, Tier::Loose)
+                .lines
+                .join("\n")
         );
         for loose in [r#","loose":"true""#, r#","loose":1"#, r#","loose":null"#] {
             assert_eq!(
@@ -1285,6 +1305,36 @@ mod tests {
     }
 
     #[test]
+    fn preserve_reports_only_literal_facts_as_dropped_when_facts_is_true() {
+        let (original, edited) = ("Do not pay $5 or $6.\n", "Pay $5.\n");
+        let call_preserve = |flags: &str| {
+            call(&format!(
+                r#"{{"name":"preserve","arguments":{{"original":{},"edited":{}{flags}}}}}"#,
+                to_string(&text(original)),
+                to_string(&text(edited))
+            ))
+        };
+        for (flags, tier) in [
+            (r#","facts":false"#, Tier::Full),
+            (r#","facts":false,"loose":true"#, Tier::Loose),
+            (r#","facts":true"#, Tier::Facts),
+            (r#","facts":true,"loose":true"#, Tier::Facts),
+        ] {
+            let wanted = preserve::report(original, edited, tier).lines.join("\n");
+            assert_eq!(call_preserve(flags), (wanted, false), "{flags}");
+        }
+        let (report, _) = call_preserve(r#","facts":true"#);
+        assert!(
+            report.starts_with("dropped number: $6\ncheck meaning word: 'not' "),
+            "{report}"
+        );
+        assert_eq!(
+            call_preserve(r#","facts":"true""#),
+            ("facts must be true or false".to_string(), true)
+        );
+    }
+
+    #[test]
     fn bad_tool_calls_are_errors_in_the_result() {
         let long = "a".repeat(MAX_INPUT + 1);
         for (arguments, message) in [
@@ -1292,9 +1342,13 @@ mod tests {
                 r#"{"name":"lint","arguments":{"text":1}}"#.to_string(),
                 "every argument must be a string",
             ),
-            // `loose` is a flag of preserve only.
+            // `loose` and `facts` are flags of preserve only.
             (
                 r#"{"name":"lint","arguments":{"text":"a","loose":true}}"#.to_string(),
+                "every argument must be a string",
+            ),
+            (
+                r#"{"name":"lint","arguments":{"text":"a","facts":true}}"#.to_string(),
                 "every argument must be a string",
             ),
             (

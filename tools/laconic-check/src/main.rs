@@ -30,7 +30,7 @@ fn usage_text() -> String {
         .map(|r| r.name)
         .collect();
     format!(
-        "usage:\n  laconic-check lint [options] <file.md | ->...\n  laconic-check preserve [--strict] [--loose] <original> <edited>\n  laconic-check diff [--receipt[=markdown|json]] <original> <edited>\n  laconic-check mcp\n  laconic-check lsp\n  laconic-check hook\n  laconic-check completions <bash|zsh|fish|powershell>\n  laconic-check instructions [config|rules]\n\n\
+        "usage:\n  laconic-check lint [options] <file.md | ->...\n  laconic-check preserve [--strict] [--loose | --facts] <original> <edited>\n  laconic-check diff [--receipt[=markdown|json]] <original> <edited>\n  laconic-check mcp\n  laconic-check lsp\n  laconic-check hook\n  laconic-check completions <bash|zsh|fish|powershell>\n  laconic-check instructions [config|rules]\n\n\
          lint options:\n  \
            --format <name>     output format: text (default), json or sarif\n  \
            --json              print one JSON document instead of a line a finding\n  \
@@ -57,6 +57,10 @@ fn usage_text() -> String {
          quantifier (check quantifier) and a lost word of frequency, quantity, ability,\n\
          prediction, cause or hedging, such as 'often' or 'can', are listed to check\n\
          instead; a swap such as 'all' to 'some' adds a word, which --strict fails on.\n\
+         With --facts, for a rewrite free to change its wording, only a number, quantity,\n\
+         date, quotation, inline code, URL or swapped payment fails, whether dropped or,\n\
+         with --strict, added; every meaning word, name and quantifier is listed to\n\
+         check.\n\
          A clean result does not check meaning.\n\
          diff prints the edit hunks of 2 texts by line and marks each that holds an item preserve\n\
          reports dropped, changed or added; with --receipt (markdown by default, or json) it prints a\n\
@@ -471,13 +475,15 @@ fn main() -> ExitCode {
             }
         },
         Some("preserve") => {
-            // `--strict` and `--loose` may come anywhere before `--`; after it, every argument
-            // is a file.
-            let (mut strict, mut loose, mut options, mut files) = (false, false, true, Vec::new());
+            // Options may come anywhere before `--`; after it, every argument is a file.
+            // `--facts` lists all that `--loose` does, so it wins when both are given.
+            let (mut strict, mut tier, mut options, mut files) =
+                (false, preserve::Tier::Full, true, Vec::new());
             for arg in &args[1..] {
                 match arg.as_str() {
                     "--strict" if options => strict = true,
-                    "--loose" if options => loose = true,
+                    "--loose" if options => tier = tier.max(preserve::Tier::Loose),
+                    "--facts" if options => tier = preserve::Tier::Facts,
                     "--" if options => options = false,
                     _ => files.push(arg),
                 }
@@ -489,7 +495,7 @@ fn main() -> ExitCode {
                 Ok(pair) => pair,
                 Err(code) => return code,
             };
-            let report = preserve::report(&original, &edited, loose);
+            let report = preserve::report(&original, &edited, tier);
             for line in &report.lines {
                 println!("{line}");
             }

@@ -379,14 +379,17 @@ fn run(cli: Cli, out: &mut dyn Write, tools: &Tools) -> Result<u8, Stop> {
             laconic_check,
             cache,
             loose,
+            facts,
         } => {
+            let flags = [(loose, "--loose"), (facts, "--facts")];
+            let flag = flags.iter().find(|(on, _)| *on).map(|(_, flag)| *flag);
             let binary = (tools.which)(&laconic_check).ok_or_else(|| {
                 Stop::Usage(format!(
                     "--laconic-check {laconic_check} is not an executable file"
                 ))
             })?;
             let check = |binary: &str, source: &str, rewrite: &str| {
-                fact_audit::preserve(binary, source, rewrite, loose, tools.preserve)
+                fact_audit::preserve(binary, source, rewrite, flag, tools.preserve)
             };
             let (counts, differences) =
                 fact_audit::run(&binary.display().to_string(), &cache, &check, tools.get)?;

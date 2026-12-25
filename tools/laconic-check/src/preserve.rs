@@ -403,29 +403,56 @@ pub struct Report {
     pub added: bool,
 }
 
-/// `loose` is `--loose`: a lost word of `CHECK_WORDS` is listed to check, as a lost name is, and
-/// does not fail. A swap such as 'all' to 'some' also adds a word, which `--strict` fails on.
-pub fn report(original: &str, edited: &str, loose: bool) -> Report {
+/// How much of what `report` finds counts as dropped, changed or added. A higher tier lists more
+/// of it to check, as a lost name is, so an edit that passes one tier passes every higher one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Tier {
+    /// Every protected item.
+    Full,
+    /// `--loose`: not a lost word of `CHECK_WORDS` or a narrowed quantifier. A swap such as 'all'
+    /// to 'some' also adds a word, which `--strict` fails on.
+    Loose,
+    /// `--facts`: no meaning word, name or quantifier, lost or added, which leaves numbers,
+    /// quantities, dates, code, URLs, quotations and swapped payments.
+    Facts,
+}
+
+/// What the edit dropped, changed and added, with what `tier` does not fail listed to check.
+pub fn report(original: &str, edited: &str, tier: Tier) -> Report {
     let orig = Extracted::new(original);
     let edit = Extracted::new(edited);
     let mut missing = missing_extracted(&orig, &edit);
-    let mut loosened = Vec::new();
-    if loose && let Some(words) = missing.remove("meaning word") {
-        let (check, fail): (Vec<String>, Vec<String>) =
-            words.into_iter().partition(|item| to_check(item));
-        loosened = check;
+    let mut added = added_extracted(&orig, &edit);
+    let mut changed = changed_extracted(&orig, &edit);
+    let mut checks = Vec::new();
+    let mut check = |label: &str, items: Vec<String>| {
+        checks.extend(
+            items
+                .into_iter()
+                .map(|item| format!("check {label}: {item}")),
+        );
+    };
+    if tier >= Tier::Loose {
+        let words = missing.remove("meaning word").unwrap_or_default();
+        let (listed, fail): (Vec<String>, Vec<String>) = words
+            .into_iter()
+            .partition(|item| tier == Tier::Facts || to_check(item));
+        check("meaning word", listed);
         if !fail.is_empty() {
             missing.insert("meaning word", fail);
         }
+        check(
+            "quantifier",
+            changed.remove("quantifier").unwrap_or_default(),
+        );
     }
-    let added = added_extracted(&orig, &edit);
-    let mut changed = changed_extracted(&orig, &edit);
-    // Under `--loose` a narrowed quantifier is listed to check, as a lost one is.
-    let narrowed = if loose {
-        changed.remove("quantifier").unwrap_or_default()
-    } else {
-        Vec::new()
-    };
+    if tier == Tier::Facts {
+        check("name", changed.remove("name").unwrap_or_default());
+        check(
+            "added meaning word",
+            added.remove("meaning word").unwrap_or_default(),
+        );
+    }
     let mut lines = Vec::new();
     if missing.is_empty() && changed.is_empty() {
         lines.push("No tracked items dropped; meaning not checked.".to_string());
@@ -439,16 +466,7 @@ pub fn report(original: &str, edited: &str, loose: bool) -> Report {
     for (kind, items) in &added {
         lines.extend(items.iter().map(|item| format!("added {kind}: {item}")));
     }
-    lines.extend(
-        loosened
-            .iter()
-            .map(|item| format!("check meaning word: {item}")),
-    );
-    lines.extend(
-        narrowed
-            .iter()
-            .map(|item| format!("check quantifier: {item}")),
-    );
+    lines.extend(checks);
     // Like a lost name, a possible reversal is advice and never fails.
     lines.extend(
         reversal::reversals(&orig.prose_no_code, &edit.prose_no_code)
@@ -1557,7 +1575,7 @@ mod tests {
 
     #[test]
     fn reports_the_length_change_last_as_a_rounded_share() {
-        let report = report("one two three", "one  two\nthree four", false);
+        let report = report("one two three", "one  two\nthree four", Tier::Full);
         assert_eq!(
             report.lines.last().unwrap(),
             "length: 3 to 4 words (133% of the original)"
@@ -1841,14 +1859,14 @@ mod tests {
         let lines = report(
             "Pass `--not cached` to the tool.",
             "Pass `--cached` to the tool.",
-            false,
+            Tier::Full,
         )
         .lines;
         assert!(
             !lines.iter().any(|l| l.starts_with("check reversal:")),
             "{lines:?}"
         );
-        let lines = report("Do not delete the cache.", "Delete the cache.", true).lines;
+        let lines = report("Do not delete the cache.", "Delete the cache.", Tier::Loose).lines;
         assert!(
             lines.contains(
                 &"check reversal: 'delete' is no longer negated in \"Delete the cache.\""
@@ -2438,7 +2456,7 @@ Priya said.",
             (0..3)
                 .map(|_| {
                     let start = std::time::Instant::now();
-                    assert_eq!(report(&text, &text, false).lines.len(), 2);
+                    assert_eq!(report(&text, &text, Tier::Full).lines.len(), 2);
                     start.elapsed()
                 })
                 .min()
@@ -2459,9 +2477,9 @@ Priya said.",
             "Users export reports, and it works.",
         );
         // By default each loss fails; under `--loose` each is listed to check.
-        let strict = report(original, edited, false);
+        let strict = report(original, edited, Tier::Full);
         assert!(strict.dropped, "{:?}", strict.lines);
-        let loosened = report(original, edited, true);
+        let loosened = report(original, edited, Tier::Loose);
         assert!(!loosened.dropped, "{:?}", loosened.lines);
         for word in ["some", "can", "will", "likely", "often"] {
             let line = format!("check meaning word: '{word}' (1 before, 0 after)");
@@ -2476,14 +2494,14 @@ Priya said.",
             ("All users qualify.", "Some users qualify."),
             ("We can't pay.", "We won't pay."),
         ] {
-            let swapped = report(original, edited, true);
+            let swapped = report(original, edited, Tier::Loose);
             assert!(!swapped.dropped && swapped.added, "{:?}", swapped.lines);
         }
         // A narrowed quantifier fails by default and is listed to check under `--loose`.
         let line = "quantifier: narrowed in \"Some users qualify.\"".to_string();
-        let narrowed = report("All users qualify.", "Some users qualify.", false);
+        let narrowed = report("All users qualify.", "Some users qualify.", Tier::Full);
         assert!(narrowed.lines.contains(&format!("changed {line}")));
-        let loosened = report("All users qualify.", "Some users qualify.", true);
+        let loosened = report("All users qualify.", "Some users qualify.", Tier::Loose);
         assert!(loosened.lines.contains(&format!("check {line}")));
         // Negation, 'every', 'only', order, obligation, possibility and bounds still fail.
         for (original, edited) in [
@@ -2496,13 +2514,13 @@ Priya said.",
             ("Up to 4 run at once.", "4 run at once."),
             ("It can often fail if not tested.", "It fails if tested."),
         ] {
-            let failed = report(original, edited, true);
+            let failed = report(original, edited, Tier::Loose);
             assert!(failed.dropped, "{original} to {edited}: {:?}", failed.lines);
         }
         let mixed = report(
             "It can often fail if not tested.",
             "It fails if tested.",
-            true,
+            Tier::Loose,
         );
         assert_eq!(
             mixed.lines[..3],
@@ -2514,12 +2532,157 @@ Priya said.",
         );
     }
 
+    /// An edit that loses one literal fact, with the kind `report` gives it.
+    const LOST_FACTS: &[(&str, &str, &str)] = &[
+        ("It cost $500.", "It cost $550.", "dropped number: $500"),
+        ("It cost $500.", "It cost £500.", "dropped number: $500"),
+        ("Growth was -3%.", "Growth was 3%.", "dropped number: -3%"),
+        (
+            "It cost $47.3 million.",
+            "It cost $47.3 billion.",
+            "dropped quantity: 47.3 million",
+        ),
+        ("Due 3 March.", "Due 3 April.", "dropped month: March"),
+        (
+            "It is due on Monday.",
+            "It is due on Tuesday.",
+            "dropped weekday: Monday",
+        ),
+        (
+            "Run `cargo test --all`.",
+            "Run `cargo test`.",
+            "dropped code: cargo test --all",
+        ),
+        ("Set `user_id`.", "Set `userId`.", "dropped code: user_id"),
+        (
+            "Read [it](https://a.au/x).",
+            "Read [it](https://a.au/y).",
+            "dropped url: https://a.au/x",
+        ),
+        (
+            "She said 'pay it now'.",
+            "She said 'pay it soon'.",
+            "dropped quotation: pay it now",
+        ),
+        (
+            "Ibis paid Tern $5.",
+            "Tern paid Ibis $5.",
+            "changed payment direction: $5: Ibis and Tern swapped",
+        ),
+        (
+            "Ibis paid Tern $5 on 1 May and $6 on 2 May.",
+            "Ibis paid Tern $6 on 1 May and $5 on 2 May.",
+            "changed payment date: $5: 1 May to 2 May",
+        ),
+    ];
+
+    #[test]
+    fn every_tier_fails_a_lost_or_changed_literal_fact() {
+        for (original, edited, line) in LOST_FACTS {
+            for tier in [Tier::Full, Tier::Loose, Tier::Facts] {
+                let report = report(original, edited, tier);
+                assert!(report.dropped, "{tier:?}: {original} to {edited}");
+                assert!(
+                    report.lines.iter().any(|l| l == line),
+                    "{tier:?}: {line}: {:?}",
+                    report.lines
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn facts_lists_every_word_name_and_quantifier_to_check_without_failing() {
+        let original = "All users must not wait. We paid Mr Grey $5 before 3 May.";
+        let edited = "Some users may wait. By 3 May, we paid Mr Green $5.";
+        let full = report(original, edited, Tier::Full);
+        assert!(full.dropped && full.added, "{:?}", full.lines);
+        assert!(report(original, edited, Tier::Loose).dropped);
+        let facts = report(original, edited, Tier::Facts);
+        assert!(!facts.dropped && !facts.added, "{:?}", facts.lines);
+        assert_eq!(
+            facts.lines,
+            [
+                "No tracked items dropped; meaning not checked.",
+                "check meaning word: 'not' (1 before, 0 after)",
+                "check meaning word: 'must' (1 before, 0 after)",
+                "check meaning word: 'all' (1 before, 0 after)",
+                "check meaning word: 'before' (1 before, 0 after)",
+                "check quantifier: narrowed in \"Some users may wait.\"",
+                "check name: 'Mr Grey' to 'Mr Green'",
+                "check added meaning word: 'may' (0 before, 1 after)",
+                "check added meaning word: 'some' (0 before, 1 after)",
+                "check reversal: 'wait' is no longer negated in \"Some users may wait.\"",
+                "check name: Mr Grey",
+                "check added name: Mr Green",
+                "length: 13 to 12 words (92% of the original)",
+            ]
+        );
+    }
+
+    #[test]
+    fn facts_fails_on_the_fact_alone_when_words_are_lost_too() {
+        let report = report(
+            "You must pay the $1,200 fee before Friday.",
+            "Pay the fee by Friday.",
+            Tier::Facts,
+        );
+        assert!(report.dropped);
+        assert_eq!(
+            report.lines[..3],
+            [
+                "dropped number: $1,200",
+                "check meaning word: 'must' (1 before, 0 after)",
+                "check meaning word: 'before' (1 before, 0 after)",
+            ]
+        );
+    }
+
+    #[test]
+    fn facts_accepts_the_same_fact_written_another_way() {
+        for (original, edited) in [
+            ("The three firms paid $1000.", "3 firms paid $1,000."),
+            ("Rates rose 5 per cent.", "Rates rose 5%."),
+            (
+                "Meet at 5:00 p.m. on 3 Sept.",
+                "Meet on 3 September at 5pm.",
+            ),
+            ("She said \"pay it now\".", "'Pay it now,' she said."),
+            ("See https://a.au/x.", "See [the page](https://a.au/x)."),
+        ] {
+            let report = report(original, edited, Tier::Facts);
+            assert!(
+                !report.dropped && !report.added,
+                "{original} to {edited}: {:?}",
+                report.lines
+            );
+        }
+    }
+
+    #[test]
+    fn facts_counts_an_added_fact_but_not_an_added_word() {
+        for edited in [
+            "Refund the $1,200 fee.",
+            "Refund the fee in May 2026.",
+            "Refund the fee on Friday.",
+            "Refund the fee with `refund`.",
+            "Refund the fee: https://a.au/x.",
+            "Refund the 'late lodgment' fee.",
+        ] {
+            let report = report("Refund the fee.", edited, Tier::Facts);
+            assert!(!report.dropped && report.added, "{:?}", report.lines);
+        }
+        let words = report("Refund the fee.", "You must refund the fee.", Tier::Facts);
+        assert!(!words.added, "{:?}", words.lines);
+        assert!(report("Refund the fee.", "You must refund the fee.", Tier::Loose).added);
+    }
+
     #[test]
     fn a_name_only_the_edit_has_is_listed_and_never_fails() {
         let report = report(
             "The plan was approved.",
             "The plan was approved by Jane Smith.",
-            false,
+            Tier::Full,
         );
         assert!(
             report
@@ -2535,7 +2698,7 @@ Priya said.",
         let changed_exp = report(
             "The threshold is 1e6 samples at 2.5e-3 mW.",
             "The threshold is 1e9 samples at 2.5e-3 mW.",
-            false,
+            Tier::Full,
         );
         assert!(changed_exp.dropped, "{:?}", changed_exp.lines);
         assert!(
@@ -2547,7 +2710,7 @@ Priya said.",
         let normalised = report(
             "Peak load reached 1E+6 samples and 2.5e\u{2212}3 mW.",
             "Peak load reached 1e6 samples and 2.5e-3 mW.",
-            false,
+            Tier::Full,
         );
         assert!(
             !normalised.dropped && !normalised.added,
@@ -2565,7 +2728,7 @@ Priya said.",
             ("Output is 1.5e6Hz.", "Output is 1.5e6kHz."),
             ("Canvas is 1920px at 60fps.", "Canvas is 1920dpi at 60fps."),
         ] {
-            let res = report(original, edited, false);
+            let res = report(original, edited, Tier::Full);
             assert!(res.dropped, "{original} -> {edited}: {:?}", res.lines);
         }
 
@@ -2573,7 +2736,7 @@ Priya said.",
         let same_unit = report(
             "Latency stayed under 250 microseconds and 512 kibibytes.",
             "Latency stayed under 250µs and 512KiB.",
-            false,
+            Tier::Full,
         );
         assert!(
             !same_unit.dropped && !same_unit.added,
@@ -2582,7 +2745,7 @@ Priya said.",
         );
 
         // Attached lowercase 'us' is microseconds, whilst standalone 'US' / 'us' is not.
-        let attached_us = report("Latency was 250us.", "Latency was 250µs.", false);
+        let attached_us = report("Latency was 250us.", "Latency was 250µs.", Tier::Full);
         assert!(
             !attached_us.dropped && !attached_us.added,
             "{:?}",
@@ -2592,7 +2755,7 @@ Priya said.",
             ("Give 10 US states.", "Give 10 states."),
             ("Tell 2 us citizens.", "Tell 2 citizens."),
         ] {
-            let prose_us = report(original, edited, false);
+            let prose_us = report(original, edited, Tier::Full);
             assert!(
                 !prose_us.dropped,
                 "{original} -> {edited}: {:?}",
@@ -2601,7 +2764,7 @@ Priya said.",
         }
 
         // A trailing decimal point or comma before 'e' is not scientific notation, even with a unit.
-        let dot_e = report("See item 10.e6 here.", "See item 10 here.", false);
+        let dot_e = report("See item 10.e6 here.", "See item 10 here.", Tier::Full);
         assert!(!dot_e.dropped, "{:?}", dot_e.lines);
         let empty = HashSet::new();
         assert!(quantities("10.e6Hz 10,e6Hz", &empty).is_empty());
@@ -2625,7 +2788,7 @@ Priya said.",
             ("Cache holds 10gib.", "Cache holds 10mib."),
             ("Cache holds 10mib.", "Cache holds 10MiB."),
         ] {
-            let res = report(original, edited, false);
+            let res = report(original, edited, Tier::Full);
             assert!(res.dropped, "{original} -> {edited}: {:?}", res.lines);
         }
         assert_eq!(

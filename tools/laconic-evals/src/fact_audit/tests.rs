@@ -356,10 +356,17 @@ fn preserve_reads_the_report_and_refuses_a_usage_error() {
         done(1, "dropped number: -3%\n", "")
     };
     assert_eq!(
-        preserve("lc", "Growth was -3%.", "Growth was 3%.", false, &dropped).unwrap(),
+        preserve("lc", "Growth was -3%.", "Growth was 3%.", None, &dropped).unwrap(),
         (true, kinds(&["num"]))
     );
-    preserve("lc", "Growth was -3%.", "Growth was 3%.", true, &dropped).unwrap();
+    preserve(
+        "lc",
+        "Growth was -3%.",
+        "Growth was 3%.",
+        Some("--loose"),
+        &dropped,
+    )
+    .unwrap();
     let calls = recorder.calls();
     assert_eq!(calls[0].command[..2], ["lc", "preserve"]);
     assert_ne!(calls[0].command[2], "--loose");
@@ -367,12 +374,12 @@ fn preserve_reads_the_report_and_refuses_a_usage_error() {
     assert!(calls[0].inherited);
     let broken = |_: &[String], _: &Input| done(2, "", "usage\n");
     assert_eq!(
-        preserve("lc", "a", "b", false, &broken).unwrap_err(),
+        preserve("lc", "a", "b", None, &broken).unwrap_err(),
         "preserve exited 2: usage"
     );
     let passed = |_: &[String], _: &Input| done(0, "No tracked items dropped.\n", "");
     assert_eq!(
-        preserve("lc", "a", "a", false, &passed).unwrap(),
+        preserve("lc", "a", "a", None, &passed).unwrap(),
         (false, kinds(&[]))
     );
 }
@@ -414,14 +421,14 @@ fn exec_runs_preserve_end_to_end() {
     );
     let binary = binary.to_str().unwrap();
     assert_eq!(
-        preserve(binary, "a 4", "a", false, &exec).unwrap(),
+        preserve(binary, "a 4", "a", None, &exec).unwrap(),
         (true, kinds(&["num"]))
     );
     assert_eq!(
-        preserve(binary, "not", "", true, &exec).unwrap(),
+        preserve(binary, "not", "", Some("--loose"), &exec).unwrap(),
         (true, kinds(&["meaning"]))
     );
-    let missing = preserve("/no/such/laconic-check", "a", "b", false, &exec).unwrap_err();
+    let missing = preserve("/no/such/laconic-check", "a", "b", None, &exec).unwrap_err();
     assert!(
         missing.starts_with("cannot run /no/such/laconic-check: "),
         "{missing}"

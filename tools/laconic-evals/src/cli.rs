@@ -141,6 +141,9 @@ pub(super) enum Command {
         /// Run preserve with --loose.
         #[arg(long)]
         loose: bool,
+        /// Run preserve with --facts.
+        #[arg(long, conflicts_with = "loose")]
+        facts: bool,
     },
     /// Measures whether rewrites keep each fact and qualifier in a source text.
     FactSurvival {

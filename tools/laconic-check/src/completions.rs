@@ -85,7 +85,7 @@ fn bash(rules: &[&str]) -> String {
             ;;
         preserve)
             if [[ "$cur" == -* ]]; then
-                COMPREPLY=( $(compgen -W "--strict --loose" -- "$cur") )
+                COMPREPLY=( $(compgen -W "--strict --loose --facts" -- "$cur") )
             else
                 COMPREPLY=( $(compgen -f -- "$cur") )
             fi
@@ -186,6 +186,7 @@ _laconic-check() {{
                     _arguments \
                         '--strict[Fail on added items as well as dropped items]' \
                         '--loose[List lost hedge or frequency words to check]' \
+                        '--facts[Fail only on numbers, dates, quotations, code and URLs]' \
                         '1:original:_files' \
                         '2:edited:_files'
                     ;;
@@ -250,6 +251,7 @@ complete -c laconic-check -n "__fish_seen_subcommand_from lint" -l config -r -F 
 
 complete -c laconic-check -n "__fish_seen_subcommand_from preserve" -l strict -d "Fail on added items as well as dropped items"
 complete -c laconic-check -n "__fish_seen_subcommand_from preserve" -l loose -d "List lost hedge or frequency words to check"
+complete -c laconic-check -n "__fish_seen_subcommand_from preserve" -l facts -d "Fail only on numbers, dates, quotations, code and URLs"
 
 complete -c laconic-check -n "__fish_seen_subcommand_from diff" -l receipt -a "markdown json" -d "Print a preservation receipt (markdown default, or json)"
 
@@ -333,6 +335,7 @@ fn powershell(rules: &[&str]) -> String {
         $candidates = @(
             [System.Management.Automation.CompletionResult]::new('--strict', '--strict', [System.Management.Automation.CompletionResultType]::ParameterName, 'Fail on added items as well as dropped items')
             [System.Management.Automation.CompletionResult]::new('--loose', '--loose', [System.Management.Automation.CompletionResultType]::ParameterName, 'List lost hedge or frequency words to check')
+            [System.Management.Automation.CompletionResult]::new('--facts', '--facts', [System.Management.Automation.CompletionResultType]::ParameterName, 'Fail only on numbers, dates, quotations, code and URLs')
         )
     }} elseif ($subcommand -eq 'diff') {{
         $end = if ($wordToComplete -and $tokens[-1] -eq $wordToComplete) {{ $tokens.Count - 2 }} else {{ $tokens.Count - 1 }}
@@ -418,6 +421,7 @@ mod tests {
             "config",
             "strict",
             "loose",
+            "facts",
             "receipt",
             "help",
             "version",

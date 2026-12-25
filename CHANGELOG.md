@@ -78,6 +78,10 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
+### `laconic-check`: added
+
+- `preserve --facts` fails only on a number, quantity, date, quotation, inline code, URL or swapped payment, and lists every lost or added meaning word, name and quantifier on a `check` line, for a rewrite free to change its wording. On the fact audit, 246 of the 258 rewrites the paper marks fully kept pass (23 by default, 64 with `--loose`), and 96 of the 105 it marks altered fail; the other 9 lost only a name or the word 'first'. `--strict` with it fails on an added fact, not an added meaning word. The MCP `preserve` tool takes `facts: true`, and shell completions offer the option. The default and `--loose` are unchanged.
+
 ### `laconic-check`: fixed
 
 - `lint` reads the frontmatter, heading or code fence on line 1 of a file that opens with a byte order mark. It linted that frontmatter as prose, so a correct file failed, and `--metrics` counted its words (#346).

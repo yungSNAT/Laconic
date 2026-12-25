@@ -9,6 +9,7 @@
 use std::cell::RefCell;
 
 use laconic_check::mcp::{Json, to_string};
+use laconic_check::preserve::Tier;
 
 thread_local! {
     /// The texts the page writes: slot 0 holds the text to lint or the original, slot 1 the
@@ -100,7 +101,8 @@ fn lint_report(text: &str) -> Json {
 /// edit dropped a protected item, which fails, and whether it added one, which fails only
 /// under `--strict`.
 fn preserve_report(original: &str, edited: &str, loose: bool) -> Json {
-    let report = laconic_check::preserve::report(original, edited, loose);
+    let tier = if loose { Tier::Loose } else { Tier::Full };
+    let report = laconic_check::preserve::report(original, edited, tier);
     Json::Object(vec![
         (
             "lines".into(),

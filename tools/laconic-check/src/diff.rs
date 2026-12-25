@@ -9,10 +9,13 @@
 //! a figure that 2 hunks both remove, is listed after the hunks. A moved line shows as a deletion
 //! and an insertion, and marks nothing when `preserve` finds nothing lost.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::mcp::{self, Json};
-use crate::preserve::{Extracted, added_extracted, changed_extracted, missing_extracted};
+use crate::preserve::{
+    Extracted, added_extracted, changed_extracted, item_key, meaning_entry_index,
+    meaning_word_name, missing_extracted, split_code_has_unmatched,
+};
 
 /// Output format for `laconic-check diff --receipt`.
 #[derive(Clone, Copy)]
@@ -79,12 +82,63 @@ fn analyse<'a>(original: &'a str, edited: &'a str) -> Analysis<'a> {
         .chain(entries("added", added_extracted(&orig, &edit)))
         .collect();
     let wanted: HashSet<String> = global.iter().map(entry_key).collect();
+    let global_has_changed = global.iter().any(|(verb, _, _)| *verb == "changed");
+    let need_local = !global.is_empty() && !global_has_changed;
+    let orig_pounds = orig.pound_amounts();
+    let line_starts: Vec<usize> = if need_local {
+        let mut starts = Vec::with_capacity(a.len() + 1);
+        let mut pos = 0;
+        for line in &a {
+            starts.push(pos);
+            pos += line.len();
+        }
+        starts.push(pos);
+        starts
+    } else {
+        Vec::new()
+    };
+    let mut orig_counts: HashMap<&'static str, HashMap<String, usize>> = HashMap::new();
+    let mut orig_unsigned: Option<HashMap<String, usize>> = None;
+    let mut need_blank = false;
+    if need_local {
+        for &(_, kind, _) in &global {
+            if kind == "quotation" {
+                need_blank = true;
+            }
+            if kind != "meaning word" {
+                orig_counts
+                    .entry(kind)
+                    .or_insert_with(|| orig.key_counts_with_pounds(kind, orig_pounds));
+                if kind == "quantity" && orig_unsigned.is_none() {
+                    orig_unsigned = Some(orig.unsigned_number_counts_with_pounds(orig_pounds));
+                }
+            }
+        }
+    }
     let mut placed = HashSet::new();
     let mut placed_hunks = Vec::with_capacity(raw_hunks.len());
     let mut marked_hunks = 0;
     for &hunk @ ((a0, a1), (b0, b1)) in &raw_hunks {
         let found: Vec<Entry> = if global.is_empty() {
             Vec::new()
+        } else if need_local
+            && !a[a0..a1].iter().any(|l| l.contains('£'))
+            && !b[b0..b1].iter().any(|l| l.contains('£'))
+            && let Some(entries) = try_local_hunk(
+                original,
+                &a,
+                &b,
+                &line_starts,
+                &orig,
+                orig_pounds,
+                &global,
+                &orig_counts,
+                orig_unsigned.as_ref(),
+                need_blank,
+                hunk,
+            )
+        {
+            entries
         } else {
             let mut text = a[..a0].concat();
             // The original's last line has no line end and the hunk inserts after it.
@@ -369,6 +423,219 @@ fn hunks(a: &[&str], b: &[&str]) -> Vec<Hunk> {
     out
 }
 
+fn is_blank_line(line: &str) -> bool {
+    line == "\n" || line == "\r\n"
+}
+
+fn strictly_inside_code(ranges: &[(usize, usize)], pos: usize) -> bool {
+    let idx = ranges.partition_point(|&(_, end)| end <= pos);
+    ranges
+        .get(idx)
+        .is_some_and(|&(start, end)| start < pos && pos < end)
+}
+
+fn enclosing_code_span(
+    original: &str,
+    ranges: &[(usize, usize)],
+    start: usize,
+    end: usize,
+) -> Option<usize> {
+    let idx = ranges.partition_point(|&(_, e)| e <= start);
+    let &(s, e) = ranges.get(idx)?;
+    let run = original[s..e].bytes().take_while(|&b| b == b'`').count();
+    (s + run <= start && end <= e - run).then_some(idx)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn try_local_hunk(
+    original: &str,
+    a: &[&str],
+    b: &[&str],
+    line_starts: &[usize],
+    orig: &Extracted<'_>,
+    orig_pounds: &HashSet<String>,
+    global: &[Entry],
+    orig_counts: &HashMap<&'static str, HashMap<String, usize>>,
+    orig_unsigned: Option<&HashMap<String, usize>>,
+    need_blank: bool,
+    ((a0, a1), (b0, b1)): Hunk,
+) -> Option<Vec<Entry>> {
+    let (hunk_start, hunk_end) = (line_starts[a0], line_starts[a1]);
+    let has_bt =
+        a[a0..a1].iter().any(|l| l.contains('`')) || b[b0..b1].iter().any(|l| l.contains('`'));
+    // Fast path for edits strictly inside one code span (e.g. a fenced code block) that do not
+    // touch backticks: only that single code span can change.
+    if !has_bt
+        && let Some(idx) = enclosing_code_span(original, &orig.code_ranges, hunk_start, hunk_end)
+    {
+        let (s, e) = orig.code_ranges[idx];
+        let run = original[s..e].bytes().take_while(|&c| c == b'`').count();
+        let old_span = orig.code_span(idx);
+        let mut new_span = String::with_capacity(e - s - 2 * run);
+        new_span.push_str(&original[s + run..hunk_start]);
+        new_span.extend(b[b0..b1].iter().copied());
+        new_span.push_str(&original[hunk_end..e - run]);
+        let code_counts = orig_counts.get("code");
+        let mut out = Vec::new();
+        for (verb, kind, item) in global {
+            if *kind != "code" {
+                continue;
+            }
+            let dropped = *verb == "dropped"
+                && item == old_span
+                && code_counts.and_then(|c| c.get(old_span)).copied() == Some(1);
+            let added = *verb == "added" && item == &new_span;
+            if dropped || added {
+                out.push((*verb, *kind, item.clone()));
+            }
+        }
+        return Some(out);
+    }
+    if has_bt && (orig.has_unmatched_backticks() || split_code_has_unmatched(&b[b0..b1].concat())) {
+        return None;
+    }
+    let (lo, hi) = safe_window(a, line_starts, &orig.code_ranges, a0, a1, need_blank)?;
+    let local_orig_text = a[lo..hi].concat();
+    let mut local_edit_text = a[lo..a0].concat();
+    if a0 == a.len() && !local_edit_text.is_empty() && !local_edit_text.ends_with('\n') {
+        local_edit_text.push('\n');
+    }
+    local_edit_text.extend(b[b0..b1].iter().chain(&a[a1..hi]).copied());
+    let fixed_pounds = (!orig_pounds.is_empty()).then_some(orig_pounds);
+    let local_orig = Extracted::new_with_pounds(&local_orig_text, fixed_pounds);
+    let local_edit = Extracted::new_with_pounds(&local_edit_text, fixed_pounds);
+    Some(local_hunk_entries(
+        global,
+        orig,
+        &local_orig,
+        &local_edit,
+        orig_counts,
+        orig_unsigned,
+    ))
+}
+
+/// Returns a line window `lo..hi` around `a0..a1` large enough that no cross-line extraction rule
+/// (quotations, phrases, ranges, months, times, quantities) can cross its boundaries, or `None`
+/// when the hunk or window boundaries fall strictly inside a code span.
+fn safe_window(
+    a: &[&str],
+    line_starts: &[usize],
+    code_ranges: &[(usize, usize)],
+    a0: usize,
+    a1: usize,
+    need_blank: bool,
+) -> Option<(usize, usize)> {
+    if strictly_inside_code(code_ranges, line_starts[a0])
+        || strictly_inside_code(code_ranges, line_starts[a1])
+    {
+        return None;
+    }
+    let mut lo = a0;
+    let (mut saw_blank, mut bytes, mut words) = (!need_blank, 0usize, 0usize);
+    while lo > 0
+        && (!(saw_blank && bytes >= 64 && words >= 5)
+            || strictly_inside_code(code_ranges, line_starts[lo]))
+    {
+        lo -= 1;
+        let line = a[lo];
+        saw_blank |= is_blank_line(line);
+        bytes += line.len();
+        words += line.split_whitespace().count();
+    }
+    let mut hi = a1;
+    let (mut saw_blank, mut bytes, mut words) = (!need_blank, 0usize, 0usize);
+    while hi < a.len()
+        && (!(saw_blank && bytes >= 64 && words >= 5)
+            || strictly_inside_code(code_ranges, line_starts[hi]))
+    {
+        let line = a[hi];
+        saw_blank |= is_blank_line(line);
+        bytes += line.len();
+        words += line.split_whitespace().count();
+        hi += 1;
+    }
+    Some((lo, hi))
+}
+
+fn local_hunk_entries(
+    global: &[Entry],
+    orig: &Extracted<'_>,
+    local_orig: &Extracted<'_>,
+    local_edit: &Extracted<'_>,
+    orig_counts: &HashMap<&'static str, HashMap<String, usize>>,
+    orig_unsigned: Option<&HashMap<String, usize>>,
+) -> Vec<Entry> {
+    let mut local_orig_keys: HashMap<&'static str, HashMap<String, usize>> = HashMap::new();
+    let mut local_edit_keys: HashMap<&'static str, HashMap<String, usize>> = HashMap::new();
+    let mut local_orig_unsigned: Option<HashMap<String, usize>> = None;
+    let mut local_edit_unsigned: Option<HashMap<String, usize>> = None;
+    let mut out = Vec::new();
+    for (verb, kind, item) in global {
+        if *kind == "meaning word" {
+            let word = meaning_word_name(item).expect("valid meaning word entry");
+            let idx = meaning_entry_index(word).expect("known meaning word");
+            let full_before = orig.effective_meaning_count(idx, word);
+            let before = local_orig.effective_meaning_count(idx, word);
+            let after = local_edit.effective_meaning_count(idx, word);
+            let full_after = (full_before as isize + after as isize - before as isize) as usize;
+            if (*verb == "dropped" && full_after < full_before)
+                || (*verb == "added" && full_after > full_before)
+            {
+                out.push((
+                    *verb,
+                    *kind,
+                    format!("'{word}' ({full_before} before, {full_after} after)"),
+                ));
+            }
+            continue;
+        }
+        let key = item_key(kind, item);
+        let lo_c = *local_orig_keys
+            .entry(kind)
+            .or_insert_with(|| local_orig.key_counts(kind))
+            .get(&key)
+            .unwrap_or(&0);
+        let le_c = *local_edit_keys
+            .entry(kind)
+            .or_insert_with(|| local_edit.key_counts(kind))
+            .get(&key)
+            .unwrap_or(&0);
+        let mut qty_ok = |is_drop: bool| {
+            let Some(o_u) = orig_unsigned.filter(|_| *kind == "quantity") else {
+                return true;
+            };
+            let num = item.split(' ').next().unwrap_or(item.as_str());
+            let o_c = *o_u.get(num).unwrap_or(&0);
+            if is_drop {
+                let lo_u = *local_orig_unsigned
+                    .get_or_insert_with(|| local_orig.unsigned_number_counts())
+                    .get(num)
+                    .unwrap_or(&0);
+                let le_u = *local_edit_unsigned
+                    .get_or_insert_with(|| local_edit.unsigned_number_counts())
+                    .get(num)
+                    .unwrap_or(&0);
+                o_c + le_u > lo_u
+            } else {
+                o_c > 0
+            }
+        };
+        if *verb == "dropped" {
+            let full_c = *orig_counts[kind].get(&key).unwrap_or(&0);
+            if full_c > 0 && lo_c == full_c && le_c == 0 && qty_ok(true) {
+                out.push((*verb, *kind, item.clone()));
+            }
+        } else if le_c > 0 && qty_ok(false) {
+            let shown = local_edit
+                .first_item_with_key(kind, &key)
+                .unwrap_or(item.as_str())
+                .to_owned();
+            out.push((*verb, *kind, shown));
+        }
+    }
+    out
+}
+
 /// Index pairs of equal lines in a shortest edit script (Myers), ascending, or none when the
 /// script needs more than `MAX_EDITS` edits. Memory is at most about `MAX_EDITS` squared.
 fn matches(a: &[&str], b: &[&str]) -> Vec<(usize, usize)> {
@@ -379,7 +646,9 @@ fn matches(a: &[&str], b: &[&str]) -> Vec<(usize, usize)> {
     let mut trace = Vec::new();
     let mut found = None;
     'search: for d in 0..=cap {
-        trace.push(v.clone());
+        if d > 0 {
+            trace.extend_from_slice(&v[at(-(d - 1))..=at(d - 1)]);
+        }
         for k in (-d..=d).step_by(2) {
             let mut x = if k == -d || (k != d && v[at(k - 1)] < v[at(k + 1)]) {
                 v[at(k + 1)]
@@ -401,15 +670,21 @@ fn matches(a: &[&str], b: &[&str]) -> Vec<(usize, usize)> {
     };
     let (mut x, mut y, mut out) = (n, m, Vec::new());
     for d in (0..=edits).rev() {
-        let before = &trace[d as usize];
+        let before = if d > 0 {
+            let start = ((d - 1) * (d - 1)) as usize;
+            &trace[start..start + (2 * d - 1) as usize]
+        } else {
+            &[]
+        };
+        let bat = |k: isize| (k + d - 1) as usize;
         let k = x - y;
         let (px, py, ex, ey) = if d == 0 {
             (0, 0, 0, 0)
-        } else if k == -d || (k != d && before[at(k - 1)] < before[at(k + 1)]) {
-            let px = before[at(k + 1)];
+        } else if k == -d || (k != d && before[bat(k - 1)] < before[bat(k + 1)]) {
+            let px = before[bat(k + 1)];
             (px, px - (k + 1), px, px - (k + 1) + 1)
         } else {
-            let px = before[at(k - 1)];
+            let px = before[bat(k - 1)];
             (px, px - (k - 1), px + 1, px - (k - 1))
         };
         while x > ex && y > ey {
@@ -420,4 +695,124 @@ fn matches(a: &[&str], b: &[&str]) -> Vec<(usize, usize)> {
     }
     out.reverse();
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn local_window_matches_full_extraction_with_pounds_and_quantities() {
+        let orig = "Header context line that keeps the guard zone wide enough.\n\n\
+                    It costs £5 and weighs 5 kg on delivery.\n\n\
+                    Middle paragraph with plenty of filler words for spacing.\n\n\
+                    Another line that has 10 kg in storage.\n\n\
+                    Footer context line that keeps the guard zone wide enough.\n";
+        let edit = orig
+            .replace("10 kg in storage", "10 g in storage")
+            .replace("5 kg on delivery", "5 kg on pickup")
+            .replace("Another line", "Line 7");
+        let rep = report(orig, &edit);
+        assert!(
+            rep.lines.iter().any(
+                |l| l.contains("dropped quantity: 10 kg") && l.contains("added quantity: 10 g")
+            ),
+            "{:?}",
+            rep.lines
+        );
+        assert_eq!(rep.marked, 1, "{:?}", rep.lines);
+    }
+
+    #[test]
+    fn local_window_handles_quotations_meaning_words_and_fences() {
+        let orig = "Intro line with plenty of padding words before the fence.\n\n\
+                    ```sh\n\
+                    cargo build --release\n\
+                    ```\n\n\
+                    Run `make old` on Monday and we must keep this quotation intact.\n\n\
+                    The chair said 'proceed carefully' yesterday.\n\n\
+                    Closing line with plenty of padding words after the quote.\n";
+        let edit = orig
+            .replace("cargo build --release", "cargo build")
+            .replace("`make old`", "`make new`")
+            .replace("Monday", "Tuesday")
+            .replace("must keep", "may keep")
+            .replace("'proceed carefully'", "'proceed slowly'");
+        let rep = report(orig, &edit);
+        assert!(
+            rep.lines.iter().any(|l| l.contains("dropped code:")),
+            "{:?}",
+            rep.lines
+        );
+        assert!(
+            rep.lines
+                .iter()
+                .any(|l| l.contains("dropped meaning word: 'must' (1 before, 0 after)")),
+            "{:?}",
+            rep.lines
+        );
+        assert!(
+            rep.lines
+                .iter()
+                .any(|l| l.contains("dropped quotation: proceed carefully")),
+            "{:?}",
+            rep.lines
+        );
+        assert_eq!(rep.marked, 3, "{:?}", rep.lines);
+    }
+
+    #[test]
+    fn local_window_falls_back_on_unmatched_backticks_and_missing_newline() {
+        // Unmatched backtick forces full-document fallback, including missing trailing newline.
+        let orig = "Use ``unmatched here.\nPay 5";
+        let edit = "Use ``unmatched here.\nPay 5\n10 `days` later";
+        let rep = report(orig, edit);
+        assert!(
+            rep.lines.iter().any(|l| l.contains("added number: 10")),
+            "{:?}",
+            rep.lines
+        );
+        assert_eq!(rep.marked, 1, "{:?}", rep.lines);
+
+        // Editing a line containing a backtick strictly inside a fenced code block falls back.
+        let fenced_orig = "Start.\n\n````md\nline `one` here\nkeep\n````\n\nEnd.\n";
+        let fenced_edit = "Start.\n\n````md\nline `two` here\nkeep\n````\n\nEnd.\n";
+        let fenced = report(fenced_orig, fenced_edit);
+        assert!(
+            fenced.lines.iter().any(|l| l.contains("dropped code:")),
+            "{:?}",
+            fenced.lines
+        );
+
+        // Replacing balanced text with an unmatched backtick falls back safely.
+        let bal_orig = "Intro line with padding words before the sample text.\n\n\
+                        Run `ok` now.\n\n\
+                        Outro line with padding words after the sample text.\n";
+        let bal_edit = bal_orig.replace("Run `ok` now.", "Run `broken now.");
+        let bal = report(bal_orig, &bal_edit);
+        assert!(
+            bal.lines.iter().any(|l| l.contains("dropped code: ok")),
+            "{:?}",
+            bal.lines
+        );
+    }
+
+    #[test]
+    fn local_window_expands_past_adjacent_code_block() {
+        let orig = "First filler line for window size padding.\n\n\
+                    ```text\nalpha\nbeta\ngamma\ndelta\n```\n\n\
+                    Target line stays plain with 42 items.\n\n\
+                    ```text\nepsilon\nzeta\neta\ntheta\n```\n\n\
+                    Last filler line for window size padding.\n";
+        let edit = orig.replace("42 items", "43 items");
+        let rep = report(orig, &edit);
+        assert!(
+            rep.lines
+                .iter()
+                .any(|l| l.contains("dropped number: 42") && l.contains("added number: 43")),
+            "{:?}",
+            rep.lines
+        );
+        assert_eq!(rep.marked, 1, "{:?}", rep.lines);
+    }
 }

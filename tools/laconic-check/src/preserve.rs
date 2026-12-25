@@ -8,7 +8,8 @@
 //! addition is a reason to check the edit invented nothing, not proof that it did.
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::sync::OnceLock;
 
 mod changed;
 mod reversal;
@@ -265,8 +266,16 @@ const NUMBER_WORDS: &[(&str, &str)] = &[
 /// skipped, and a run of more than 3 words reads as a title. shortcut: a lone 'Priya' is
 /// not seen; catching it needs a sentence splitter.
 pub fn names(original: &str, edited: &str) -> Vec<String> {
-    let kept = word_runs(&prose(edited).replace('*', ""));
-    dedup(name_runs(original))
+    names_from_runs(name_runs(original), &prose(edited))
+}
+
+fn names_from_runs(candidates: Vec<String>, edited_prose: &str) -> Vec<String> {
+    let candidates = dedup(candidates);
+    if candidates.is_empty() {
+        return candidates;
+    }
+    let kept = word_runs(&edited_prose.replace('*', ""));
+    candidates
         .into_iter()
         .filter(|name| !kept.contains(name))
         .collect()
@@ -349,11 +358,19 @@ fn word_runs(text: &str) -> HashSet<String> {
             .unwrap_or(whole);
         // A new qualifier still keeps the original stem. Losing one drops the qualified name.
         let lasts = [whole, stem, possessive];
-        if i >= 1 {
+        if i >= 1
+            && words[i - 1]
+                .trim_start_matches(|c: char| !c.is_alphanumeric())
+                .starts_with(char::is_uppercase)
+        {
             let first = open(words[i - 1]);
             runs.extend(lasts.map(|end| format!("{first} {end}")));
         }
-        if i >= 2 {
+        if i >= 2
+            && words[i - 2]
+                .trim_start_matches(|c: char| !c.is_alphanumeric())
+                .starts_with(char::is_uppercase)
+        {
             let first = format!("{} {}", open(words[i - 2]), words[i - 1]);
             runs.extend(lasts.map(|end| format!("{first} {end}")));
         }
@@ -369,7 +386,13 @@ fn name_runs(text: &str) -> Vec<String> {
         line.starts_with('#') || line.starts_with("**") || line.starts_with("- **")
     };
     for line in text.lines().filter(|line| !is_label(line)) {
-        let line = prose(line);
+        let owned_prose;
+        let line = if line.contains('`') || line.contains("http") {
+            owned_prose = prose(line);
+            owned_prose.as_str()
+        } else {
+            line
+        };
         let mut run: Vec<Cow<'_, str>> = Vec::new();
         let mut tokens = line.split_whitespace().peekable();
         while let Some(token) = tokens.next() {
@@ -455,14 +478,16 @@ pub fn report(original: &str, edited: &str, loose: bool) -> Report {
             .into_iter()
             .map(|item| format!("check reversal: {item}")),
     );
+    let orig_prose = strip_urls(&orig.prose_no_code);
+    let edit_prose = strip_urls(&edit.prose_no_code);
     lines.extend(
-        names(original, edited)
+        names_from_runs(orig.name_runs, &edit_prose)
             .into_iter()
             .map(|name| format!("check name: {name}")),
     );
     // A name only the edit has may be invented; like a lost name, it never fails.
     lines.extend(
-        names(edited, original)
+        names_from_runs(edit.name_runs, &orig_prose)
             .into_iter()
             .map(|name| format!("check added name: {name}")),
     );
@@ -476,9 +501,7 @@ pub fn report(original: &str, edited: &str, loose: bool) -> Report {
 
 /// Whether a meaning-word item, such as `'can' (5 before, 4 after)`, names a word of `CHECK_WORDS`.
 fn to_check(item: &str) -> bool {
-    item.strip_prefix('\'')
-        .and_then(|rest| rest.split_once("' ("))
-        .is_some_and(|(word, _)| CHECK_WORDS.contains(&word))
+    meaning_word_name(item).is_some_and(|word| CHECK_WORDS.contains(&word))
 }
 
 /// The edit's length in whitespace-separated words against the original's, as a rounded
@@ -502,10 +525,19 @@ fn share(before: usize, after: usize) -> u128 {
     (after * 100 + before / 2) / before
 }
 
+const MEANING_COUNT: usize = MEANING_WORDS.len() + MEANING_PHRASES.len();
+
+struct MeaningIndex {
+    words: HashMap<&'static str, usize>,
+    phrases: HashMap<(&'static str, &'static str), usize>,
+}
+
 /// Pre-extracted protected items for one text, reused across `missing`, `added` and `diff` hunks.
 pub(crate) struct Extracted<'a> {
     text: &'a str,
     pub(crate) prose_no_code: String,
+    pub(crate) code_ranges: Vec<(usize, usize)>,
+    has_unmatched_backticks: bool,
     raw_numbers: Vec<String>,
     pound_amounts: HashSet<String>,
     raw_quantities: Vec<String>,
@@ -514,40 +546,107 @@ pub(crate) struct Extracted<'a> {
     code_spans: Vec<String>,
     urls: Vec<String>,
     quotations: Vec<String>,
-    meaning: Vec<String>,
+    name_runs: Vec<String>,
+    meaning_counts: [usize; MEANING_COUNT],
     not_modal_may: usize,
     not_modal_will: usize,
 }
 
 impl<'a> Extracted<'a> {
     pub(crate) fn new(text: &'a str) -> Self {
+        Self::new_with_pounds(text, None)
+    }
+
+    pub(crate) fn new_with_pounds(text: &'a str, fixed_pounds: Option<&HashSet<String>>) -> Self {
+        let (code_spans, code_ranges, has_unmatched_backticks, prose_no_code) =
+            split_code_with_meta(text);
+        let prose_text = strip_urls(&prose_no_code);
         let empty = HashSet::new();
-        let raw_numbers = numbers(text, &empty);
-        let pound_amounts = raw_numbers
-            .iter()
-            .filter(|n| n.contains('£'))
-            .map(|n| unsigned(n))
-            .collect();
-        let raw_quantities = quantities(text, &empty);
-        let months = months(text);
+        let pounds = fixed_pounds.unwrap_or(&empty);
+        let raw_numbers = numbers_with_prose(text, &prose_text, pounds);
+        let pound_amounts = match fixed_pounds {
+            Some(p) => p.clone(),
+            None => raw_numbers
+                .iter()
+                .filter(|n| n.contains('£'))
+                .map(|n| unsigned(n))
+                .collect(),
+        };
+        let raw_quantities = quantities_from_prose(&prose_text, pounds);
+        let months = months_from_prose(&prose_text);
         let runs = name_runs(text);
         let not_modal_may = not_modal_from(&months, &runs, "may");
         let not_modal_will = not_modal_from(&months, &runs, "will");
+        let meaning_tokens = meaning_tokens_from_prose(&prose_text);
         Self {
             text,
-            prose_no_code: split_code(text).1,
+            quotations: quotations_from_outside(&prose_no_code),
+            prose_no_code,
+            code_ranges,
+            has_unmatched_backticks,
             raw_numbers,
             pound_amounts,
             raw_quantities,
             months,
-            weekdays: weekdays(text),
-            code_spans: code_spans(text),
+            weekdays: weekdays_from_prose(&prose_text),
+            code_spans,
             urls: urls(text),
-            quotations: quotations(text),
-            meaning: meaning_tokens(text),
+            name_runs: runs,
+            meaning_counts: count_meaning(&meaning_tokens),
             not_modal_may,
             not_modal_will,
         }
+    }
+
+    pub(crate) fn has_unmatched_backticks(&self) -> bool {
+        self.has_unmatched_backticks
+    }
+
+    pub(crate) fn code_span(&self, idx: usize) -> &str {
+        &self.code_spans[idx]
+    }
+
+    pub(crate) fn pound_amounts(&self) -> &HashSet<String> {
+        &self.pound_amounts
+    }
+
+    /// Key counts for `kind`, resolving `number`/`quantity` with `pounds` when non-empty.
+    pub(crate) fn key_counts_with_pounds(
+        &self,
+        kind: &'static str,
+        pounds: &HashSet<String>,
+    ) -> HashMap<String, usize> {
+        if pounds.is_empty() || !matches!(kind, "number" | "quantity") {
+            return self.key_counts(kind);
+        }
+        let prose_text = strip_urls(&self.prose_no_code);
+        let items = if kind == "number" {
+            numbers_with_prose(self.text, &prose_text, pounds)
+        } else {
+            quantities_from_prose(&prose_text, pounds)
+        };
+        let mut counts = HashMap::with_capacity(items.len());
+        for item in &items {
+            *counts.entry(item_key(kind, item)).or_insert(0) += 1;
+        }
+        counts
+    }
+
+    /// Unsigned number counts, resolving with `pounds` when non-empty.
+    pub(crate) fn unsigned_number_counts_with_pounds(
+        &self,
+        pounds: &HashSet<String>,
+    ) -> HashMap<String, usize> {
+        if pounds.is_empty() {
+            return self.unsigned_number_counts();
+        }
+        let prose_text = strip_urls(&self.prose_no_code);
+        let items = numbers_with_prose(self.text, &prose_text, pounds);
+        let mut counts = HashMap::with_capacity(items.len());
+        for num in &items {
+            *counts.entry(unsigned(num)).or_insert(0) += 1;
+        }
+        counts
     }
 
     fn not_modal(&self, word: &str) -> usize {
@@ -556,6 +655,76 @@ impl<'a> Extracted<'a> {
         } else {
             self.not_modal_will
         }
+    }
+
+    pub(crate) fn effective_meaning_count(&self, idx: usize, word: &str) -> usize {
+        let count = self.meaning_counts[idx];
+        if matches!(word, "may" | "will") {
+            count.saturating_sub(self.not_modal(word))
+        } else {
+            count
+        }
+    }
+
+    pub(crate) fn first_item_with_key(&self, kind: &'static str, key: &str) -> Option<&str> {
+        let items = self.kind_items(kind);
+        items
+            .iter()
+            .find(|item| item_key(kind, item) == key)
+            .map(String::as_str)
+    }
+
+    fn kind_items(&self, kind: &'static str) -> &[String] {
+        match kind {
+            "number" => &self.raw_numbers,
+            "quantity" => &self.raw_quantities,
+            "month" => &self.months,
+            "weekday" => &self.weekdays,
+            "code" => &self.code_spans,
+            "url" => &self.urls,
+            _ => &self.quotations,
+        }
+    }
+
+    /// Count of each set-based key in `kind`, used by `diff` to test local hunks without
+    /// re-extracting the whole document.
+    pub(crate) fn key_counts(&self, kind: &'static str) -> HashMap<String, usize> {
+        let items = self.kind_items(kind);
+        let mut counts = HashMap::with_capacity(items.len());
+        for item in items {
+            *counts.entry(item_key(kind, item)).or_insert(0) += 1;
+        }
+        counts
+    }
+
+    /// Count of each unsigned number value, used by `diff` for local `quantity` checks.
+    pub(crate) fn unsigned_number_counts(&self) -> HashMap<String, usize> {
+        let mut counts = HashMap::with_capacity(self.raw_numbers.len());
+        for num in &self.raw_numbers {
+            *counts.entry(unsigned(num)).or_insert(0) += 1;
+        }
+        counts
+    }
+}
+
+pub(crate) fn meaning_entry_index(word: &str) -> Option<usize> {
+    MEANING_WORDS
+        .iter()
+        .chain(MEANING_PHRASES)
+        .position(|&w| w == word)
+}
+
+pub(crate) fn meaning_word_name(item: &str) -> Option<&str> {
+    item.strip_prefix('\'')
+        .and_then(|rest| rest.split_once("' ("))
+        .map(|(word, _)| word)
+}
+
+pub(crate) fn item_key(kind: &'static str, item: &str) -> String {
+    match kind {
+        "number" => number_value(item),
+        "quotation" => quotation_key(item),
+        _ => item.to_owned(),
     }
 }
 
@@ -601,15 +770,10 @@ fn diff_kind(
     to_items: &[String],
     values_to: &HashSet<String>,
 ) -> Vec<String> {
-    let key = |x: &String| match kind {
-        "number" => number_value(x),
-        "quotation" => quotation_key(x),
-        _ => x.clone(),
-    };
-    let kept: HashSet<String> = to_items.iter().map(key).collect();
+    let kept: HashSet<String> = to_items.iter().map(|x| item_key(kind, x)).collect();
     dedup(from_items.to_vec())
         .into_iter()
-        .filter(|x| !kept.contains(&key(x)))
+        .filter(|x| !kept.contains(&item_key(kind, x)))
         // A lost number already reports itself; a quantity adds only a changed size or unit.
         .filter(|x| {
             kind != "quantity" || x.split(' ').next().is_some_and(|n| values_to.contains(n))
@@ -638,11 +802,13 @@ fn numbers_and_quantities<'a>(from: &'a Extracted<'_>, to: &'a Extracted<'_>) ->
             .union(&to.pound_amounts)
             .cloned()
             .collect();
+        let from_prose = strip_urls(&from.prose_no_code);
+        let to_prose = strip_urls(&to.prose_no_code);
         [
-            Cow::Owned(numbers(from.text, &pounds)),
-            Cow::Owned(numbers(to.text, &pounds)),
-            Cow::Owned(quantities(from.text, &pounds)),
-            Cow::Owned(quantities(to.text, &pounds)),
+            Cow::Owned(numbers_with_prose(from.text, &from_prose, &pounds)),
+            Cow::Owned(numbers_with_prose(to.text, &to_prose, &pounds)),
+            Cow::Owned(quantities_from_prose(&from_prose, &pounds)),
+            Cow::Owned(quantities_from_prose(&to_prose, &pounds)),
         ]
     }
 }
@@ -676,8 +842,9 @@ fn only_in(
     let lost: Vec<String> = MEANING_WORDS
         .iter()
         .chain(MEANING_PHRASES)
-        .filter_map(|w| {
-            let (mut f, mut t) = (count(&from.meaning, w), count(&to.meaning, w));
+        .enumerate()
+        .filter_map(|(i, w)| {
+            let (mut f, mut t) = (from.meaning_counts[i], to.meaning_counts[i]);
             if matches!(*w, "may" | "will") {
                 f = f.saturating_sub(from.not_modal(w));
                 t = t.saturating_sub(to.not_modal(w));
@@ -695,7 +862,11 @@ fn only_in(
 /// Words for meaning counts, with hedges on a number read as one: 'approximately 50' to
 /// 'about 50' is not a change.
 fn meaning_tokens(text: &str) -> Vec<String> {
-    let mut tokens: Vec<String> = words(&prose(text))
+    meaning_tokens_from_prose(&prose(text))
+}
+
+fn meaning_tokens_from_prose(prose_text: &str) -> Vec<String> {
+    let mut tokens: Vec<String> = words(prose_text)
         .into_iter()
         .flat_map(uncontracted)
         .collect();
@@ -873,8 +1044,13 @@ fn starts_with_percent(text: &str) -> bool {
 /// 45 and 60 minutes.
 /// Read from prose, so a value in code or a URL is not one. 'pounds' is not a weight after a
 /// value in `pounds`, the amounts written with '£'.
+#[cfg(test)]
 fn quantities(text: &str, pounds: &HashSet<String>) -> Vec<String> {
-    let text = dash_ranges(&prose(text));
+    quantities_from_prose(&prose(text), pounds)
+}
+
+fn quantities_from_prose(prose_text: &str, pounds: &HashSet<String>) -> Vec<String> {
+    let text = dash_ranges(prose_text);
     let tokens: Vec<&str> = text.split_whitespace().collect();
     (0..tokens.len())
         .filter_map(|i| quantity_at(&tokens, i, pounds, false))
@@ -886,26 +1062,40 @@ fn quantities(text: &str, pounds: &HashSet<String>) -> Vec<String> {
 /// reads as '45 to 60 minutes'. A word with more than one, such as the date '2026-11-14' or
 /// the phone number '0400-123-456', is no range and stays as it is.
 fn dash_ranges(text: &str) -> String {
-    text.split_whitespace()
-        .map(|word| {
-            let chars: Vec<char> = word.chars().collect();
-            let dashes: Vec<usize> = (1..chars.len().saturating_sub(1))
-                .filter(|&i| {
-                    matches!(chars[i], '-' | '\u{2013}')
-                        && chars[i - 1].is_ascii_digit()
-                        && chars[i + 1].is_ascii_digit()
-                })
-                .collect();
-            match dashes[..] {
-                [at] => {
-                    let (low, high) = (&chars[..at], &chars[at + 1..]);
-                    format!("{} to {}", String::from_iter(low), String::from_iter(high))
+    let mut out = String::with_capacity(text.len());
+    for (idx, word) in text.split_whitespace().enumerate() {
+        if idx > 0 {
+            out.push(' ');
+        }
+        let mut dash: Option<(usize, usize)> = None;
+        let mut multiple = false;
+        if word.contains(['-', '\u{2013}']) {
+            let mut prev: Option<char> = None;
+            let mut iter = word.char_indices().peekable();
+            while let Some((pos, c)) = iter.next() {
+                if matches!(c, '-' | '\u{2013}')
+                    && prev.is_some_and(|p| p.is_ascii_digit())
+                    && iter.peek().is_some_and(|&(_, n)| n.is_ascii_digit())
+                {
+                    if dash.is_some() {
+                        multiple = true;
+                        break;
+                    }
+                    dash = Some((pos, pos + c.len_utf8()));
                 }
-                _ => word.to_string(),
+                prev = Some(c);
             }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
+        }
+        match (multiple, dash) {
+            (false, Some((start, end))) => {
+                out.push_str(&word[..start]);
+                out.push_str(" to ");
+                out.push_str(&word[end..]);
+            }
+            _ => out.push_str(word),
+        }
+    }
+    out
 }
 
 /// The value of the number at token `i` and its unit, if it has one. `upper` marks a range's
@@ -919,10 +1109,14 @@ fn quantity_at(
     let body = tokens
         .get(i)?
         .trim_start_matches(|c: char| !c.is_alphanumeric());
-    let body_chars: Vec<char> = body.chars().collect();
-    let end_chars = numeric_span_end(&body_chars, 0, false);
-    let end: usize = body_chars[..end_chars].iter().map(|c| c.len_utf8()).sum();
-    let (value, attached) = body.split_at(end);
+    let (value, attached) = if body.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+        let body_chars: Vec<char> = body.chars().collect();
+        let end_chars = numeric_span_end(&body_chars, 0, false);
+        let end: usize = body_chars[..end_chars].iter().map(|c| c.len_utf8()).sum();
+        body.split_at(end)
+    } else {
+        ("", body)
+    };
     let (value, attached) = if value.is_empty() {
         let word = body
             .trim_end_matches(|c: char| !c.is_alphanumeric())
@@ -999,8 +1193,7 @@ fn quantity_word(word: &str) -> Option<&'static str> {
 }
 
 /// Capitalised month names next to a number, so 'May I' and 'march on' do not count.
-fn months(text: &str) -> Vec<String> {
-    let text = prose(text);
+fn months_from_prose(text: &str) -> Vec<String> {
     let tokens: Vec<&str> = text
         .split_whitespace()
         .map(|t| t.trim_matches(|c: char| !c.is_alphanumeric()))
@@ -1025,9 +1218,8 @@ fn months(text: &str) -> Vec<String> {
 
 /// Day names in prose, as whole words between any non-letters ('Thursday's',
 /// 'Monday-Friday'), a plural read as its day.
-fn weekdays(text: &str) -> Vec<String> {
-    prose(text)
-        .split(|c: char| !c.is_alphabetic())
+fn weekdays_from_prose(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphabetic())
         .filter_map(|t| {
             WEEKDAYS
                 .iter()
@@ -1079,82 +1271,97 @@ const RANGE_GAP: usize = 10;
 
 /// Numbers with their sign and currency; `pounds` lists the values that 'pounds' after a
 /// number names as money.
+#[cfg(test)]
 fn numbers(text: &str, pounds: &HashSet<String>) -> Vec<String> {
-    let text = without_list_markers(text);
-    let chars: Vec<char> = text.chars().collect();
+    numbers_with_prose(text, &prose(text), pounds)
+}
+
+fn numbers_with_prose(raw_text: &str, prose_text: &str, pounds: &HashSet<String>) -> Vec<String> {
+    let text = without_list_markers(raw_text);
+    let changed_markers = text.len() != raw_text.len();
     let mut out = Vec::new();
-    // Where the last number started and ended, and its currency.
-    let mut last: Option<(usize, usize, String)> = None;
-    // Where the last time ended.
-    let mut last_time: Option<usize> = None;
-    let mut i = 0;
-    while i < chars.len() {
-        let starts = chars[i].is_ascii_digit() && (i == 0 || !chars[i - 1].is_alphanumeric());
-        if starts {
-            let mut j = numeric_span_end(&chars, i, true);
-            let mut token: String = chars[i..j]
-                .iter()
-                .collect::<String>()
-                .trim_end_matches(['.', ','])
-                .to_string();
-            // A time is one number, its hour and minutes, and ':00' adds nothing to the hour:
-            // '5:00 p.m.' and '5pm' name the same time, but '5:30' is not 5. Out of a time's
-            // context, as in the ratio '5:30' or 'John 3:16', each side is its own number.
-            let minutes = chars
-                .get(j + 1..j + 3)
-                .filter(|m| m.iter().all(char::is_ascii_digit));
-            if let Some(minutes) = minutes
-                && chars[j] == ':'
-                && token.chars().all(|c| c.is_ascii_digit())
-                && !chars.get(j + 3).is_some_and(char::is_ascii_digit)
-                && time_context(
-                    &chars,
-                    i,
-                    j + 3,
-                    last_time.is_some_and(|end| i - end <= RANGE_GAP),
-                )
-            {
-                if minutes != ['0', '0'] {
-                    token = format!("{token}:{}", minutes.iter().collect::<String>());
+    if text.as_bytes().iter().any(u8::is_ascii_digit) {
+        let chars: Vec<char> = text.chars().collect();
+        // Where the last number started and ended, and its currency.
+        let mut last: Option<(usize, usize, String)> = None;
+        // Where the last time ended.
+        let mut last_time: Option<usize> = None;
+        let mut i = 0;
+        while i < chars.len() {
+            let starts = chars[i].is_ascii_digit() && (i == 0 || !chars[i - 1].is_alphanumeric());
+            if starts {
+                let mut j = numeric_span_end(&chars, i, true);
+                let mut token: String = chars[i..j]
+                    .iter()
+                    .collect::<String>()
+                    .trim_end_matches(['.', ','])
+                    .to_string();
+                // A time is one number, its hour and minutes, and ':00' adds nothing to the hour:
+                // '5:00 p.m.' and '5pm' name the same time, but '5:30' is not 5. Out of a time's
+                // context, as in the ratio '5:30' or 'John 3:16', each side is its own number.
+                let minutes = chars
+                    .get(j + 1..j + 3)
+                    .filter(|m| m.iter().all(char::is_ascii_digit));
+                if let Some(minutes) = minutes
+                    && chars[j] == ':'
+                    && token.chars().all(|c| c.is_ascii_digit())
+                    && !chars.get(j + 3).is_some_and(char::is_ascii_digit)
+                    && time_context(
+                        &chars,
+                        i,
+                        j + 3,
+                        last_time.is_some_and(|end| i - end <= RANGE_GAP),
+                    )
+                {
+                    if minutes != ['0', '0'] {
+                        token = format!("{token}:{}", minutes.iter().collect::<String>());
+                    }
+                    j += 3;
+                    last_time = Some(j);
                 }
-                j += 3;
-                last_time = Some(j);
+                let after: String = chars[j..chars.len().min(j + 12)].iter().collect();
+                let percent = !token.ends_with('%') && starts_with_percent(&after);
+                let token = if percent { token + "%" } else { token };
+                let (start, mut negative, mut currency) = number_prefix(&chars, i);
+                // A full stop or comma after the digits ends the clause: 'Pay 30. Dollars ...'.
+                if currency.is_empty() && !matches!(chars[j - 1], '.' | ',') {
+                    let pound = pounds.contains(&number_value(&token));
+                    currency = spelled_currency(&chars[j..], pound).to_string();
+                }
+                // A range's upper bound without its own currency shares its lower bound's: '$5-10'
+                // is $5 to $10, but 'from $5 to 10 euros' ends in euros.
+                if let Some((from, end, mark)) = &last
+                    && currency.is_empty()
+                    && chars
+                        .get(*end..start)
+                        .is_some_and(|between| joins_range(&chars[..*from], between))
+                {
+                    currency = mark.clone();
+                }
+                last = Some((start, j, currency.clone()));
+                // Accounting brackets mark a negative amount of money or a grouped figure: '($250)'
+                // or '(1,200)'. Any other number in brackets, such as a note '(3)', a share '(62%)'
+                // or '(1,200%)', or a ratio '(2.5)', is an aside, not an amount.
+                let amount = !currency.is_empty() || (token.contains(',') && !token.ends_with('%'));
+                if start > 0 && chars[start - 1] == '(' && chars.get(j) == Some(&')') && amount {
+                    negative = true;
+                }
+                let sign = if negative { "-" } else { "" };
+                out.push(format!("{sign}{currency}{token}"));
+                i = j;
+            } else {
+                i += 1;
             }
-            let after: String = chars[j..chars.len().min(j + 12)].iter().collect();
-            let percent = !token.ends_with('%') && starts_with_percent(&after);
-            let token = if percent { token + "%" } else { token };
-            let (start, mut negative, mut currency) = number_prefix(&chars, i);
-            // A full stop or comma after the digits ends the clause: 'Pay 30. Dollars ...'.
-            if currency.is_empty() && !matches!(chars[j - 1], '.' | ',') {
-                let pound = pounds.contains(&number_value(&token));
-                currency = spelled_currency(&chars[j..], pound).to_string();
-            }
-            // A range's upper bound without its own currency shares its lower bound's: '$5-10'
-            // is $5 to $10, but 'from $5 to 10 euros' ends in euros.
-            if let Some((from, end, mark)) = &last
-                && currency.is_empty()
-                && chars
-                    .get(*end..start)
-                    .is_some_and(|between| joins_range(&chars[..*from], between))
-            {
-                currency = mark.clone();
-            }
-            last = Some((start, j, currency.clone()));
-            // Accounting brackets mark a negative amount of money or a grouped figure: '($250)'
-            // or '(1,200)'. Any other number in brackets, such as a note '(3)', a share '(62%)'
-            // or '(1,200%)', or a ratio '(2.5)', is an aside, not an amount.
-            let amount = !currency.is_empty() || (token.contains(',') && !token.ends_with('%'));
-            if start > 0 && chars[start - 1] == '(' && chars.get(j) == Some(&')') && amount {
-                negative = true;
-            }
-            let sign = if negative { "-" } else { "" };
-            out.push(format!("{sign}{currency}{token}"));
-            i = j;
-        } else {
-            i += 1;
         }
     }
-    let spelled = words(&prose(&text));
+    let spelled_prose;
+    let spelled_src = if changed_markers {
+        spelled_prose = prose(&text);
+        spelled_prose.as_str()
+    } else {
+        prose_text
+    };
+    let spelled = words(spelled_src);
     out.extend(spelled.iter().enumerate().filter_map(|(i, w)| {
         let percent = match spelled.get(i + 1).map(String::as_str) {
             Some("percent") => true,
@@ -1287,49 +1494,64 @@ fn number_word(w: &str) -> Option<&'static str> {
         .map(|(_, n)| *n)
 }
 
-fn code_spans(text: &str) -> Vec<String> {
-    split_code(text).0
-}
-
-/// Code spans and the text outside them. As in Markdown, a span opens and closes
-/// with the same number of backticks, and an unmatched run is literal text.
-fn split_code(text: &str) -> (Vec<String>, String) {
-    let (mut spans, mut outside) = (Vec::new(), String::new());
-    let mut rest = text;
-    while let Some(start) = rest.find('`') {
-        outside.push_str(&rest[..start]);
-        let run = backtick_run(&rest[start..]);
-        let after = &rest[start + run..];
-        match closing_run(after, run) {
+/// Code spans, their byte ranges in `text`, whether any backtick run went unmatched, and the
+/// text outside code spans. As in Markdown, a span opens and closes with the same number of
+/// backticks, and an unmatched run is literal text.
+pub(crate) fn split_code_with_meta(text: &str) -> (Vec<String>, Vec<(usize, usize)>, bool, String) {
+    let bytes = text.as_bytes();
+    let Some(first) = text.find('`') else {
+        return (Vec::new(), Vec::new(), false, text.to_string());
+    };
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    let mut by_len: HashMap<usize, VecDeque<usize>> = HashMap::new();
+    let mut i = first;
+    while let Some(rel) = text[i..].find('`') {
+        let start = i + rel;
+        let len = bytes[start..].iter().take_while(|&&b| b == b'`').count();
+        runs.push((start, len));
+        by_len.entry(len).or_default().push_back(start);
+        i = start + len;
+    }
+    let (mut spans, mut ranges, mut outside) =
+        (Vec::new(), Vec::new(), String::with_capacity(text.len()));
+    let mut has_unmatched = false;
+    let mut cursor = 0;
+    for (start, len) in runs {
+        if start < cursor {
+            continue;
+        }
+        let close = by_len.get_mut(&len).and_then(|positions| {
+            while positions.front().is_some_and(|&p| p <= start) {
+                positions.pop_front();
+            }
+            positions.pop_front()
+        });
+        match close {
             Some(end) => {
-                spans.push(after[..end].to_string());
+                outside.push_str(&text[cursor..start]);
+                spans.push(text[start + len..end].to_string());
+                ranges.push((start, end + len));
                 outside.push(' ');
-                rest = &after[end + run..];
+                cursor = end + len;
             }
             None => {
-                outside.push_str(&rest[start..start + run]);
-                rest = after;
+                has_unmatched = true;
+                outside.push_str(&text[cursor..start + len]);
+                cursor = start + len;
             }
         }
     }
-    outside.push_str(rest);
+    outside.push_str(&text[cursor..]);
+    (spans, ranges, has_unmatched, outside)
+}
+
+pub(crate) fn split_code_has_unmatched(text: &str) -> bool {
+    split_code_with_meta(text).2
+}
+
+fn split_code(text: &str) -> (Vec<String>, String) {
+    let (spans, _, _, outside) = split_code_with_meta(text);
     (spans, outside)
-}
-
-fn backtick_run(s: &str) -> usize {
-    s.len() - s.trim_start_matches('`').len()
-}
-
-fn closing_run(s: &str, run: usize) -> Option<usize> {
-    let mut i = 0;
-    while let Some(p) = s[i..].find('`') {
-        let len = backtick_run(&s[i + p..]);
-        if len == run {
-            return Some(i + p);
-        }
-        i += p + len;
-    }
-    None
 }
 
 fn urls(text: &str) -> Vec<String> {
@@ -1348,10 +1570,18 @@ fn urls(text: &str) -> Vec<String> {
 /// of a word and closes only at the end of one, so an apostrophe does neither, and a stray
 /// opening mark runs no further than its paragraph. One character, as in rock 'n' roll, is
 /// an elision or a label rather than a quotation.
+#[cfg(test)]
 fn quotations(text: &str) -> Vec<String> {
-    let outside = split_code(text).1.replace("\r\n", "\n");
+    quotations_from_outside(&split_code(text).1)
+}
+
+fn quotations_from_outside(prose_no_code: &str) -> Vec<String> {
+    let outside = prose_no_code.replace("\r\n", "\n");
     let mut found = Vec::new();
     for paragraph in outside.split("\n\n") {
+        if !paragraph.contains(['"', '\'', '\u{201C}', '\u{2018}']) {
+            continue;
+        }
         let chars: Vec<char> = paragraph.chars().collect();
         let mut open = None;
         for (i, &c) in chars.iter().enumerate() {
@@ -1427,21 +1657,26 @@ fn quotation_key(quotation: &str) -> String {
 /// The text without code spans and URLs, so `--all` or a path is not a meaning word.
 /// A link label before its URL, as in `[all](https://...)`, is kept.
 fn prose(text: &str) -> String {
-    split_code(text)
-        .1
-        .split_whitespace()
-        .map(|w| {
-            match [w.find("http://"), w.find("https://")]
-                .into_iter()
-                .flatten()
-                .min()
-            {
-                Some(p) => &w[..p],
-                None => w,
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
+    strip_urls(&split_code(text).1)
+}
+
+fn strip_urls(outside: &str) -> String {
+    let mut out = String::with_capacity(outside.len());
+    for (i, w) in outside.split_whitespace().enumerate() {
+        if i > 0 {
+            out.push(' ');
+        }
+        let kept = match [w.find("http://"), w.find("https://")]
+            .into_iter()
+            .flatten()
+            .min()
+        {
+            Some(p) => &w[..p],
+            None => w,
+        };
+        out.push_str(kept);
+    }
+    out
 }
 
 /// Marks punctuation between words, so a phrase such as 'up to' cannot span 'up. To'.
@@ -1450,30 +1685,32 @@ const BOUNDARY: &str = "|";
 /// Lowercase words, with a boundary after punctuation that ends a phrase. Link brackets
 /// do not end one ('up [to](url)'), and nor does a mark before a digit ('over .5', '3,000').
 fn words(text: &str) -> Vec<String> {
-    let chars: Vec<char> = text
-        .to_lowercase()
-        .replace('\u{2019}', "'")
-        .chars()
-        .collect();
-    let segmented: String = chars
-        .iter()
-        .enumerate()
-        .map(|(i, &c)| {
-            let ends_phrase = matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | '(' | ')')
-                && !chars.get(i + 1).is_some_and(char::is_ascii_digit);
-            if ends_phrase { '\n' } else { c }
-        })
-        .collect();
+    let lower = text.to_lowercase();
     let mut out = Vec::new();
-    for segment in segmented.split('\n') {
-        out.extend(
-            segment
-                .split(|c: char| !(c.is_alphanumeric() || c == '\''))
-                .map(|w| w.trim_matches('\'').to_string())
-                .filter(|w| !w.is_empty()),
-        );
-        out.push(BOUNDARY.to_string());
+    let mut current = String::new();
+    let flush = |cur: &mut String, out: &mut Vec<String>| {
+        let trimmed = cur.trim_matches('\'');
+        if !trimmed.is_empty() {
+            out.push(trimmed.to_string());
+        }
+        cur.clear();
+    };
+    let mut chars = lower.chars().peekable();
+    while let Some(raw) = chars.next() {
+        let c = if raw == '\u{2019}' { '\'' } else { raw };
+        let ends_phrase = matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | '(' | ')')
+            && !chars.peek().is_some_and(char::is_ascii_digit);
+        if ends_phrase {
+            flush(&mut current, &mut out);
+            out.push(BOUNDARY.to_string());
+        } else if c.is_alphanumeric() || c == '\'' {
+            current.push(c);
+        } else {
+            flush(&mut current, &mut out);
+        }
     }
+    flush(&mut current, &mut out);
+    out.push(BOUNDARY.to_string());
     out
 }
 
@@ -1481,18 +1718,40 @@ fn is_number(word: &str) -> bool {
     word.starts_with(|c: char| c.is_ascii_digit()) || number_word(word).is_some()
 }
 
-/// Occurrences of a word or space-separated phrase, where `N` matches a number.
-fn count(words: &[String], phrase: &str) -> usize {
-    let parts: Vec<&str> = phrase.split(' ').collect();
-    words
-        .windows(parts.len())
-        .filter(|window| {
-            window.iter().zip(&parts).all(|(w, p)| match *p {
-                "N" => is_number(w),
-                _ => w == p,
+/// Count occurrences of every meaning word and phrase in one pass.
+fn count_meaning(tokens: &[String]) -> [usize; MEANING_COUNT] {
+    static INDEX: OnceLock<MeaningIndex> = OnceLock::new();
+    let index = INDEX.get_or_init(|| MeaningIndex {
+        words: MEANING_WORDS
+            .iter()
+            .enumerate()
+            .map(|(i, &w)| (w, i))
+            .collect(),
+        phrases: MEANING_PHRASES
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &p)| {
+                p.split_once(' ')
+                    .map(|pair| (pair, MEANING_WORDS.len() + i))
             })
-        })
-        .count()
+            .collect(),
+    });
+    let mut counts = [0usize; MEANING_COUNT];
+    let mut prev: Option<&str> = None;
+    for word in tokens {
+        let w = word.as_str();
+        if let Some(&idx) = index.words.get(w) {
+            counts[idx] += 1;
+        }
+        if let Some(p) = prev {
+            let next = if is_number(w) { "N" } else { w };
+            if let Some(&idx) = index.phrases.get(&(p, next)) {
+                counts[idx] += 1;
+            }
+        }
+        prev = Some(w);
+    }
+    counts
 }
 
 #[cfg(test)]
@@ -2644,5 +2903,42 @@ Priya said.",
         assert!(diff_unit.marked > 0, "{:?}", diff_unit.lines);
         let diff_exp = crate::diff::report("Clock runs at 1e6Hz.\n", "Clock runs at 1e9Hz.\n");
         assert!(diff_exp.marked > 0, "{:?}", diff_exp.lines);
+    }
+
+    #[test]
+    fn split_code_with_meta_handles_unmatched_runs_and_scales_linearly() {
+        let ladder: String = (1..=400)
+            .map(|n| format!("{} w\n", "`".repeat(n)))
+            .collect();
+        let (spans, ranges, unmatched, outside) = split_code_with_meta(&ladder);
+        assert!(spans.is_empty());
+        assert!(ranges.is_empty());
+        assert!(unmatched);
+        assert_eq!(outside, ladder);
+
+        let (spans, ranges, unmatched, outside) = split_code_with_meta("a ``x`y`` b `z` c");
+        assert_eq!(spans, ["x`y", "z"]);
+        assert_eq!(ranges, [(2, 9), (12, 15)]);
+        assert!(!unmatched);
+        assert_eq!(outside, "a   b   c");
+    }
+
+    #[test]
+    fn dash_ranges_and_meaning_counts_cover_dense_boundaries() {
+        assert_eq!(
+            dash_ranges("45-60 10\u{2013}20 2026-11-14 a-b plain"),
+            "45 to 60 10 to 20 2026-11-14 a-b plain"
+        );
+        let orig = Extracted::new("Up to 4 retries may run over 50 minutes; must not skip.");
+        let edit = Extracted::new("Up to 4 retries run over 50 minutes; skip.");
+        let m = missing_extracted(&orig, &edit);
+        assert_eq!(
+            m["meaning word"],
+            vec![
+                "'not' (1 before, 0 after)",
+                "'must' (1 before, 0 after)",
+                "'may' (1 before, 0 after)"
+            ]
+        );
     }
 }

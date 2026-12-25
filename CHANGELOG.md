@@ -2,7 +2,7 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0` and `laconic-check-v0.14.1` are tagged. This change prepares `laconic-check-v0.15.0` for tagging after merge. No plugin version has a tag or release.
+The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1` and `laconic-check-v0.15.0` are tagged. This change prepares `laconic-check-v0.15.1` for tagging after merge. No plugin version has a tag or release.
 
 ## [Unreleased]
 
@@ -78,12 +78,18 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
+## [laconic-check 0.15.1] - 2026-12-25
+
 ### `laconic-check`: fixed
 
 - `lint` reads the frontmatter, heading or code fence on line 1 of a file that opens with a byte order mark. It linted that frontmatter as prose, so a correct file failed, and `--metrics` counted its words (#346).
 - The composite Action takes a finding's level from its rule and the active profile, not from '(advisory)' in its message. A link target that held those words turned a failing finding into a warning and left it out of the `--max-findings` total across batches (#346).
 - The composite Action places each annotation on a file it linted. A link target shaped like a finding, such as `#a:3:4: bad: hmm`, put the annotation on a file that does not exist and could give the finding another rule's level (#346).
 - `lint` stops writing to standard output when the reader closes its pipe, instead of panicking with exit 101, and keeps the exit status the files earned (#346).
+
+### `laconic-check`: changed
+
+- The composite Action defaults to 0.15.1.
 
 ## [laconic-check 0.15.0] - 2026-12-22
 

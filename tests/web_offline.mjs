@@ -45,10 +45,15 @@ const browser = spawn(
   ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"],
   { stdio: "ignore" },
 );
+const closed = once(browser, "exit");
+const exited = () => browser.exitCode !== null || browser.signalCode !== null;
 try {
   const portFile = path.join(profile, "DevToolsActivePort");
   // A first start on a fresh runner has taken nearly a minute.
-  const [port] = await until("the browser starts", () => fs.existsSync(portFile) && fs.readFileSync(portFile, "utf8").split("\n"), 1800);
+  const [port] = await until("the browser starts", () => {
+    assert.ok(!exited(), `the browser exited before it started: ${browser.exitCode ?? browser.signalCode}`);
+    return fs.existsSync(portFile) && fs.readFileSync(portFile, "utf8").split("\n");
+  }, 1800);
   const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const socket = new WebSocket(targets.find((target) => target.type === "page").webSocketDebuggerUrl);
   await once(socket, "open");
@@ -123,14 +128,17 @@ try {
   // A request the page never makes: the policy blocks it, and the check above would have seen it.
   await evaluate('fetch("sw.js").catch(() => {})');
   await until("the policy blocks a request", () => blocked.length);
+  // Closed this way, the browser ends its child processes before it exits. A killed one leaves
+  // its network process still writing to the profile while the profile is deleted.
+  send("Browser.close");
+  await until("the browser closes", exited);
   console.log("The page can be installed, sends nothing when it checks a text and opens offline.");
 } finally {
-  if (browser.exitCode === null && browser.signalCode === null) {
-    const closed = once(browser, "exit");
-    browser.kill();
-    await closed;
-  }
+  // Does nothing to a browser that has closed.
+  browser.kill();
+  await closed;
   server.close();
-  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  // A folder left behind is reported and does not fail the test or hide a failed check.
+  await fs.promises.rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(console.warn);
 }
 process.exit(0);

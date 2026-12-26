@@ -4,7 +4,9 @@ Thanks for improving **laconic**. Contributions from humans and coding agents ar
 
 ## Authorship and provenance
 
-Every pull request must select exactly one category:
+This section, and every other mention of authorship categories, provenance or agent disclosure in this guide, applies only to outside contributors. It does not apply to the maintainer's own commits and pull requests.
+
+Every pull request from an outside contributor must select exactly one category:
 
 - **Human-authored:** a human made the substantive implementation and text. Autocomplete, formatting, search and minor suggestions do not make a contribution hybrid.
 - **Autonomous agent-authored:** an agent made most substantive decisions and changes, with a human primarily providing the task and reviewing the result.
@@ -113,7 +115,7 @@ The README has translations beside it (`README.<language>.md`). A change to `REA
 
 A PR is ready when:
 
-- one authorship category is selected and agent involvement is disclosed accurately;
+- for an outside contributor, one authorship category is selected and agent involvement is disclosed accurately;
 - the full diff has been reviewed by a human contributor;
 - the change is focused and free of unrelated generated edits;
 - side effects, compatibility, costs and verification are documented.

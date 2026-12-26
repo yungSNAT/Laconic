@@ -81,6 +81,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 ### `laconic-check`: changed
 
 - When a document links to several headings in the same Markdown file, `laconic-check` reuses the checked path and still checks each heading.
+- Simplified the separator check for ISBN-10 and ISBN-13. Recalibration produced the same counts for every rule.
 
 ## [laconic-check 0.15.1] - 2026-12-25
 

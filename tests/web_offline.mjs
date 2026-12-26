@@ -55,7 +55,8 @@ try {
   socket.addEventListener("message", ({ data }) => {
     const message = JSON.parse(data);
     if (message.method === "Log.entryAdded" && /Content Security Policy/.test(message.params.entry.text)) blocked.push(message.params.entry.text);
-    waiting.get(message.id)?.(message);
+    const resolve = waiting.get(message.id);
+    if (typeof resolve === "function") resolve(message);
   });
   const send = async (method, params = {}) => {
     const answer = new Promise((resolve) => waiting.set(++id, resolve));

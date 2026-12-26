@@ -78,6 +78,10 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
+### `laconic-check`: changed
+
+- When a document links to several headings in the same Markdown file, `laconic-check` reuses the checked path and still checks each heading.
+
 ## [laconic-check 0.15.1] - 2026-12-25
 
 ### `laconic-check`: fixed

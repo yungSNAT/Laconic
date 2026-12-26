@@ -2,7 +2,7 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0` and `laconic-check-v0.14.1` are tagged. This change prepares `laconic-check-v0.15.0` for tagging after merge. No plugin version has a tag or release.
+The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1` and `laconic-check-v0.15.0` are tagged. This change prepares `laconic-check-v0.15.1` for tagging after merge. No plugin version has a tag or release.
 
 ## [Unreleased]
 
@@ -82,12 +82,22 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 - `preserve --facts` fails only on a number, quantity, date, quotation, inline code, URL or swapped payment, and lists every lost or added meaning word, name and quantifier on a `check` line, for a rewrite free to change its wording. On the fact audit, 246 of the 258 rewrites the paper marks fully kept pass (23 by default, 64 with `--loose`), and 96 of the 105 it marks altered fail; the other 9 lost only a name or the word 'first'. `--strict` with it fails on an added fact, not an added meaning word. The MCP `preserve` tool takes `facts: true`, and shell completions offer the option. The default and `--loose` are unchanged.
 
+### `laconic-check`: changed
+
+- When a document links to several headings in the same Markdown file, `laconic-check` reuses the checked path and still checks each heading.
+
+## [laconic-check 0.15.1] - 2026-12-25
+
 ### `laconic-check`: fixed
 
 - `lint` reads the frontmatter, heading or code fence on line 1 of a file that opens with a byte order mark. It linted that frontmatter as prose, so a correct file failed, and `--metrics` counted its words (#346).
 - The composite Action takes a finding's level from its rule and the active profile, not from '(advisory)' in its message. A link target that held those words turned a failing finding into a warning and left it out of the `--max-findings` total across batches (#346).
 - The composite Action places each annotation on a file it linted. A link target shaped like a finding, such as `#a:3:4: bad: hmm`, put the annotation on a file that does not exist and could give the finding another rule's level (#346).
 - `lint` stops writing to standard output when the reader closes its pipe, instead of panicking with exit 101, and keeps the exit status the files earned (#346).
+
+### `laconic-check`: changed
+
+- The composite Action defaults to 0.15.1.
 
 ## [laconic-check 0.15.0] - 2026-12-22
 

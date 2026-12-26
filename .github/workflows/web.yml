@@ -1,15 +1,17 @@
 name: web
 
 # Builds the browser checker: tools/laconic-web (lint and preserve) as WebAssembly, put into
-# web/index.html as one file whose content security policy blocks every request. Tests the
+# web/index.html, whose content security policy allows only the page's own files: the manifest,
+# icons and service worker beside it, which make it installable and let it open offline. Tests the
 # crate, then opens the page in headless Chromium and checks that it lints and checks its
-# sample texts and recovers when the checker stops. On main, publishes the page with GitHub Pages once Pages is turned on with
+# sample texts, recovers when the checker stops, can be installed and opens offline. On main, publishes the page with GitHub Pages once Pages is turned on with
 # GitHub Actions as its source; until then the publish job is skipped.
 on:
   pull_request:
     paths:
       - .github/workflows/web.yml
       - rust-toolchain.toml
+      - tests/web_offline.mjs
       - web/**
       - tools/laconic-web/**
       - tools/laconic-check/**
@@ -19,6 +21,7 @@ on:
     paths:
       - .github/workflows/web.yml
       - rust-toolchain.toml
+      - tests/web_offline.mjs
       - web/**
       - tools/laconic-web/**
       - tools/laconic-check/**
@@ -61,6 +64,7 @@ jobs:
           cargo run --locked --quiet --manifest-path tools/laconic-tools/Cargo.toml -- web-page \
             tools/laconic-web/target/wasm32-unknown-unknown/release/laconic_web.wasm \
             "$RUNNER_TEMP/site/index.html"
+          cp web/manifest.webmanifest web/sw.js web/icon-*.png "$RUNNER_TEMP/site/"
       # The page runs its sample texts on load; a blocked script or a WebAssembly that fails to
       # load leaves the findings empty. Each check reads what the page rendered, not its script.
       - name: Open the page in headless Chromium
@@ -185,6 +189,13 @@ jobs:
             '<button type="button" id="lint-run" disabled="">' \
             '<button type="button" id="preserve-run" disabled="">'
           expect "$RUNNER_TEMP/far.html" '<title>words in view</title>'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install the page, check a text and open the page with its server gone
+        run: |
+          browser=$(command -v chromium || command -v chromium-browser || command -v google-chrome)
+          BROWSER="$browser" SITE="$RUNNER_TEMP/site" node tests/web_offline.mjs
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

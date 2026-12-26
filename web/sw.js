@@ -18,13 +18,13 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
-// The network's answer when there is one, so a new version shows at once; else the copy.
+// The network's answer when there is one, even if it cannot be stored; else the copy.
 async function answer(request) {
   const cache = await caches.open(CACHE);
   const [url] = request.url.split(/[?#]/);
   try {
     const response = await fetch(request);
-    if (response.ok && OWN.includes(url)) await cache.put(url, response.clone());
+    if (response.ok && OWN.includes(url)) await cache.put(url, response.clone()).catch(() => {});
     return response;
   } catch (error) {
     const copy = await cache.match(request.mode === "navigate" ? OWN[0] : url);

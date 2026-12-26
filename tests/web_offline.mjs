@@ -18,11 +18,12 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/p
 
 // GitHub Pages serves the page below the repository's name, not at the root.
 const requests = [];
+let added = "";
 const server = http.createServer((request, response) => {
   requests.push(request.url);
   const name = new URL(request.url, "http://localhost").pathname.replace(/^\/Laconic\//, "") || "index.html";
   if (!fs.readdirSync(site).includes(name)) return response.writeHead(404).end();
-  response.writeHead(200, { "content-type": TYPES[path.extname(name)] }).end(fs.readFileSync(path.join(site, name)));
+  response.writeHead(200, { "content-type": TYPES[path.extname(name)] }).end(Buffer.concat([fs.readFileSync(path.join(site, name)), Buffer.from(name === "index.html" ? added : "")]));
 });
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
@@ -94,6 +95,16 @@ try {
   await linted("1 finding");
   await sleep(1000);
   assert.deepEqual(requests, [], "checking a text sent a request");
+
+  // A copy that cannot be stored must not hide a new version from an online reader.
+  const { origin } = new URL(url);
+  await send("Storage.overrideQuotaForOrigin", { origin, quotaSize: 1000 });
+  added = '<p id="new-version"></p>';
+  await send("Page.navigate", { url: "about:blank" });
+  await send("Page.navigate", { url });
+  await linted("4 findings");
+  assert.equal(await evaluate('document.getElementById("new-version") !== null'), true, "a full store hid the new version");
+  await send("Storage.overrideQuotaForOrigin", { origin });
 
   server.close();
   server.closeAllConnections();

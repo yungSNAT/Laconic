@@ -179,6 +179,8 @@ fn only_the_tools_the_directory_accepts_stay_pre_approved() {
         let crlf = |text: &str| skill(text).replace('\n', "\r\n");
         assert_eq!(directory_skill(&crlf(list)), crlf(left), "{list}");
     }
+    let last = "---\nname: x\nallowed-tools:\n  - Bash\n---\nBody\n";
+    assert_eq!(directory_skill(last), "---\nname: x\n---\nBody\n");
     let plain = "allowed-tools:\n  - Bash\n";
     assert_eq!(directory_skill(plain), plain, "no front matter");
 }

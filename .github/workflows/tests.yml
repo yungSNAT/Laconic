@@ -147,23 +147,41 @@ jobs:
       - name: Validate the evaluation cases
         working-directory: tools/laconic-evals
         run: cargo run --quiet --locked -- validate
-      - name: Test the npm installer fixture with line coverage
+      # The offline test below opens this page. The web workflow builds and publishes its own.
+      - name: Build the browser page
         run: |
-          node --test \
+          rustup target add wasm32-unknown-unknown
+          cargo build --locked --release --target wasm32-unknown-unknown \
+            --manifest-path tools/laconic-web/Cargo.toml
+          mkdir -p "$RUNNER_TEMP/site"
+          cargo run --locked --quiet --manifest-path tools/laconic-tools/Cargo.toml -- web-page \
+            tools/laconic-web/target/wasm32-unknown-unknown/release/laconic_web.wasm \
+            "$RUNNER_TEMP/site/index.html"
+          cp web/manifest.webmanifest web/sw.js web/icon-*.png "$RUNNER_TEMP/site/"
+      # The limit stops a hang. It is longer than the browser test's own, which say what was slow.
+      - name: Test the npm installer fixture and the offline page with line coverage
+        timeout-minutes: 5
+        run: |
+          browser=$(command -v chromium || command -v chromium-browser || command -v google-chrome)
+          BROWSER="$browser" SITE="$RUNNER_TEMP/site" node --test \
             --experimental-test-coverage \
             --test-coverage-include='tools/laconic-check/npm/**' \
+            --test-coverage-include='web/sw.js' \
+            --test-coverage-include='tests/web_*.mjs' \
             --test-coverage-exclude='node_modules/**' \
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=lcov --test-reporter-destination="$GITHUB_WORKSPACE/coverage-npm.lcov" \
-            tools/laconic-check/npm/tests/installer.test.mjs
+            tools/laconic-check/npm/tests/installer.test.mjs \
+            tests/web_sw.test.mjs tests/web_offline.mjs
           lcov="$GITHUB_WORKSPACE/coverage-npm.lcov"
           test -s "$lcov" || { echo "coverage file missing or empty: $lcov"; exit 1; }
-          awk '/^SF:/ {f = substr($0, 4); src = index(f, "tools/laconic-check/npm/") > 0}
-            src && /^DA:/ {d++}
+          awk '/^SF:/ {f = substr($0, 4); src = match(f, /(tools\/laconic-check\/npm|web|tests)\//) ? substr(f, RSTART, RLENGTH) : ""}
+            src && /^DA:/ {d[src]++}
             src && /^DA:[0-9]+,0(,|$)/ {print f ":" substr($0, 4); n++}
             src && /^BRDA:.*,0$/ {print f ":" $0; n++}
-            END {if (!d) {print "no line records for tools/laconic-check/npm"; exit 1}
-              if (n) {print n " unhit line/branch record(s)"; exit 1}}' "$lcov"
+            END {split("tools/laconic-check/npm/ web/ tests/", want, " ")
+              for (i in want) if (!d[want[i]]) {print "no line records for " want[i]; n++}
+              if (n) {print n " unhit or missing record(s)"; exit 1}}' "$lcov"
       - name: Keep the coverage report for the Codecov upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

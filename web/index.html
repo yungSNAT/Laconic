@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{SCRIPT_HASH}} 'wasm-unsafe-eval'; style-src {{STYLE_HASH}}; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{SCRIPT_HASH}} 'wasm-unsafe-eval'; style-src {{STYLE_HASH}}; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>laconic-check in the browser</title>
 <meta name="description" content="Check prose against an Australian house style, in your browser. Your text never leaves the page.">
 <meta property="og:type" content="website">
@@ -12,7 +12,10 @@
 <meta property="og:description" content="Check prose against an Australian house style, in your browser. Your text never leaves the page.">
 <meta property="og:image" content="https://raw.githubusercontent.com/yungSNAT/Laconic/main/.claude-plugin/icon.png">
 <meta property="og:image:alt" content="Pixel-art helmet with a red crest">
-<!-- The policy allows images written in the page, for this icon, and none from any address. -->
+<!-- The policy allows images written in the page, for this icon, and the page's own manifest, icons
+and worker, which let a browser install the page and open it offline. Nothing else may load. -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%3E%3Cpath%20d='M0%200h16v16H0z'/%3E%3Cpath%20fill='%23990024'%20d='M5%201h6v1h2v1h1v3H2V3h1V2h2z'/%3E%3Cpath%20fill='%23E5E4E2'%20d='M5%205h6v1h1v5h-1v2h-1v1H9V9h2V8H8v1H7V8H5v1h2v5H6v-1H5v-2H4V6h1z'/%3E%3C/svg%3E">
 <style>
 :root { color-scheme: dark; }
@@ -40,7 +43,7 @@ textarea::selection { background: #FFD32A; color: #000000; }
 <main>
 <h1>laconic-check in the browser</h1>
 <p class="note">laconic-check compares prose with an Australian house style: spelling, punctuation, numbers and stock phrases. It is a command-line program, and this page runs 2 of its checks, lint and preserve. <a href="https://github.com/yungSNAT/Laconic/blob/main/INSTALL.md#the-checker-optional">Install it</a>, read <a href="https://github.com/yungSNAT/Laconic/blob/main/docs/rules.md">the list of rules</a> or see <a href="https://github.com/yungSNAT/Laconic">the Laconic project</a>.</p>
-<p class="note">The checker runs here, compiled to WebAssembly. Your text never leaves this page: its security policy blocks every network request.</p>
+<p class="note">The checker runs here, compiled to WebAssembly. Your text never leaves this page: its script sends no requests. After the first visit it opens without a network, and a browser that installs web apps can install it.</p>
 <noscript><p>The checker needs JavaScript and WebAssembly, and JavaScript is off here.</p></noscript>
 
 <h2 id="lint-heading">Lint</h2>
@@ -220,6 +223,10 @@ function preserve() {
   const failed = report.dropped || (strict && report.added);
   show("preserve-status", !failed, failed ? "Fails: the edit changed a protected item." : "Passes.");
 }
+
+// Keeps a copy of the page for when there is no network. Without it, in a browser that has no
+// workers or for a page opened from a file, the page still works whilst it can load.
+navigator.serviceWorker?.register("sw.js").catch(() => {});
 
 // A browser that blocks WebAssembly may refuse to compile it or have no `WebAssembly` at all.
 // The buttons stay off until the checker loads.

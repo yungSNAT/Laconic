@@ -3,7 +3,7 @@
 
 // Opens the built browser checker in Chromium and checks that it can be installed, that
 // checking a text sends no request, and that it still opens and checks once its server is gone.
-// Usage: node tests/web_offline.mjs <chromium> <folder of the built page>
+// Usage: BROWSER=<chromium> SITE=<folder of the built page> node tests/web_offline.mjs
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const [browserPath, site] = process.argv.slice(2);
+const { BROWSER: browserPath, SITE: site } = process.env;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 
 // GitHub Pages serves the page below the repository's name, not at the root.
@@ -28,14 +28,15 @@ const server = http.createServer((request, response) => {
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const url = `http://127.0.0.1:${server.address().port}/Laconic/`;
+assert.equal((await fetch(new URL("/", url))).status, 404, "the page is served at the root");
 
 async function until(what, check) {
-  for (let i = 0; i < 150; i++) {
-    const value = await check();
-    if (value) return value;
+  let value;
+  for (let i = 0; !(value = await check()); i++) {
+    assert.ok(i < 150, `timed out: ${what}`);
     await sleep(100);
   }
-  assert.fail(`timed out: ${what}`);
+  return value;
 }
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "laconic-web-"));
@@ -63,12 +64,12 @@ try {
     const answer = new Promise((resolve) => waiting.set(++id, resolve));
     socket.send(JSON.stringify({ id, method, params }));
     const { result, error } = await answer;
-    assert.equal(error, undefined, `${method}: ${error?.message}`);
+    assert.equal(error, undefined, `${method}: ${JSON.stringify(error)}`);
     return result;
   };
   const evaluate = async (expression) => {
     const { result, exceptionDetails } = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-    assert.equal(exceptionDetails, undefined, exceptionDetails?.exception?.description);
+    assert.equal(exceptionDetails, undefined, JSON.stringify(exceptionDetails));
     return result.value;
   };
   const linted = (text) => until(`the page shows '${text}'`, () => evaluate(`document.getElementById("lint-status")?.textContent === ${JSON.stringify(text)}`));
@@ -116,6 +117,9 @@ try {
     assert.equal(await evaluate("location.href"), address);
   }
   assert.deepEqual(blocked, [], "the page's policy blocked something it needs");
+  // A request the page never makes: the policy blocks it, and the check above would have seen it.
+  await evaluate('fetch("sw.js").catch(() => {})');
+  await until("the policy blocks a request", () => blocked.length);
   console.log("The page can be installed, sends nothing when it checks a text and opens offline.");
 } finally {
   const closed = once(browser, "exit");

@@ -195,7 +195,7 @@ jobs:
       - name: Install the page, check a text and open the page with its server gone
         run: |
           browser=$(command -v chromium || command -v chromium-browser || command -v google-chrome)
-          node tests/web_offline.mjs "$browser" "$RUNNER_TEMP/site"
+          BROWSER="$browser" SITE="$RUNNER_TEMP/site" node tests/web_offline.mjs
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

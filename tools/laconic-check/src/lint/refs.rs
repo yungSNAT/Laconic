@@ -62,11 +62,15 @@ fn is_standalone_x(raw: &[char], i: usize, limit: usize) -> bool {
     matches!(raw[i], 'X' | 'x') && !(i + 1 < limit && raw[i + 1].is_ascii_alphabetic())
 }
 
+fn is_isbn_sep(c: char) -> bool {
+    c == ':' || c == ' ' || c == '\t'
+}
+
 fn parse_isbn_declared(raw: &[char], j: usize, limit: usize) -> (Option<usize>, usize) {
     let is_ver = j + 3 <= limit
         && matches!(raw[j], '-' | ' ' | '\t')
         && (eq_ascii_ci(raw, j + 1, limit, b"10") || eq_ascii_ci(raw, j + 1, limit, b"13"))
-        && (j + 3 == limit || matches!(raw[j + 3], ':' | ' ' | '\t'));
+        && (j + 3 == limit || is_isbn_sep(raw[j + 3]));
     if is_ver {
         (Some(if raw[j + 2] == '0' { 10 } else { 13 }), j + 3)
     } else {

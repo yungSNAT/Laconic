@@ -1,13 +1,13 @@
 name: laconic-check release
 
 # Builds laconic-check for Linux, Windows and macOS, bundles them as an MCP bundle, writes
-# the Scoop, Homebrew, winget and MCP Registry manifests for them and packs the Vale style in
-# vale/Laconic as a Vale package. A tag such as
+# the Scoop, Homebrew, winget and MCP Registry manifests for them, packs the Vale style in
+# vale/Laconic as a Vale package and packs the npm installer pinned to them. A tag such as
 # laconic-check-v0.1.0 attests the archives, publishes everything as a GitHub release and
-# publishes its server.json to the MCP Registry (mcp-publish.yml); a manual run attests and
-# uploads artefacts. A PR that changes this workflow, the crate's
-# Cargo.toml (a version bump or the release profile), the package manifest writer or the Vale
-# style only uploads them, so packaging is tested before the tag.
+# publishes its server.json to the MCP Registry (mcp-publish.yml) and the installer to npm; a
+# manual run attests and uploads artefacts. A PR that changes this workflow, the crate's
+# Cargo.toml (a version bump or the release profile), the package manifest writer, the npm
+# installer or the Vale style only uploads them, so packaging is tested before the tag.
 on:
   push:
     tags: ["laconic-check-v*"]
@@ -15,6 +15,7 @@ on:
     paths:
       - .github/workflows/laconic-check-release.yml
       - tools/laconic-check/Cargo.toml
+      - tools/laconic-check/npm/**
       - tools/laconic-tools/src/packages.rs
       - tools/laconic-tools/src/vale_style.rs
       - vale/Laconic/**
@@ -139,6 +140,28 @@ jobs:
           cargo run --locked --quiet --manifest-path tools/laconic-tools/Cargo.toml -- vale-style --check
           (cd vale && zip -qr "$RUNNER_TEMP/packages/Laconic.zip" Laconic)
           (cd "$RUNNER_TEMP/packages" && sha256sum Laconic.zip > Laconic.zip.sha256)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # The committed checksums.json pins an earlier release, since a release's digests exist only
+      # once it is built. This copy pins the archives built here.
+      - name: Pack the npm installer
+        working-directory: tools/laconic-check/npm
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' ../Cargo.toml | head -n 1)
+          jq --arg version "$version" '.version = $version' checksums.json > pinned.json
+          for file in $(jq -r '.assets[].file' checksums.json); do
+            (cd "$GITHUB_WORKSPACE/dist" && sha256sum --check --strict "$file.sha256")
+            jq --arg file "$file" --arg sum "$(cut -c1-64 "$GITHUB_WORKSPACE/dist/$file.sha256")" \
+              '(.assets[] | select(.file == $file) | .sha256) = $sum' pinned.json > next.json
+            mv next.json pinned.json
+          done
+          mv pinned.json checksums.json
+          npm version --no-git-tag-version --allow-same-version "$version"
+          node --test tests/installer.test.mjs
+          npm pack --pack-destination "$RUNNER_TEMP/packages"
       - name: Generate the SPDX SBOM for laconic-check
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
@@ -212,7 +235,7 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" dist/* \
             --repo "${GITHUB_REPOSITORY}" \
             --title "${GITHUB_REF_NAME}" \
-            --notes "Prebuilt laconic-check binaries for Linux (x86_64, static), Windows (x86_64) and macOS (Apple silicon), each with a SHA-256 checksum, an SPDX SBOM (laconic-check.spdx.json) and a build provenance attestation; an MCP bundle (laconic-check.mcpb); Scoop, Homebrew, winget and MCP Registry manifests for them; and Laconic.zip, a Vale package of the rules a regular expression can express (vale/README.md)."
+            --notes "Prebuilt laconic-check binaries for Linux (x86_64, static), Windows (x86_64) and macOS (Apple silicon), each with a SHA-256 checksum, an SPDX SBOM (laconic-check.spdx.json) and a build provenance attestation; an MCP bundle (laconic-check.mcpb); Scoop, Homebrew, winget and MCP Registry manifests for them; Laconic.zip, a Vale package of the rules a regular expression can express (vale/README.md); and the npm installer pinned to these archives."
 
   # The Action's self-test against the release just published. A release made with the
   # workflow's token starts no other workflow, so this job calls it.
@@ -240,3 +263,34 @@ jobs:
     uses: ./.github/workflows/mcp-publish.yml
     with:
       tag: ${{ github.ref_name }}
+
+  # The npm installer, by trusted publishing: the package's trusted publisher on npm names this
+  # workflow file, no token is stored and npm adds the provenance. npm accepts a trusted publisher
+  # only for a package it already holds, so nothing is published until the first version is there.
+  npm:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # Authenticate to npm via OIDC trusted publishing; no stored token.
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: laconic-check-packages
+          path: packages
+      - name: Publish the installer to npm
+        run: |
+          set -euo pipefail
+          status=$(curl --silent --show-error --retry 3 --output /dev/null --write-out '%{http_code}' \
+            https://registry.npmjs.org/@yungsnat%2flaconic-check)
+          if [ "$status" = 404 ]; then
+            echo "::notice::npm has no @yungsnat/laconic-check yet, so the installer was not published."
+            exit 0
+          fi
+          npm publish "./packages/yungsnat-laconic-check-${GITHUB_REF_NAME#laconic-check-v}.tgz" --access public

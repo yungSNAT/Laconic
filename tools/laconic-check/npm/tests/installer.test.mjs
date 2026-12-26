@@ -42,7 +42,9 @@ const BIN_SCRIPT = path.resolve(TESTS_DIR, '..', 'bin', 'laconic-check.mjs');
 
 test('loadManifest validates shipped checksums.json and rejects malformed fields', () => {
   const manifest = loadManifest(DEFAULT_MANIFEST_PATH);
-  assert.equal(manifest.version, '0.14.0');
+  // npm installs by package.json's version, and the installer downloads the manifest's.
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(TESTS_DIR, '..', 'package.json'), 'utf8'));
+  assert.equal(manifest.version, pkg.version);
   assert.equal(manifest.repository, 'yungSNAT/Laconic');
   assert.equal(resolveAsset(manifest, 'linux', 'x64').exe, 'laconic-check');
   assert.equal(resolveAsset(manifest, 'darwin', 'arm64').exe, 'laconic-check');

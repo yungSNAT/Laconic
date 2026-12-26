@@ -120,7 +120,7 @@ export function hostFixtureAsset(sentinelPath, platform = process.platform, arch
     platform === 'win32'
       ? Buffer.from('MZ-synthetic-fixture-binary', 'utf8')
       : Buffer.from(
-          `#!/bin/sh\nprintf 'ran' > '${sentinelPath}'\nprintf 'laconic-check 0.14.0\\n'\n`,
+          `#!/bin/sh\nprintf 'ran' > '${sentinelPath}'\nprintf 'laconic-check ${shipped.version}\\n'\n`,
           'utf8',
         );
   return { ...base, data, isShippedHost };
@@ -159,7 +159,7 @@ export async function verifyInstalledExecution(
 
 export function makeFixtureManifest(asset, sha256, platform = process.platform, arch = process.arch) {
   return {
-    version: '0.14.0',
+    version: loadManifest(DEFAULT_MANIFEST_PATH).version,
     repository: 'yungSNAT/Laconic',
     tagPrefix: 'laconic-check-v',
     assets: {

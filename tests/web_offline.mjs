@@ -56,7 +56,7 @@ try {
   }, 1800);
   const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const socket = new WebSocket(targets.find((target) => target.type === "page").webSocketDebuggerUrl);
-  await once(socket, "open");
+  await once(socket, "open", { signal: AbortSignal.timeout(60_000) });
   const waiting = new Map();
   const blocked = [];
   let id = 0;
@@ -69,7 +69,8 @@ try {
   const send = async (method, params = {}) => {
     const answer = new Promise((resolve) => waiting.set(++id, resolve));
     socket.send(JSON.stringify({ id, method, params }));
-    const { result, error } = await answer;
+    // A browser that has died or stopped never answers.
+    const { result, error } = await Promise.race([answer, sleep(60_000, { error: "no answer within 60 seconds" })]);
     assert.equal(error, undefined, `${method}: ${JSON.stringify(error)}`);
     return result;
   };
@@ -135,8 +136,8 @@ try {
   await until("the browser closes", exited);
   console.log("The page can be installed, sends nothing when it checks a text and opens offline.");
 } finally {
-  // Does nothing to a browser that has closed.
-  browser.kill();
+  // Does nothing to a browser that has closed. A stopped one ignores a gentler signal.
+  browser.kill("SIGKILL");
   await closed;
   server.close();
   // A folder left behind is reported and does not fail the test or hide a failed check.

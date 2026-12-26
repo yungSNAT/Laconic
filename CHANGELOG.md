@@ -82,6 +82,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 ### `laconic-check`: changed
 
 - When a document links to several headings in the same Markdown file, `laconic-check` reuses the checked path and still checks each heading.
+- Simplified how the checker stores protected phrases and how evaluation tests build replies.
 
 ## [laconic-check 0.15.1] - 2026-12-25
 

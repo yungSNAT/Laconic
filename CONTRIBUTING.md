@@ -105,7 +105,15 @@ For behaviour changes, add or update representative eval cases when needed, run 
    cargo run --locked --manifest-path tools/laconic-tools/Cargo.toml -- vale-style --check
    ```
 
-3. Check that the PR's [laconic-check release workflow](.github/workflows/laconic-check-release.yml) built the Linux, Windows and macOS archives and packaged the Vale style. After the preparation PR merges, the maintainer can tag the verified commit as `laconic-check-v<version>`.
+3. Check that the PR's [laconic-check release workflow](.github/workflows/laconic-check-release.yml) built the Linux, Windows and macOS archives and packaged the Vale style.
+4. Before tagging, check that the repository has an `npm` environment limited to tags matching `laconic-check-v*`. The publish job runs in it, and GitHub creates a missing environment without limits.
+5. After the preparation PR merges, the maintainer can tag the verified commit as `laconic-check-v<version>`.
+6. npm holds no version yet. The first is 0.15.2, the next release, which the maintainer publishes by hand, because the workflow publishes only to a package npm already holds. Publish the `yungsnat-laconic-check-0.15.2.tgz` attached to that release, which the workflow packed on Linux. Do not pack it on Windows, where `bin/laconic-check.mjs` loses its execute permission in the tarball.
+7. After that first publish, make the workflow the package's trusted publisher. It then publishes each later release.
+
+   ```sh
+   npm trust github @yungsnat/laconic-check --file laconic-check-release.yml --repository yungSNAT/Laconic --environment npm --allow-publish
+   ```
 
 ## Documentation and checklist
 

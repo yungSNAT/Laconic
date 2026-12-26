@@ -1,5 +1,5 @@
 {
-  "version": "0.14.0",
+  "version": "0.15.1",
   "repository": "yungSNAT/Laconic",
   "tagPrefix": "laconic-check-v",
   "assets": {
@@ -8,21 +8,24 @@
       "file": "laconic-check-x86_64-unknown-linux-musl.tar.gz",
       "format": "tar.gz",
       "exe": "laconic-check",
-      "sha256": "cb0fb4ecb82afbbc541110d6735ea324c1c15ac94930297cf80068638e83fbe5"
+      "sha256": "35dd29699f503979f4b58c2dc16103d9ab0c8243d5e12a0a01285ba0f868a8b8",
+      "binarySha256": "6631431c29870f0cd418fecff0766f3db322be66e7dbc2b9012a1fed6c28742d"
     },
     "darwin:arm64": {
       "target": "aarch64-apple-darwin",
       "file": "laconic-check-aarch64-apple-darwin.tar.gz",
       "format": "tar.gz",
       "exe": "laconic-check",
-      "sha256": "0b23137617edeef0bfe975082fd0ae9bbb949a090b2fc593b53c5989a1a8120d"
+      "sha256": "df56e6893a4ba2e9c3c2251313a8287105ac4963ab75a086299ecdff3be96060",
+      "binarySha256": "e95ca3bb20e98e84cbbd188cc9a0139f17034939e98f5f7a5765667d5301fd63"
     },
     "win32:x64": {
       "target": "x86_64-pc-windows-msvc",
       "file": "laconic-check-x86_64-pc-windows-msvc.zip",
       "format": "zip",
       "exe": "laconic-check.exe",
-      "sha256": "c8f22ae5d4dcfdd4a4dcc45af36bd0c9a17fd9e5824357d0d7f0862841b7ae24"
+      "sha256": "420e41c4a2c180e3b814d927a1385ed5d9d081f87cf8a85e9fa82216c0354a78",
+      "binarySha256": "c16d2c578ce2ff42806dd2c27431f0f14a807359f6d1529f26c96d091f975918"
     }
   }
 }

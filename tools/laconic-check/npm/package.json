@@ -1,24 +1,27 @@
 {
   "name": "@yungsnat/laconic-check",
-  "version": "0.14.0",
+  "version": "0.15.1",
   "description": "Checksum-verified installer and launcher for the laconic-check Australian English prose linter",
   "license": "Apache-2.0",
-  "private": true,
   "type": "module",
   "bin": {
-    "laconic-check": "./bin/laconic-check.mjs"
+    "laconic-check": "bin/laconic-check.mjs"
   },
   "files": [
     "bin/",
     "lib/",
     "checksums.json"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=22"
   },
+  "homepage": "https://github.com/yungSNAT/Laconic/blob/main/docs/checker.md",
   "repository": {
     "type": "git",
-    "url": "https://github.com/yungSNAT/Laconic.git",
+    "url": "git+https://github.com/yungSNAT/Laconic.git",
     "directory": "tools/laconic-check/npm"
   },
   "scripts": {

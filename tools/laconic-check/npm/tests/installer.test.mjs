@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 
 import {
   DEFAULT_MANIFEST_PATH,
@@ -27,10 +28,14 @@ import {
   verifyAttestation,
 } from '../lib/installer.mjs';
 import {
+  PACKAGE_DIR,
   buildArchive,
   buildTarGz,
   buildZip,
+  copyPackage,
+  exitingChild,
   hostFixtureAsset,
+  launch,
   makeFixtureManifest,
   runShippedCli,
   verifyInstalledExecution,
@@ -42,7 +47,9 @@ const BIN_SCRIPT = path.resolve(TESTS_DIR, '..', 'bin', 'laconic-check.mjs');
 
 test('loadManifest validates shipped checksums.json and rejects malformed fields', () => {
   const manifest = loadManifest(DEFAULT_MANIFEST_PATH);
-  assert.equal(manifest.version, '0.14.0');
+  // npm installs by package.json's version, and the installer downloads the manifest's.
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(TESTS_DIR, '..', 'package.json'), 'utf8'));
+  assert.equal(manifest.version, pkg.version);
   assert.equal(manifest.repository, 'yungSNAT/Laconic');
   assert.equal(resolveAsset(manifest, 'linux', 'x64').exe, 'laconic-check');
   assert.equal(resolveAsset(manifest, 'darwin', 'arm64').exe, 'laconic-check');
@@ -66,6 +73,10 @@ test('loadManifest validates shipped checksums.json and rejects malformed fields
   assert.throws(() => resolveAsset(manifest, 'freebsd', 'x64'), /no prebuilt release binary/);
   assert.throws(
     () => resolveAsset({ ...manifest, assets: { 'linux:x64': { ...manifest.assets['linux:x64'], sha256: 'short' } } }, 'linux', 'x64'),
+    /Invalid pinned SHA-256/,
+  );
+  assert.throws(
+    () => resolveAsset({ ...manifest, assets: { 'linux:x64': { ...manifest.assets['linux:x64'], binarySha256: undefined } } }, 'linux', 'x64'),
     /Invalid pinned SHA-256/,
   );
   assert.throws(
@@ -176,6 +187,24 @@ test('fetchBytes handles redirects, status errors and streaming byte caps', asyn
   );
 });
 
+test('fetchBytes gives up on a download that stalls', async (t) => {
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  const limits = [];
+  t.mock.method(AbortSignal, 'timeout', (ms) => {
+    limits.push(ms);
+    return timeout(100);
+  });
+  await withServer(
+    (_req, res) => {
+      res.setTimeout(3000); // Ends the test should the client never give up.
+      res.writeHead(200);
+      res.write('partial');
+    },
+    (base) => assert.rejects(() => fetchBytes(base, { allowLocalhost: true }), { name: 'TimeoutError' }),
+  );
+  assert.deepEqual(limits, [60_000]);
+});
+
 test('altered archives and altered .sha256 files are rejected before extraction or execution', async () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-alter-test-'));
   try {
@@ -190,13 +219,18 @@ test('altered archives and altered .sha256 files are rejected before extraction 
     const validHash = sha256Hex(validArchive);
     const alteredArchive = Buffer.from(validArchive);
     alteredArchive[alteredArchive.length - 1] ^= 0xff;
+    const archives = {
+      'altered-archive': alteredArchive,
+      'truncated-archive': validArchive.subarray(0, validArchive.length >> 1),
+      'altered-sha': validArchive,
+    };
 
-    let mode = 'altered-archive';
+    let mode;
     await withServer(
       (req, res) => {
         if (req.url === `/${asset.file}`) {
           res.writeHead(200);
-          res.end(mode === 'altered-archive' ? alteredArchive : validArchive);
+          res.end(archives[mode]);
         } else {
           const digest = mode === 'altered-sha' ? '0'.repeat(64) : validHash;
           res.writeHead(200);
@@ -207,16 +241,19 @@ test('altered archives and altered .sha256 files are rejected before extraction 
         const manifest = makeFixtureManifest(asset, validHash);
         const cacheDir = path.join(work, 'cache');
 
-        let errText = '';
-        const alteredCode = await main(['--version'], {
-          install: () => installBinary({ manifest, cacheDir, baseUrl: `${baseUrl}///`, allowLocalhost: true }),
-          spawn: assert.fail,
-          stderr: { write: (chunk) => { errText += chunk; } },
-        });
-        assert.equal(alteredCode, 1);
-        assert.equal(fs.existsSync(sentinel), false);
-        assert.equal(fs.existsSync(cacheDir), false);
-        assert.match(errText, /failed SHA-256 verification before extraction/);
+        for (mode of ['altered-archive', 'truncated-archive']) {
+          let errText = '';
+          const alteredCode = await main(['--version'], {
+            install: () =>
+              installBinary({ manifest, cacheDir, baseUrl: `${baseUrl}///`, allowLocalhost: true, toolRunner: assert.fail }),
+            spawn: assert.fail,
+            stderr: { write: (chunk) => { errText += chunk; } },
+          });
+          assert.equal(alteredCode, 2);
+          assert.equal(fs.existsSync(sentinel), false);
+          assert.equal(fs.existsSync(cacheDir), false);
+          assert.match(errText, /failed SHA-256 verification before extraction/);
+        }
 
         mode = 'altered-sha';
         await assert.rejects(
@@ -267,13 +304,18 @@ test('valid download installs, executes and reuses verified cache', async () => 
           toolRunner: (cmd, args, opts) => (cmd === 'gh' ? ((attested = true), '') : execFileSync(cmd, args, opts)),
         });
         assert.equal(attested, true);
+        assert.deepEqual(fs.readdirSync(path.dirname(binPath)), [asset.exe]);
         const before = downloads;
         assert.equal(await installBinary({ manifest, cacheDir, baseUrl, allowLocalhost: true }), binPath);
         assert.equal(downloads, before);
         const hostRun = await verifyInstalledExecution(binPath, sentinel, cacheDir, asset, {
           runMain: main,
-          binScript: BIN_SCRIPT,
+          binScript: copyPackage(path.join(work, 'package'), manifest),
         });
+        if (hostRun.cli) {
+          assert.equal(hostRun.cli.status, 0);
+          assert.equal(hostRun.cli.stdout, `laconic-check ${manifest.version}\n`);
+        }
         assert.equal(hostRun.code, 0);
         assert.equal(hostRun.seen, binPath);
         assert.equal(hostRun.ranSentinel, process.platform !== 'win32');
@@ -297,7 +339,7 @@ test('fixture helpers cover cross-platform and archive edge cases', async () => 
     'no-sentinel',
     'no-cache',
     { isShippedHost: false },
-    { platform: 'linux', runMain: main, binScript: BIN_SCRIPT, spawn: () => ({ status: 0 }) },
+    { platform: 'linux', runMain: main, binScript: BIN_SCRIPT, spawn: () => exitingChild(0) },
   );
   assert.equal(unshippedRun.cli, null);
   assert.equal(hostFixtureAsset('s', 'win32', 'x64').exe, 'laconic-check.exe');
@@ -306,31 +348,65 @@ test('fixture helpers cover cross-platform and archive edge cases', async () => 
   assert.ok(buildArchive('tar.gz', [{ name: 'exact', data: Buffer.alloc(512, 65) }]).length > 0);
 });
 
-test('altered or non-regular cached binary is rejected before execution', async () => {
+test('a cached binary that misses its pinned digest is replaced, or refused', async (t) => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-cache-bad-'));
   try {
     const { asset, validArchive, validHash, manifest } = createHostBundle(work);
     const cacheDir = path.join(work, 'cache');
-    const binPath = await installBinary({
-      manifest,
-      cacheDir,
-      baseUrl: 'https://downloads.example',
-      fetchImpl: async (url) =>
-        new Response(url.endsWith('.sha256') ? `${validHash}  ${asset.file}\n` : validArchive, { status: 200 }),
-    });
-    fs.appendFileSync(binPath, 'tampered');
+    const install = () =>
+      installBinary({
+        manifest,
+        cacheDir,
+        baseUrl: 'https://downloads.example',
+        fetchImpl: async (url) =>
+          new Response(url.endsWith('.sha256') ? `${validHash}  ${asset.file}\n` : validArchive, { status: 200 }),
+      });
+    const binPath = await install();
+    const plant = () => {
+      fs.writeFileSync(binPath, 'foreign');
+      fs.writeFileSync(`${binPath}.sha256`, `${sha256Hex('foreign')}  ${asset.exe}\n`);
+    };
+    plant();
     await assert.rejects(
-      () => installBinary({ manifest, cacheDir, baseUrl: 'https://downloads.example' }),
-      /Cached binary failed SHA-256 verification/,
+      () =>
+        installBinary({
+          manifest,
+          cacheDir,
+          baseUrl: 'https://downloads.example',
+          fetchImpl: async () => new Response('', { status: 503 }),
+        }),
+      /HTTP 503/,
     );
-    const cli = runShippedCli(BIN_SCRIPT, cacheDir, asset.isShippedHost, {
-      status: 1,
-      stderr: 'Cached binary failed SHA-256 verification',
+    assert.equal(await install(), binPath);
+    assert.deepEqual(fs.readFileSync(binPath), asset.data);
+
+    // Windows refuses to replace a program that a parallel run has started.
+    plant();
+    const rename = t.mock.method(fs, 'renameSync', () => {
+      throw new Error('EPERM: operation not permitted, rename');
     });
-    assert.equal(cli.status, 1);
-    assert.match(cli.stderr, /Cached binary failed SHA-256 verification/);
+    await assert.rejects(install, /EPERM/);
+    const attempts = rename.mock.callCount();
+    assert.equal(attempts, 10);
+    // Another run reading the old file blocks its replacement only for a moment.
+    rename.mock.mockImplementationOnce(fs.copyFileSync, attempts + 2);
+    assert.equal(await install(), binPath);
+    assert.equal(rename.mock.callCount(), attempts + 3);
+    assert.deepEqual(fs.readFileSync(binPath), asset.data);
+    plant();
+    rename.mock.mockImplementation((from, to) => {
+      fs.copyFileSync(from, to);
+      throw new Error('EPERM: operation not permitted, rename');
+    });
+    assert.equal(await install(), binPath);
+    assert.deepEqual(fs.readFileSync(binPath), asset.data);
+    rename.mock.restore();
+
     fs.rmSync(binPath);
     fs.mkdirSync(binPath);
+    const cli = runShippedCli(BIN_SCRIPT, cacheDir, asset.isShippedHost, { status: 2, stderr: 'not a regular file' });
+    assert.equal(cli.status, 2);
+    assert.match(cli.stderr, /not a regular file/);
     await assert.rejects(
       () => installBinary({ manifest, cacheDir, baseUrl: 'https://downloads.example' }),
       /not a regular file/,
@@ -340,13 +416,96 @@ test('altered or non-regular cached binary is rejected before execution', async 
   }
 });
 
-test('POSIX tar.gz path exercises chmod and extraction on every host OS', async () => {
+test('a binary that misses its pinned digest is not cached', async () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-bin-digest-'));
+  try {
+    const { asset, validArchive, validHash } = createHostBundle(work);
+    const cacheDir = path.join(work, 'cache');
+    await assert.rejects(
+      () =>
+        installBinary({
+          manifest: makeFixtureManifest({ ...asset, data: 'another build' }, validHash),
+          cacheDir,
+          baseUrl: 'https://downloads.example',
+          fetchImpl: async (url) =>
+            new Response(url.endsWith('.sha256') ? `${validHash}  ${asset.file}\n` : validArchive, { status: 200 }),
+        }),
+      /Extracted .* failed SHA-256 verification/,
+    );
+    assert.equal(fs.existsSync(cacheDir), false);
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('parallel first runs all succeed', async () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-parallel-'));
+  try {
+    const script = path.join(work, 'program.sh');
+    fs.writeFileSync(script, '#!/bin/sh\nexit 0\n');
+    // Windows needs a real program: only a running one blocks its own replacement.
+    const program = { win32: 'C:\\Windows\\System32\\whoami.exe' }[process.platform] ?? script;
+    const asset = { ...hostFixtureAsset(''), data: fs.readFileSync(program) };
+    const archive = buildArchive(asset.format, [
+      { name: 'LICENSE', data: 'Apache-2.0\n' },
+      { name: 'NOTICE', data: 'Laconic\n' },
+      { name: asset.exe, data: asset.data, mode: 0o755 },
+    ]);
+    const hash = sha256Hex(archive);
+    const runs = 6;
+    const waiting = [];
+    await withServer(
+      (req, res) => {
+        waiting.push(() => res.end(req.url === `/${asset.file}` ? archive : `${hash}  ${asset.file}\n`));
+        // Every run asks for 2 files, and none is answered until all have found the cache empty.
+        if (waiting.length === runs * 2) {
+          waiting.forEach((answer) => answer());
+        }
+      },
+      async (baseUrl) => {
+        const options = JSON.stringify({
+          manifest: makeFixtureManifest(asset, hash),
+          cacheDir: path.join(work, 'cache'),
+          baseUrl,
+          allowLocalhost: true,
+        });
+        const results = await Promise.all(Array.from({ length: runs }, () => launch([], { options })));
+        assert.deepEqual(
+          results.map(({ status, stderr }) => ({ status, stderr })),
+          Array(runs).fill({ status: 0, stderr: '' }),
+        );
+      },
+    );
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('the packed files have LF endings whatever the checkout', () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-pack-'));
+  try {
+    execSync(`npm pack --silent --ignore-scripts --no-update-notifier --pack-destination "${work}"`, {
+      cwd: PACKAGE_DIR,
+      stdio: 'pipe',
+    });
+    const [tarball] = fs.readdirSync(work);
+    const packed = gunzipSync(fs.readFileSync(path.join(work, tarball)));
+    assert.equal(packed.includes('#!/usr/bin/env node\n'), true);
+    assert.equal(packed.includes('\r'), false);
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('POSIX tar.gz path exercises chmod and extraction on every host OS', async (t) => {
+  const chmod = t.mock.method(fs, 'chmodSync');
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-posix-test-'));
   try {
+    const data = '#!/bin/sh\necho ok\n';
     const posixTar = buildTarGz([
       { name: 'LICENSE', data: 'Apache-2.0\n' },
       { name: 'NOTICE', data: 'Laconic\n' },
-      { name: 'laconic-check', data: '#!/bin/sh\necho ok\n', mode: 0o755 },
+      { name: 'laconic-check', data, mode: 0o755 },
     ]);
     const posixHash = sha256Hex(posixTar);
     const posixAsset = {
@@ -354,6 +513,7 @@ test('POSIX tar.gz path exercises chmod and extraction on every host OS', async 
       file: 'laconic-check-x86_64-unknown-linux-musl.tar.gz',
       format: 'tar.gz',
       exe: 'laconic-check',
+      data,
     };
     const manifest = makeFixtureManifest(posixAsset, posixHash, 'linux', 'x64');
     const binPath = await installBinary({
@@ -366,8 +526,12 @@ test('POSIX tar.gz path exercises chmod and extraction on every host OS', async 
         new Response(url.endsWith('.sha256') ? `${posixHash}  ${posixAsset.file}\n` : posixTar, {
           status: 200,
         }),
+      // GNU tar, which Git for Windows brings, takes the C: of an absolute path for a host name.
+      toolRunner: (cmd, args, opts) =>
+        execFileSync(cmd, args.map((arg) => (path.isAbsolute(arg) ? path.relative(work, arg) : arg)), { ...opts, cwd: work }),
     });
     assert.equal(fs.existsSync(binPath), true);
+    assert.deepEqual(chmod.mock.calls.map((call) => call.arguments[1]), [0o700]);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
@@ -378,6 +542,7 @@ const WIN_ZIP_ASSET = {
   file: 'laconic-check-x86_64-pc-windows-msvc.zip',
   format: 'zip',
   exe: 'laconic-check.exe',
+  data: 'stub',
 };
 
 test('unsafe archive traversal entries are rejected before extraction', async () => {
@@ -448,21 +613,71 @@ test('non-regular extracted binary is rejected before caching', async () => {
   }
 });
 
-test('main propagates spawn errors and non-zero exit codes', async () => {
-  let errOut = '';
-  const errCode = await main([], {
-    install: async () => '/missing',
-    spawn: () => ({ error: new Error('spawn ENOENT') }),
-    stderr: { write: (chunk) => { errOut += chunk; } },
-  });
-  assert.equal(errCode, 1);
-  assert.match(errOut, /spawn ENOENT/);
+test('main passes on arguments, standard input and every exit code', async () => {
+  const script =
+    'process.stdout.write(JSON.stringify([process.argv.slice(1), require("fs").readFileSync(0, "utf8")]));' +
+    'process.exitCode = Number(process.argv[1]);';
+  for (const status of [0, 1, 2, 7]) {
+    const args = [String(status), 'two words', 'a"b', ''];
+    const result = await launch(['-e', script, '--', ...args], { input: 'some prose\n' });
+    assert.deepEqual(result, { status, signal: null, stdout: JSON.stringify([args, 'some prose\n']), stderr: '' });
+  }
+});
 
-  const nullStatus = await main([], {
-    install: async () => '/ok',
-    spawn: () => ({ status: null }),
-  });
-  assert.equal(nullStatus, 1);
+test('a signal sent to the launcher ends the program and then the launcher', async () => {
+  // On Windows kill() ends the launcher outright, and the program must still not outlive it.
+  const signals = { win32: ['SIGTERM'] }[process.platform] ?? ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  const script = `
+    const signal = process.argv[1];
+    process.once(signal, () => {
+      console.log('forwarded');
+      process.kill(process.pid, signal);
+    });
+    setInterval(() => {}, 1000);
+    console.log('ready');
+  `;
+  for (const signal of signals) {
+    const result = await launch(['-e', script, '--', signal], {
+      onOutput: (child, stdout) => stdout === 'ready\n' && child.kill(signal),
+    });
+    assert.equal(result.signal, signal);
+    assert.equal(result.stdout.includes('forwarded'), process.platform !== 'win32');
+  }
+});
+
+test('main forwards signals where the platform has them and raises the one that ended the program', async (t) => {
+  const raised = t.mock.method(process, 'kill', () => true);
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  for (const [platform, forwarded] of [['linux', signals], ['win32', []]]) {
+    const received = [];
+    const code = await main([], {
+      platform,
+      install: async () => '/ok',
+      spawn: () => {
+        const child = exitingChild(null, 'SIGTERM');
+        child.kill = (signal) => received.push(signal);
+        process.nextTick(() => signals.forEach((signal) => process.emit(signal, signal)));
+        return child;
+      },
+    });
+    assert.deepEqual(received, forwarded);
+    assert.deepEqual(raised.mock.calls.at(-1).arguments, [process.pid, 'SIGTERM']);
+    assert.equal(code, 2);
+    assert.deepEqual(signals.map((signal) => process.listenerCount(signal)), [0, 0, 0]);
+  }
+  assert.equal(raised.mock.callCount(), 2);
+});
+
+test('main returns 2 for its own errors, or 1 under hook, where 2 would block the turn', async () => {
+  for (const [argv, expected] of [[[], 2], [['lint', 'hook'], 2], [['hook'], 1]]) {
+    let errOut = '';
+    const errCode = await main(argv, {
+      install: async () => path.join(PACKAGE_DIR, 'missing'),
+      stderr: { write: (chunk) => { errOut += chunk; } },
+    });
+    assert.equal(errCode, expected);
+    assert.match(errOut, /spawn .*ENOENT/);
+  }
 
   const prevWrite = process.stderr.write;
   const badCache = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-bin-entry-'));
@@ -471,17 +686,15 @@ test('main propagates spawn errors and non-zero exit codes', async () => {
     const shipped = loadManifest(DEFAULT_MANIFEST_PATH);
     const targetAsset = hostFixtureAsset('');
     const targetDir = path.join(badCache, shipped.version, targetAsset.target);
-    fs.mkdirSync(targetDir, { recursive: true });
-    fs.writeFileSync(path.join(targetDir, targetAsset.exe), 'tampered');
-    fs.writeFileSync(path.join(targetDir, `${targetAsset.exe}.sha256`), `${'0'.repeat(64)}  ${targetAsset.exe}\n`);
+    fs.mkdirSync(path.join(targetDir, targetAsset.exe), { recursive: true });
     process.env.LACONIC_CHECK_CACHE_DIR = badCache;
     process.stderr.write = (chunk) => {
       binErr += chunk;
       return true;
     };
     await import('../bin/laconic-check.mjs');
-    assert.equal(process.exitCode, 1);
-    assert.match(binErr, /Cached binary failed SHA-256 verification|no prebuilt release binary/);
+    assert.equal(process.exitCode, 2);
+    assert.match(binErr, /not a regular file|no prebuilt release binary/);
   } finally {
     process.stderr.write = prevWrite;
     process.exitCode = 0;

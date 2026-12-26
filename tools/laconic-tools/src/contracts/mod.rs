@@ -233,6 +233,14 @@ fn release_installers_have_distinct_concurrency_groups() {
 }
 
 #[test]
+fn npm_publishing_waits_for_its_environment() {
+    let workflow = read(&root().join(".github/workflows/laconic-check-release.yml"));
+    let (_, job) = workflow.split_once("\n  npm:\n").unwrap();
+    let settings = job.split("\n    steps:\n").next().unwrap();
+    assert!(settings.lines().any(|line| line == "    environment: npm"));
+}
+
+#[test]
 fn patterns_treat_whitespace_as_python_does() {
     // Python's re splits 'refresh\n\x1c\nupdate' at the blank line; so must the port.
     let blank = re(r"\n[^\S\n]*\n");

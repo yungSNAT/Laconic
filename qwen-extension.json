@@ -1,6 +1,6 @@
 {
   "name": "laconic",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Concise, answer-first Qwen Code output in Australian English: lead with the answer, mark unverified claims, cut filler without losing substance.",
   "skills": "skills"
 }

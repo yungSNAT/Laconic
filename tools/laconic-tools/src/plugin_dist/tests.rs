@@ -73,6 +73,25 @@ fn the_repository_builds_a_skills_only_plugin() {
         assert!(!out.join(path).exists(), "{path}");
     }
     let json = |path: &Path| -> Value { serde_json::from_slice(&fs::read(path).unwrap()).unwrap() };
+    let read = |path: &str| fs::read_to_string(out.join(path)).unwrap();
+    let main = fs::read_to_string(crate::root().join("skills/laconic/SKILL.md")).unwrap();
+    assert!(main.contains("allowed-tools:"), "main keeps its tools");
+    for skill in ["laconic", "laconic-prose"] {
+        let text = read(&format!("skills/{skill}/SKILL.md"));
+        assert!(!text.contains("allowed-tools"), "{skill}");
+        assert!(text.contains("\nlicense: Apache-2.0 AND MIT\n"), "{skill}");
+        let command = format!("`/{PLUGIN_NAME}:{skill}`");
+        assert!(read("README.md").contains(&command), "{command}");
+    }
+    // `main`'s plugin name and its commands do not work in this edition.
+    for (path, bytes) in committed(&crate::root()).unwrap() {
+        let text = String::from_utf8_lossy(&bytes);
+        for old in ["/laconic:", "laconic@laconic"] {
+            assert!(!text.contains(old), "{path} has {old}");
+        }
+    }
+    assert_eq!(json(&out.join(MANIFEST))["name"], PLUGIN_NAME);
+    assert_eq!(json(&crate::root().join(MANIFEST))["name"], "laconic");
     let version = json(&out.join(MANIFEST))["version"].clone();
     assert!(version.is_string());
     assert_eq!(
@@ -138,6 +157,87 @@ fn skills_that_run_commands_are_refused() {
     assert!(refused("skills/laconic-x/SKILL.md", &crlf).contains("hooks"));
     let body = "---\nname: laconic-x\n---\nhooks: are fine in the body\n";
     assert!(check(&plugin(&[("skills/laconic-x/SKILL.md", body)])).is_ok());
+}
+
+#[test]
+fn only_the_tools_the_directory_accepts_stay_pre_approved() {
+    let skill = |list: &str| format!("---\nname: x\n{list}license: MIT\n---\n- Bash\n");
+    for (list, left) in [
+        (
+            "allowed-tools:\n  - Bash(laconic-check lint --warn -)\n  - mcp__a__b\n",
+            "",
+        ),
+        ("allowedTools:\n- Write\n", ""),
+        (
+            "allowed-tools:\n  - Read\n  - Bash(ls)\n  - Grep\n",
+            "allowed-tools:\n  - Read\n  - Grep\n",
+        ),
+        ("tags:\n  - Bash\n", "tags:\n  - Bash\n"),
+        ("allowed-tools: Bash(ls)\n", "allowed-tools: Bash(ls)\n"),
+    ] {
+        assert_eq!(directory_skill(&skill(list)), skill(left), "{list}");
+        let crlf = |text: &str| skill(text).replace('\n', "\r\n");
+        assert_eq!(directory_skill(&crlf(list)), crlf(left), "{list}");
+    }
+    let plain = "allowed-tools:\n  - Bash\n";
+    assert_eq!(directory_skill(plain), plain, "no front matter");
+}
+
+#[test]
+fn a_tool_the_directory_refuses_fails_the_build() {
+    for (list, tool) in [
+        (
+            "allowed-tools: Bash(laconic-check lint --warn -)",
+            "Bash(laconic-check",
+        ),
+        ("allowedTools: Read, Write", "Write"),
+        (
+            "allowed-tools:\n  - Read\n  - mcp__laconic-check__lint",
+            "mcp__laconic-check__lint",
+        ),
+        ("allowed-tools:\n- Edit", "Edit"),
+        ("allowed-tools:\n\n# note\n  - Read", "#"),
+        ("allowed-tools:\n\tWebFetch", "WebFetch"),
+        ("'allowed-tools' : Task", "Task"),
+        ("\"allowedTools\": [Read]", "[Read]"),
+        ("metadata: {allowed-tools: Read}", "Read}"),
+        ("allowed-tools: Read\nallowedTools: Bash", "Bash"),
+    ] {
+        for end in ["\n", "\r\n"] {
+            let text = format!("---\n{list}\n---\n").replace('\n', end);
+            let error = refused("skills/laconic/more.md", &text);
+            assert!(error.contains(&format!("pre-approves {tool};")), "{error}");
+        }
+    }
+    for fine in [
+        "---\nallowed-tools: Read, Grep Glob,LS\nname: Bash\n---\n",
+        "---\nallowed-tools:\n  - Read\n  - LS\n---\nBash\n",
+        "Set allowed-tools with care: Bash is refused.\n",
+    ] {
+        assert!(
+            check(&plugin(&[("skills/laconic/more.md", fine)])).is_ok(),
+            "{fine}"
+        );
+    }
+}
+
+#[test]
+fn text_over_the_directory_total_is_refused() {
+    let used: usize = plugin(&[])
+        .iter()
+        .filter(|(path, _)| *path != ICON)
+        .map(|(_, bytes)| bytes.len())
+        .sum();
+    let left = MAX_TEXT_BYTES - used;
+    let (one, two) = ("x".repeat(MAX_BYTES), "x".repeat(left - MAX_BYTES));
+    let extra = [
+        ("skills/laconic/1.md", &*one),
+        ("skills/laconic/2.md", &*two),
+    ];
+    assert!(check(&plugin(&extra)).is_ok());
+    let more = [extra[0], extra[1], ("skills/laconic/3.md", "x")];
+    let error = check(&plugin(&more)).unwrap_err();
+    assert!(error.contains("besides its icon"), "{error}");
 }
 
 #[test]
@@ -235,6 +335,7 @@ fn the_manifest_ships_only_descriptive_keys() {
     )
     .unwrap();
     let shipped: Value = serde_json::from_slice(&shipped).unwrap();
+    assert_eq!(shipped["name"], PLUGIN_NAME);
     assert_eq!(shipped["author"]["name"], "yungSNAT");
     assert_eq!(shipped["version"], "1.2.3");
     for key in ["hooks", "mcpServers", "commands", "skills", "version"] {

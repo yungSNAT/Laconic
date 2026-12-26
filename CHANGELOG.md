@@ -2,9 +2,11 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1` and `laconic-check-v0.15.0` are tagged. This change prepares `laconic-check-v0.15.1` for tagging after merge. No plugin version has a tag or release.
+The manifests other than Claude Code's declare plugin 0.6.0, so a build from `main` carries that version plus any Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1` and `laconic-check-v0.15.0` are tagged. This change prepares `laconic-check-v0.15.1` for tagging after merge. No plugin version has a tag or release.
 
 ## [Unreleased]
+
+## [plugin 0.6.0] - 2026-12-27
 
 ### Plugin: added
 
@@ -35,6 +37,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: changed
 
+- The manifests that carry a version move from 0.5.0 to 0.6.0, which publishes the plugin directory edition again. That edition was last built on 15 November 2026, so it gains the changes to the skills, licence and icon made since then.
 - Port `scripts/check_context_compat.ts` to `laconic-tools check-context-compat` (running `extensions/context-compat.ts` through Node's native TypeScript loader) and remove the standalone TypeScript script and Bun CI step.
 - The plugin directory icon and the browser page draw platinum (`#E5E4E2`) where they drew ivory (`#FFFFF0`), which the house palette retired.
 - The pattern coverage page moved from `docs/humanizer-coverage.md` to `docs/pattern-coverage.md`.
@@ -57,6 +60,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: fixed
 
+- The browser page and `docs/checker.md` say that the page's script never sends the reader's text anywhere. They said that it sends no requests, but it registers `sw.js`, which the browser then fetches.
 - On a narrow or enlarged screen, the browser page's boxes and long findings stay inside the page.
 - When a browser blocks WebAssembly or JavaScript, the page says that the checker did not load, and its buttons stay off. With no `WebAssembly` at all it said nothing.
 - The browser page says when there is no text to lint or no original to check. It showed 'No findings.' and 'Passes.' for empty inputs.

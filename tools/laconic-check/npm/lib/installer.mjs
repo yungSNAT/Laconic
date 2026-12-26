@@ -7,6 +7,7 @@ import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const SEMVER_RE = /^\d+\.\d+\.\d+$/;
@@ -17,6 +18,8 @@ const VALID_FORMATS = new Set(['tar.gz', 'zip']);
 const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const FETCH_TIMEOUT_MS = 60_000;
+const RENAME_ATTEMPTS = 10;
+const RENAME_DELAY_MS = 50;
 const FORWARDED_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', '[::1]']);
 
@@ -296,7 +299,21 @@ async function downloadVerifiedArchive(asset, baseUrl, { allowLocalhost, fetchIm
   return archiveBytes;
 }
 
-function commitToCache(extractedBin, asset, targetDir, platform) {
+// Windows also refuses whilst a parallel run reads the old file, which takes only a moment.
+async function renameWithRetry(from, to, attempts = RENAME_ATTEMPTS) {
+  try {
+    // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- atomic replacement within versioned cache directory
+    fs.renameSync(from, to);
+  } catch (error) {
+    if (attempts === 1) {
+      throw error;
+    }
+    await sleep(RENAME_DELAY_MS);
+    await renameWithRetry(from, to, attempts - 1);
+  }
+}
+
+async function commitToCache(extractedBin, asset, targetDir, platform) {
   // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- versioned cache directory derived from validated semver and target
   fs.mkdirSync(targetDir, { recursive: true });
   const nonce = `${process.pid}-${randomBytes(8).toString('hex')}`;
@@ -309,8 +326,7 @@ function commitToCache(extractedBin, asset, targetDir, platform) {
       fs.chmodSync(stagedTarget, 0o700);
     }
     try {
-      // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- atomic replacement within versioned cache directory
-      fs.renameSync(stagedTarget, finalBin);
+      await renameWithRetry(stagedTarget, finalBin);
     } catch (error) {
       // Windows refuses to replace a program that a parallel first run has already started.
       if (!isVerifiedCache(finalBin, asset)) {
@@ -323,7 +339,7 @@ function commitToCache(extractedBin, asset, targetDir, platform) {
   }
 }
 
-function stageAndCommitBinary(archiveBytes, asset, targetDir, options) {
+async function stageAndCommitBinary(archiveBytes, asset, targetDir, options) {
   const { manifest, platform, verifyAttestationFlag, toolRunner } = options;
   const staging = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-check-stage-'));
   try {
@@ -356,7 +372,7 @@ function stageAndCommitBinary(archiveBytes, asset, targetDir, options) {
     if (!digestsEqual(sha256Hex(fs.readFileSync(extractedBin)), asset.binarySha256)) {
       throw new Error(`Extracted ${asset.exe} failed SHA-256 verification`);
     }
-    return commitToCache(extractedBin, asset, targetDir, platform);
+    return await commitToCache(extractedBin, asset, targetDir, platform);
   } finally {
     fs.rmSync(staging, { recursive: true, force: true });
   }
@@ -409,18 +425,20 @@ async function runBinary(binPath, argv, spawn, platform) {
 }
 
 // Returns the checker's exit status, or 2 for the launcher's own errors, as docs/checker.md defines.
+// Under `hook` they return 1, as the checker's do: from a Stop hook, 2 sends the agent back to work.
 export async function main(
   argv,
   { install = installBinary, spawn = spawnChild, stderr = process.stderr, platform = process.platform } = {},
 ) {
+  const failure = argv[0] === 'hook' ? 1 : 2;
   try {
     const [status, signal] = await runBinary(await install(), argv, spawn, platform);
     if (signal) {
       process.kill(process.pid, signal);
     }
-    return status ?? 2;
+    return status ?? failure;
   } catch (error) {
     stderr.write(`laconic-check: ${error.message}\n`);
-    return 2;
+    return failure;
   }
 }

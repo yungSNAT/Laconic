@@ -106,6 +106,7 @@ For behaviour changes, add or update representative eval cases when needed, run 
    ```
 
 3. Check that the PR's [laconic-check release workflow](.github/workflows/laconic-check-release.yml) built the Linux, Windows and macOS archives and packaged the Vale style. After the preparation PR merges, the maintainer can tag the verified commit as `laconic-check-v<version>`.
+4. The workflow publishes the npm installer only once npm holds the package, so the maintainer publishes the first version by hand. Publish the `yungsnat-laconic-check-<version>.tgz` attached to that version's release, which the workflow packed on Linux. Do not pack it on Windows, where `bin/laconic-check.mjs` loses its execute permission in the tarball.
 
 ## Documentation and checklist
 

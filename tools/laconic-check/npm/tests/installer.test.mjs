@@ -386,6 +386,14 @@ test('a cached binary that misses its pinned digest is replaced, or refused', as
       throw new Error('EPERM: operation not permitted, rename');
     });
     await assert.rejects(install, /EPERM/);
+    const attempts = rename.mock.callCount();
+    assert.equal(attempts, 10);
+    // Another run reading the old file blocks its replacement only for a moment.
+    rename.mock.mockImplementationOnce(fs.copyFileSync, attempts + 2);
+    assert.equal(await install(), binPath);
+    assert.equal(rename.mock.callCount(), attempts + 3);
+    assert.deepEqual(fs.readFileSync(binPath), asset.data);
+    plant();
     rename.mock.mockImplementation((from, to) => {
       fs.copyFileSync(from, to);
       throw new Error('EPERM: operation not permitted, rename');
@@ -489,7 +497,8 @@ test('the packed files have LF endings whatever the checkout', () => {
   }
 });
 
-test('POSIX tar.gz path exercises chmod and extraction on every host OS', async () => {
+test('POSIX tar.gz path exercises chmod and extraction on every host OS', async (t) => {
+  const chmod = t.mock.method(fs, 'chmodSync');
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-posix-test-'));
   try {
     const data = '#!/bin/sh\necho ok\n';
@@ -522,6 +531,7 @@ test('POSIX tar.gz path exercises chmod and extraction on every host OS', async 
         execFileSync(cmd, args.map((arg) => (path.isAbsolute(arg) ? path.relative(work, arg) : arg)), { ...opts, cwd: work }),
     });
     assert.equal(fs.existsSync(binPath), true);
+    assert.deepEqual(chmod.mock.calls.map((call) => call.arguments[1]), [0o700]);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
@@ -658,14 +668,16 @@ test('main forwards signals where the platform has them and raises the one that 
   assert.equal(raised.mock.callCount(), 2);
 });
 
-test('main returns 2 for its own errors, since 1 means findings', async () => {
-  let errOut = '';
-  const errCode = await main([], {
-    install: async () => path.join(PACKAGE_DIR, 'missing'),
-    stderr: { write: (chunk) => { errOut += chunk; } },
-  });
-  assert.equal(errCode, 2);
-  assert.match(errOut, /spawn .*ENOENT/);
+test('main returns 2 for its own errors, or 1 under hook, where 2 would block the turn', async () => {
+  for (const [argv, expected] of [[[], 2], [['lint', 'hook'], 2], [['hook'], 1]]) {
+    let errOut = '';
+    const errCode = await main(argv, {
+      install: async () => path.join(PACKAGE_DIR, 'missing'),
+      stderr: { write: (chunk) => { errOut += chunk; } },
+    });
+    assert.equal(errCode, expected);
+    assert.match(errOut, /spawn .*ENOENT/);
+  }
 
   const prevWrite = process.stderr.write;
   const badCache = fs.mkdtempSync(path.join(os.tmpdir(), 'laconic-bin-entry-'));

@@ -20,13 +20,16 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 
 // The network's answer when there is one, even if it cannot be stored; else the copy.
 async function answer(request) {
-  const cache = await caches.open(CACHE);
   const [url] = request.url.split(/[?#]/);
   try {
     const response = await fetch(request);
-    if (response.ok && OWN.includes(url)) await cache.put(url, response.clone()).catch(() => {});
+    if (response.ok && OWN.includes(url)) {
+      const copy = response.clone();
+      await caches.open(CACHE).then((cache) => cache.put(url, copy)).catch(() => {});
+    }
     return response;
   } catch (error) {
+    const cache = await caches.open(CACHE);
     const copy = await cache.match(request.mode === "navigate" ? OWN[0] : url);
     if (copy) return copy;
     throw error;

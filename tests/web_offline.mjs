@@ -30,10 +30,10 @@ await once(server, "listening");
 const url = `http://127.0.0.1:${server.address().port}/Laconic/`;
 assert.equal((await fetch(new URL("/", url))).status, 404, "the page is served at the root");
 
-async function until(what, check) {
+async function until(what, check, tries = 600) {
   let value;
   for (let i = 0; !(value = await check()); i++) {
-    assert.ok(i < 600, `timed out: ${what}`);
+    assert.ok(i < tries, `timed out: ${what}`);
     await sleep(100);
   }
   return value;
@@ -47,7 +47,8 @@ const browser = spawn(
 );
 try {
   const portFile = path.join(profile, "DevToolsActivePort");
-  const [port] = await until("the browser starts", () => fs.existsSync(portFile) && fs.readFileSync(portFile, "utf8").split("\n"));
+  // A first start on a fresh runner has taken nearly a minute.
+  const [port] = await until("the browser starts", () => fs.existsSync(portFile) && fs.readFileSync(portFile, "utf8").split("\n"), 1800);
   const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const socket = new WebSocket(targets.find((target) => target.type === "page").webSocketDebuggerUrl);
   await once(socket, "open");
@@ -83,6 +84,8 @@ try {
   const manifest = await send("Page.getAppManifest");
   assert.equal(manifest.url, `${url}manifest.webmanifest`);
   assert.deepEqual(manifest.errors, []);
+  // An installed app keeps its identity, so it must be the page and not the origin other sites share.
+  assert.equal((await send("Page.getAppId")).appId, url);
   const { installabilityErrors } = await send("Page.getInstallabilityErrors");
   assert.deepEqual(installabilityErrors, [], "the browser would not install the page");
 
@@ -122,9 +125,11 @@ try {
   await until("the policy blocks a request", () => blocked.length);
   console.log("The page can be installed, sends nothing when it checks a text and opens offline.");
 } finally {
-  const closed = once(browser, "exit");
-  browser.kill();
-  await closed;
+  if (browser.exitCode === null && browser.signalCode === null) {
+    const closed = once(browser, "exit");
+    browser.kill();
+    await closed;
+  }
   server.close();
   fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }

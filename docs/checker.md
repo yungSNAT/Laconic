@@ -40,7 +40,7 @@ scoop install https://github.com/yungSNAT/Laconic/releases/latest/download/lacon
 
 Install from the [Homebrew tap](https://github.com/yungSNAT/homebrew-tap) with `brew install yungSNAT/tap/laconic-check`. Each release also includes the winget manifests.
 
-`lint` and `preserve` also run in a browser, compiled to WebAssembly, at [yungsnat.github.io/Laconic](https://yungsnat.github.io/Laconic/), built from `main`. The page's script sends no requests, so text pasted into it stays on the machine. After the first visit it opens without a network, and a browser that installs web apps can install it. `web/` holds its source and `tools/laconic-web` the WebAssembly crate. Build it with:
+`lint` and `preserve` also run in a browser, compiled to WebAssembly, at [yungsnat.github.io/Laconic](https://yungsnat.github.io/Laconic/), built from `main`. The page's script never sends pasted text anywhere, so that text stays on the machine. After the first visit it opens without a network, and a browser that installs web apps can install it. `web/` holds its source and `tools/laconic-web` the WebAssembly crate. Build it with:
 
 ```bash
 rustup target add wasm32-unknown-unknown

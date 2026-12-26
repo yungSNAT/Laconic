@@ -54,6 +54,8 @@ pub struct Workspace {
     listings: RefCell<HashMap<PathBuf, Option<Rc<Listing>>>>,
     anchors: RefCell<HashMap<PathBuf, Option<Rc<HashSet<String>>>>>,
     reads: Cell<usize>,
+    #[cfg(test)]
+    resolutions: Cell<usize>,
 }
 
 /// Where a relative target leads.
@@ -76,6 +78,8 @@ impl Workspace {
             listings: RefCell::default(),
             anchors: RefCell::default(),
             reads: Cell::new(0),
+            #[cfg(test)]
+            resolutions: Cell::new(0),
         })
     }
 
@@ -118,6 +122,8 @@ impl Workspace {
     /// Follows the decoded relative `path` from `folder`, one name at a time, comparing each
     /// name exactly so a target that only matches in another case is reported.
     fn resolve(&self, folder: &Path, path: &str) -> Resolved {
+        #[cfg(test)]
+        self.resolutions.set(self.resolutions.get() + 1);
         let Ok(relative) = folder.strip_prefix(&self.root) else {
             return Resolved::Unchecked;
         };

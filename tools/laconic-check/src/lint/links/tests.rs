@@ -435,6 +435,8 @@ fn repeated_paths_check_each_fragment_in_the_current_folder() {
             .folder_of(&root.join(folder).join("guide.md"))
             .unwrap();
         let got = found(text, Some((&workspace, &folder)));
+        // Resolve guide.md once for both fragments, then check Guide.md separately.
+        assert_eq!(workspace.resolutions.replace(0), 2);
         assert_eq!(got.len(), 2);
         assert!(got[0].3.contains(&format!("'#{missing}'")));
         assert!(got[1].3.contains("case-sensitive"));

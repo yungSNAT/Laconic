@@ -184,3 +184,68 @@ fn the_description_lists_each_phrase() {
         "The project file's rule for 'utilise' (write 'use'), 'going forward' (banned)."
     );
 }
+
+#[test]
+fn multi_rule_shared_first_char_unicode_and_empty_inputs_preserve_order() {
+    let rules = [
+        rule("empty", &[("", Some("nope"))]),
+        rule(
+            "first",
+            &[
+                ("utilise", Some("use")),
+                ("Utilise", Some("Use")),
+                ("util", None),
+            ],
+        ),
+        rule(
+            "second",
+            &[
+                ("utilise", Some("apply")),
+                ("école", Some("school")),
+                ("İstanbul", Some("Istanbul")),
+                ("index", None),
+                ("Σ", Some("sigma")),
+            ],
+        ),
+    ];
+    // Punctuation-only and empty paragraphs produce no findings.
+    assert_eq!(found("", &rules), []);
+    assert_eq!(found("... --- !", &rules), []);
+    // Shared first char keeps exact rule/phrase evaluation order and handles Unicode folding.
+    let text = "Utilise util École école İstanbul istanbul index \u{0130}ndex σ Σ.";
+    let got = found(text, &rules);
+    let expected_naive = |s: &str| {
+        let chars: Vec<char> = s.chars().collect();
+        let mut out = Vec::new();
+        for start in 0..chars.len() {
+            if !chars[start].is_alphanumeric() || (start > 0 && is_word_char(&chars, start - 1)) {
+                continue;
+            }
+            for r in &rules {
+                for p in &r.phrases {
+                    let exact = p.text.chars().any(char::is_uppercase);
+                    let Some(end) = match_phrase(&chars, start, p.text.chars(), exact, false, true)
+                    else {
+                        continue;
+                    };
+                    let word: String = chars[start..end].iter().collect();
+                    let msg = match &p.replacement {
+                        Some(rep) if *rep == word => continue,
+                        Some(rep) => format!("'{word}': the project file prefers '{rep}'"),
+                        None => format!("'{word}': the project file bans this phrase"),
+                    };
+                    out.push((1, start + 1, r.name.clone(), msg));
+                }
+            }
+        }
+        out
+    };
+    assert_eq!(got, expected_naive(text));
+    // Verify order directly on the shared-first-char word `Utilise`.
+    let at_one: Vec<&str> = got
+        .iter()
+        .filter(|f| f.1 == 1)
+        .map(|f| f.2.as_str())
+        .collect();
+    assert_eq!(at_one, ["project/first", "project/first", "project/second"]);
+}

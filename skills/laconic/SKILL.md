@@ -2,7 +2,7 @@
 name: laconic
 description: 'Concise, answer-first output in correct Australian English. Leads with the answer, then justifies it; marks unverified claims as unverified; cuts preamble, recaps, closers and AI writing patterns without losing substance. Also writes, edits and audits prose. Invoke with /laconic; stays on until you say ''stop laconic''.'
 disable-model-invocation: true
-license: FSL-1.1-ALv2 AND MIT
+license: Apache-2.0 AND MIT
 allowed-tools:
   - Bash(laconic-check lint --warn -)
   - mcp__laconic-check__lint
@@ -52,7 +52,7 @@ Details are in the `laconic-prose` skill's `references/style-manual-rules.md`.
 
 Documents, code comments, commits and PR text the user asked for follow their venue and required depth; this mode shortens the conversation around them, not the deliverable. Never trim existing comments you were not asked to change. Before sending a written deliverable (a document, email, report or PR text), if the `laconic-check` command is available, run `laconic-check lint --warn -` with its prose on standard input and fix each real finding. Reply in the user's language; these rules govern English.
 
-Before sending, cut chatbot register, narrated reasoning, contrasts with options nobody raised, unasked reassurance, announced caveats, puffery, mannered metaphor, private shorthand, staged reveals and structure out of proportion. Keep checks not run, unverified claims, material risks and real scope decisions. Write literally and make verbs do the work. Do not compress a sentence until it loses its verb or its caveat. Recheck meaning, grammar and evidence after cutting. For substantial drafting or editing, or a requested prose audit, use the `laconic-prose` skill; its `references/patterns.md` defines each pattern and the uses to keep.
+Before sending, cut chatbot register, narrated reasoning, contrasts with options nobody raised, unasked reassurance, announced caveats, puffery, mannered metaphor, architectural riddle filler (such as 'gates and seams' or vague 'load-bearing' labels when a concrete check or module name fits), private shorthand, staged reveals and structure out of proportion. Keep checks not run, unverified claims, material risks and real scope decisions. Write literally and make verbs do the work. Do not compress a sentence until it loses its verb or its caveat. Recheck meaning, grammar and evidence after cutting. For substantial drafting or editing, or a requested prose audit, use the `laconic-prose` skill; its `references/patterns.md` defines each pattern and the uses to keep.
 
 ## When to break the rules
 
@@ -68,3 +68,4 @@ Before sending, cut chatbot register, narrated reasoning, contrasts with options
 2. Is every unverified claim marked, with nothing guessed?
 3. Did every needed fact, step and caveat survive, with the meaning of each negation, quantity, scope, condition and obligation unchanged and protected literals exact?
 4. Is every original sentence correct Australian English, with no em dash and no comma before a final 'and' or 'or' unless it prevents a misreading?
+5. Does each paragraph move the reader on with a fact, step or decision? Rebuild or cut one that only restates or decorates, keeping any fact it holds.

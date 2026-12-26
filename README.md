@@ -9,12 +9,12 @@ This is the directory edition of [Laconic](https://github.com/yungSNAT/Laconic).
 
 ## What it runs
 
-Nothing. The plugin has no hooks, scripts, MCP server or network access, and it reads and sends no data. Both skills tell Claude to run the `laconic-check` command only if you have installed it yourself, and pre-approve `laconic-check lint --warn -` and the `laconic-check` MCP tools so that those checks run without a permission prompt whilst a skill is active; this plugin does not install `laconic-check`.
+Nothing. The plugin has no hooks, scripts, MCP server or network access, and it reads and sends no data. Both skills tell Claude to run the `laconic-check` command only if you have installed it yourself, and pre-approve `laconic-check lint --warn -` and the `laconic-check` MCP tools so that those checks run without a permission prompt whilst a skill is active (`laconic-prose` also pre-approves `laconic-check lint --format json --warn -`, the same check with JSON output); this plugin does not install `laconic-check`.
 
 The full plugin on GitHub adds the `laconic-check` checker and an always-on mode that a session-start hook loads. Install it from the repository to use those: see [INSTALL.md](https://github.com/yungSNAT/Laconic/blob/main/INSTALL.md).
 
 ## Licence
 
-Ryan Duguid's work is licensed under FSL-1.1-ALv2; see `LICENSE`. Portions derive from i-have-adhd and the other MIT-licensed projects listed in `NOTICE`, and remain under the MIT License. Each skill folder carries its own `LICENSE` and `NOTICE`.
+Ryan Duguid's work is licensed under Apache-2.0; see `LICENSE`. Portions derive from i-have-adhd and the other MIT-licensed projects listed in `NOTICE`, and remain under the MIT License. Each skill folder carries its own `LICENSE` and `NOTICE`.
 
 Report security problems as [SECURITY.md](https://github.com/yungSNAT/Laconic/blob/main/SECURITY.md) describes.

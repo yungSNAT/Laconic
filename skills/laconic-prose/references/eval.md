@@ -7,7 +7,7 @@
 3. Did the quick pass and the final scan in [SKILL.md](../SKILL.md) leave only justified uses?
 4. Are the format and length proportional to the content and right for the venue?
 5. Are required disclosures intact: checks not run, unverified claims, material risks?
-6. Australian English, word forms chosen for their grammatical role, consistent preferred spellings, no em dashes and only necessary hyphens? Preserve fixed compounds, meaningful prefixes and protected literals.
+6. Australian English, word forms chosen for their grammatical role, consistent preferred spellings, no em dashes and only necessary hyphens, except where the user requested another variety, creative form or a voice sample whose evidenced habits differ? Preserve fixed compounds, meaningful prefixes and protected literals.
 
 For a short draft, these 6 are enough. For audits, long documents and edits to a human writer's draft, read and apply [full-evaluation.md](full-evaluation.md) in full.
 

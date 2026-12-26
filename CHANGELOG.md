@@ -2,7 +2,7 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1` and `laconic-check-v0.15.0` are tagged. This change prepares `laconic-check-v0.15.1` for tagging after merge. No plugin version has a tag or release.
+The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1`, `laconic-check-v0.15.0` and `laconic-check-v0.15.1` are tagged. This change prepares `laconic-check-v0.15.2` for tagging after merge. No plugin version has a tag or release.
 
 ## [Unreleased]
 
@@ -79,10 +79,17 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
 
+## [laconic-check 0.15.2] - 2026-12-27
+
+### `laconic-check`: added
+
+- The release carries the first npm package file, `yungsnat-laconic-check-0.15.2.tgz`, built from the installer in `tools/laconic-check/npm`. The package holds no binary: on first use it downloads the release archive for Linux (x86_64), Windows (x86_64) or macOS (Apple silicon), checks it against the SHA-256 digest pinned in the package and keeps the binary in the user cache. Later runs check the cached binary against its own pinned digest and download it again if it differs. It needs Node.js 22 or later (#368).
+
 ### `laconic-check`: changed
 
-- When a document links to several headings in the same Markdown file, `laconic-check` reuses the checked path and still checks each heading.
-- Simplified how the checker stores protected phrases and how evaluation tests build replies.
+- When a document has consecutive links to headings in the same Markdown file, `lint` reuses the checked path and still checks each heading (#363).
+- Simplify how the checker stores protected phrases, with no change in behaviour (#369).
+- The composite Action defaults to 0.15.2.
 
 ## [laconic-check 0.15.1] - 2026-12-25
 

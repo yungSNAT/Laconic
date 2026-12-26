@@ -223,11 +223,6 @@ pub fn runners(
         .collect())
 }
 
-/// The error for iterating a value that cannot be iterated.
-fn not_iterable(value: &Value) -> String {
-    format!("{} is not iterable", py::repr(value))
-}
-
 /// Skill names called in a Claude stream-json transcript.
 pub fn skills_used(stream: &str) -> Result<BTreeSet<String>, String> {
     let mut used = BTreeSet::new();
@@ -250,7 +245,7 @@ pub fn skills_used(stream: &str) -> Result<BTreeSet<String>, String> {
         let blocks = match content {
             None | Some(Value::String(_) | Value::Object(_)) => &[][..],
             Some(Value::Array(blocks)) => blocks.as_slice(),
-            Some(other) => return Err(not_iterable(other)),
+            Some(other) => return Err(format!("{} is not iterable", py::repr(other))),
         };
         for block in blocks {
             if py::get(block, "type").is_some_and(|t| t == "tool_use")

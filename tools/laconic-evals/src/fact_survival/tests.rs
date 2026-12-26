@@ -110,23 +110,19 @@ fn verdict_rows_keep_the_judges_word_and_quote() {
 
 #[test]
 fn an_unknown_verdict_is_an_error_not_a_pass() {
-    let reply = reply(
+    let unknown = reply(
         json!([{"id": "f1", "verdict": "fine", "quote": "x"}]),
         json!([]),
     );
     assert_eq!(
-        parse_reply(&reply, "x", &items()),
+        parse_reply(&unknown, "x", &items()),
         Err(ReplyError::Retry("unknown verdict: fine".into()))
     );
-    let null = reply_with(json!([{"id": "f1", "verdict": null}]));
+    let null = reply(json!([{"id": "f1", "verdict": null}]), json!([]));
     assert_eq!(
         parse_reply(&null, "x", &items()),
         Err(ReplyError::Retry("unknown verdict: None".into()))
     );
-}
-
-fn reply_with(rows: Value) -> Value {
-    reply(rows, json!([]))
 }
 
 #[test]

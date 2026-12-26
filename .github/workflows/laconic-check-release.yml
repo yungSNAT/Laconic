@@ -145,22 +145,33 @@ jobs:
           node-version: 24
           package-manager-cache: false
       # The committed checksums.json pins an earlier release, since a release's digests exist only
-      # once it is built. This copy pins the archives built here.
+      # once it is built. This copy pins the archives built here and the binaries in them, which
+      # the MCP bundle step unpacked. Installing one proves that the new pins replaced the old.
       - name: Pack the npm installer
         working-directory: tools/laconic-check/npm
         run: |
           set -euo pipefail
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' ../Cargo.toml | head -n 1)
           jq --arg version "$version" '.version = $version' checksums.json > pinned.json
-          for file in $(jq -r '.assets[].file' checksums.json); do
+          for key in $(jq -r '.assets | keys[]' checksums.json); do
+            file=$(jq -r --arg key "$key" '.assets[$key].file' checksums.json)
+            exe=$(jq -r --arg key "$key" '.assets[$key].exe' checksums.json)
             (cd "$GITHUB_WORKSPACE/dist" && sha256sum --check --strict "$file.sha256")
-            jq --arg file "$file" --arg sum "$(cut -c1-64 "$GITHUB_WORKSPACE/dist/$file.sha256")" \
-              '(.assets[] | select(.file == $file) | .sha256) = $sum' pinned.json > next.json
+            binary=$(sha256sum "$RUNNER_TEMP/bundle/server/${key/:/-}/$exe" | cut -c1-64)
+            jq --arg key "$key" --arg sum "$(cut -c1-64 "$GITHUB_WORKSPACE/dist/$file.sha256")" --arg binary "$binary" \
+              '.assets[$key] += {sha256: $sum, binarySha256: $binary}' pinned.json > next.json
             mv next.json pinned.json
           done
           mv pinned.json checksums.json
           npm version --no-git-tag-version --allow-same-version "$version"
           node --test tests/installer.test.mjs
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import { installBinary } from "./lib/installer.mjs";
+            const { GITHUB_WORKSPACE, RUNNER_TEMP } = process.env;
+            const fetchImpl = async (url) => new Response(fs.readFileSync(`${GITHUB_WORKSPACE}/dist/${url.split("/").pop()}`));
+            await installBinary({ cacheDir: `${RUNNER_TEMP}/npm-cache`, fetchImpl });
+          '
           npm pack --pack-destination "$RUNNER_TEMP/packages"
       - name: Generate the SPDX SBOM for laconic-check
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
@@ -270,6 +281,7 @@ jobs:
   npm:
     needs: release
     runs-on: ubuntu-latest
+    environment: npm
     timeout-minutes: 10
     permissions:
       contents: read

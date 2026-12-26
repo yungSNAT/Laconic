@@ -1,8 +1,9 @@
 // Copyright 2026 Ryan Duguid
 // SPDX-License-Identifier: Apache-2.0
 
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn as spawnChild } from 'node:child_process';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,6 +17,7 @@ const VALID_FORMATS = new Set(['tar.gz', 'zip']);
 const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const FETCH_TIMEOUT_MS = 60_000;
+const FORWARDED_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', '[::1]']);
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -68,7 +70,7 @@ export function resolveAsset(manifest, platform = process.platform, arch = proce
   ) {
     throw new Error(`Invalid manifest asset metadata for ${key}`);
   }
-  if (!HEX64_RE.test(asset.sha256)) {
+  if (!HEX64_RE.test(asset.sha256) || !HEX64_RE.test(asset.binarySha256)) {
     throw new Error(`Invalid pinned SHA-256 for ${key}`);
   }
   return asset;
@@ -250,25 +252,16 @@ function lstatOrNull(filePath) {
   }
 }
 
-function readVerifiedCache(targetDir, exeName) {
-  const binPath = path.join(targetDir, exeName);
-  const digestPath = path.join(targetDir, `${exeName}.sha256`);
-  const binStat = lstatOrNull(binPath);
-  const digestStat = lstatOrNull(digestPath);
-  if (!binStat && !digestStat) {
-    return null;
+function isVerifiedCache(binPath, asset) {
+  const stat = lstatOrNull(binPath);
+  if (!stat) {
+    return false;
   }
-  if (!binStat?.isFile() || !digestStat?.isFile()) {
-    throw new Error(`Cached binary or digest is not a regular file: ${binPath}`);
+  if (!stat.isFile()) {
+    throw new Error(`Cached binary is not a regular file: ${binPath}`);
   }
-  // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- verified regular sidecar file inside versioned cache directory
-  const expected = parseSha256File(fs.readFileSync(digestPath, 'utf8'), exeName);
   // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- verified regular binary file inside versioned cache directory
-  const actual = sha256Hex(fs.readFileSync(binPath));
-  if (!digestsEqual(expected, actual)) {
-    throw new Error(`Cached binary failed SHA-256 verification: ${binPath}`);
-  }
-  return binPath;
+  return digestsEqual(sha256Hex(fs.readFileSync(binPath)), asset.binarySha256);
 }
 
 export function defaultBaseUrl(manifest) {
@@ -303,30 +296,30 @@ async function downloadVerifiedArchive(asset, baseUrl, { allowLocalhost, fetchIm
   return archiveBytes;
 }
 
-function commitToCache(extractedBin, binDigest, asset, targetDir, platform) {
+function commitToCache(extractedBin, asset, targetDir, platform) {
   // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- versioned cache directory derived from validated semver and target
   fs.mkdirSync(targetDir, { recursive: true });
   const nonce = `${process.pid}-${randomBytes(8).toString('hex')}`;
   const stagedTarget = path.join(targetDir, `.${asset.exe}.${nonce}.tmp`);
-  const stagedDigest = path.join(targetDir, `.${asset.exe}.${nonce}.sha256.tmp`);
   const finalBin = path.join(targetDir, asset.exe);
-  const finalDigest = path.join(targetDir, `${asset.exe}.sha256`);
   try {
     fs.copyFileSync(extractedBin, stagedTarget, fs.constants.COPYFILE_EXCL);
     if (platform !== 'win32') {
       // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- newly created temp file inside versioned cache directory
       fs.chmodSync(stagedTarget, 0o700);
     }
-    // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- newly created temp digest file with wx exclusive flag
-    fs.writeFileSync(stagedDigest, `${binDigest}  ${asset.exe}\n`, { encoding: 'utf8', flag: 'wx' });
-    // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- atomic replacement within versioned cache directory
-    fs.renameSync(stagedTarget, finalBin);
-    // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- atomic replacement within versioned cache directory
-    fs.renameSync(stagedDigest, finalDigest);
+    try {
+      // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- atomic replacement within versioned cache directory
+      fs.renameSync(stagedTarget, finalBin);
+    } catch (error) {
+      // Windows refuses to replace a program that a parallel first run has already started.
+      if (!isVerifiedCache(finalBin, asset)) {
+        throw error;
+      }
+    }
     return finalBin;
   } finally {
     fs.rmSync(stagedTarget, { force: true });
-    fs.rmSync(stagedDigest, { force: true });
   }
 }
 
@@ -360,8 +353,10 @@ function stageAndCommitBinary(archiveBytes, asset, targetDir, options) {
       throw new Error(`Extracted ${asset.exe} is not a regular file`);
     }
     // nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename -- verified regular file inside fresh mkdtempSync unpack directory
-    const binDigest = sha256Hex(fs.readFileSync(extractedBin));
-    return commitToCache(extractedBin, binDigest, asset, targetDir, platform);
+    if (!digestsEqual(sha256Hex(fs.readFileSync(extractedBin)), asset.binarySha256)) {
+      throw new Error(`Extracted ${asset.exe} failed SHA-256 verification`);
+    }
+    return commitToCache(extractedBin, asset, targetDir, platform);
   } finally {
     fs.rmSync(staging, { recursive: true, force: true });
   }
@@ -380,8 +375,8 @@ export async function installBinary({
 } = {}) {
   const asset = resolveAsset(manifest, platform, arch);
   const targetDir = path.join(path.resolve(cacheDir), manifest.version, asset.target);
-  const cached = readVerifiedCache(targetDir, asset.exe);
-  if (cached) {
+  const cached = path.join(targetDir, asset.exe);
+  if (isVerifiedCache(cached, asset)) {
     return cached;
   }
   const archiveBytes = await downloadVerifiedArchive(asset, baseUrl, {
@@ -396,19 +391,36 @@ export async function installBinary({
   });
 }
 
+async function runBinary(binPath, argv, spawn, platform) {
+  let child;
+  const forward = (signal) => {
+    // A Windows console sends Ctrl+C to the child itself, and kill() there would only terminate it.
+    if (platform !== 'win32') {
+      child.kill(signal);
+    }
+  };
+  FORWARDED_SIGNALS.forEach((signal) => process.on(signal, forward));
+  try {
+    child = spawn(binPath, argv, { stdio: 'inherit', shell: false });
+    return await once(child, 'exit');
+  } finally {
+    FORWARDED_SIGNALS.forEach((signal) => process.off(signal, forward));
+  }
+}
+
+// Returns the checker's exit status, or 2 for the launcher's own errors, as docs/checker.md defines.
 export async function main(
   argv,
-  { install = installBinary, spawn = spawnSync, stderr = process.stderr } = {},
+  { install = installBinary, spawn = spawnChild, stderr = process.stderr, platform = process.platform } = {},
 ) {
   try {
-    const binPath = await install();
-    const result = spawn(binPath, argv, { stdio: 'inherit', shell: false });
-    if (result.error) {
-      throw result.error;
+    const [status, signal] = await runBinary(await install(), argv, spawn, platform);
+    if (signal) {
+      process.kill(process.pid, signal);
     }
-    return result.status ?? 1;
+    return status ?? 2;
   } catch (error) {
     stderr.write(`laconic-check: ${error.message}\n`);
-    return 1;
+    return 2;
   }
 }

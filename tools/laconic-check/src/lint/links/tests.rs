@@ -423,6 +423,26 @@ fn file_targets_are_checked_only_in_a_workspace() {
 }
 
 #[test]
+fn repeated_paths_check_each_fragment_in_the_current_folder() {
+    let root = tree(
+        "repeated",
+        &[("one/guide.md", "# First"), ("two/guide.md", "# Second")],
+    );
+    let workspace = Workspace::new(&root).unwrap();
+    let text = "[a](guide.md#first) [b](guide.md#second) [c](Guide.md#first)\n";
+    for (folder, missing) in [("one", "second"), ("two", "first")] {
+        let folder = workspace
+            .folder_of(&root.join(folder).join("guide.md"))
+            .unwrap();
+        let got = found(text, Some((&workspace, &folder)));
+        assert_eq!(got.len(), 2);
+        assert!(got[0].3.contains(&format!("'#{missing}'")));
+        assert!(got[1].3.contains("case-sensitive"));
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn a_target_in_another_case_is_reported() {
     let root = tree("case", &[("docs/Guide.md", "x"), ("a.md", "")]);
     let workspace = Workspace::new(&root).unwrap();

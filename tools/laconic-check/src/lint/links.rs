@@ -366,6 +366,9 @@ impl Links {
             }
             self.closes.get(k).is_none_or(|at| closers.contains(at))
         });
+        // Indexes often link to many sections of one file. Reuse its checked path only
+        // within this document, and only once its anchors need no more disk reads.
+        let mut previous: Option<(String, PathBuf)> = None;
         for (_, t) in opened.filter(|(_, t)| live(t)) {
             let Some((path, fragment)) = split_target(&t.text) else {
                 continue;
@@ -383,7 +386,11 @@ impl Links {
             let Some((workspace, folder)) = place else {
                 continue;
             };
-            let message = match workspace.resolve(folder, &path) {
+            let resolved = match &previous {
+                Some((name, file)) if name == &path => Resolved::Found(file.clone()),
+                _ => workspace.resolve(folder, &path),
+            };
+            let message = match resolved {
                 Resolved::Unchecked => continue,
                 Resolved::Missing(part) if part == path.trim_end_matches('/') => {
                     format!("'{}': no such file or folder", t.text)
@@ -403,7 +410,9 @@ impl Links {
                     if !markdown {
                         continue;
                     }
-                    match workspace.anchors_of(&file) {
+                    let anchors = workspace.anchors_of(&file);
+                    previous = Some((path, file));
+                    match anchors {
                         Some(set) if !has_anchor(&set, &fragment) => format!(
                             "'{}': '#{fragment}' matches no heading or id in that file",
                             t.text

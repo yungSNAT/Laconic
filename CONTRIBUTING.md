@@ -112,7 +112,7 @@ For behaviour changes, add or update representative eval cases when needed, run 
 7. After that first publish, make the workflow the package's trusted publisher. It then publishes each later release.
 
    ```sh
-   npm trust github @yungsnat/laconic-check --file laconic-check-release.yml --repository yungSNAT/Laconic --environment npm --allow-publish
+   npm trust github '@yungsnat/laconic-check' --file laconic-check-release.yml --repository yungSNAT/Laconic --environment npm --allow-publish
    ```
 
 ## Documentation and checklist

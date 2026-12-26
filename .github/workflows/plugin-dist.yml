@@ -46,6 +46,11 @@ jobs:
           persist-credentials: false
       - name: Install the Rust toolchain rust-toolchain.toml pins
         run: rustup toolchain install
+      # Only main saves, so pull requests cannot replace the shared entry.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: tools/laconic-tools -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build the plugin
         run: cargo run --locked --quiet --manifest-path tools/laconic-tools/Cargo.toml -- build-plugin-dist "$RUNNER_TEMP/plugin"
       - name: Install Claude Code

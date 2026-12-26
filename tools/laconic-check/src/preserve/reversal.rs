@@ -6,7 +6,7 @@
 //! a staged contrast ('not a tool, a system' to 'a system') loses the negated word too, so it
 //! is not reported, and nor is a sentence the edit drops. It is advice and never fails.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// Words that never name what a negation negates and never count as a sentence's content.
 pub(super) const SKIP: &[&str] = &[
@@ -126,6 +126,15 @@ pub fn reversals(original: &str, edited: &str) -> Vec<String> {
         .iter()
         .map(|(s, w)| (s.as_str(), content(w)))
         .collect();
+    let mut by_word: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (i, (_, has)) in edits.iter().enumerate() {
+        for &word in has {
+            by_word.entry(word).or_default().push(i);
+        }
+    }
+    let mut counts = vec![0usize; edits.len()];
+    let mut candidates: Vec<usize> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
     let mut out = Vec::new();
     for sentence in sentences(original) {
         let words = words(&sentence);
@@ -134,20 +143,37 @@ pub fn reversals(original: &str, edited: &str) -> Vec<String> {
         if targets.is_empty() || shared.is_empty() {
             continue;
         }
-        for (edit, has) in &edits {
-            if shared.intersection(has).count() * 2 < shared.len() {
+        candidates.clear();
+        for word in &shared {
+            if let Some(indices) = by_word.get(word) {
+                for &idx in indices {
+                    if counts[idx] == 0 {
+                        candidates.push(idx);
+                    }
+                    counts[idx] += 1;
+                }
+            }
+        }
+        let needed = shared.len();
+        candidates.sort_unstable();
+        for &idx in &candidates {
+            let overlap = counts[idx];
+            counts[idx] = 0;
+            if overlap * 2 < needed {
                 continue;
             }
+            let (edit, has) = &edits[idx];
             for target in targets.iter().filter(|t| has.contains(*t)) {
-                let quoted: String = edit.trim().chars().take(QUOTED).collect();
-                let more = if edit.trim().chars().count() > QUOTED {
+                let trimmed = edit.trim();
+                let quoted: String = trimmed.chars().take(QUOTED).collect();
+                let more = if trimmed.chars().count() > QUOTED {
                     "..."
                 } else {
                     ""
                 };
                 // Debug quoting escapes any quotation mark or control character inside.
                 let item = format!("'{target}' is no longer negated in {:?}", quoted + more);
-                if !out.contains(&item) {
+                if seen.insert(item.clone()) {
                     out.push(item);
                 }
             }
@@ -247,5 +273,82 @@ mod tests {
             reversals("Do not mark the cache stale.", "Mark the cache \"stale\"."),
             [r#"'mark' is no longer negated in "Mark the cache \"stale\".""#]
         );
+    }
+
+    fn naive_reversals(original: &str, edited: &str) -> Vec<String> {
+        let edits: Vec<(String, Vec<String>)> = sentences(edited)
+            .into_iter()
+            .map(|s| {
+                let w = words(&s);
+                (s, w)
+            })
+            .filter(|(_, w)| !negates(w))
+            .collect();
+        let edits: Vec<(&str, HashSet<&str>)> = edits
+            .iter()
+            .map(|(s, w)| (s.as_str(), content(w)))
+            .collect();
+        let mut out = Vec::new();
+        for sentence in sentences(original) {
+            let words = words(&sentence);
+            let targets = negated(&words);
+            let shared = content(&words);
+            if targets.is_empty() || shared.is_empty() {
+                continue;
+            }
+            for (edit, has) in &edits {
+                if shared.intersection(has).count() * 2 < shared.len() {
+                    continue;
+                }
+                for target in targets.iter().filter(|t| has.contains(*t)) {
+                    let quoted: String = edit.trim().chars().take(QUOTED).collect();
+                    let more = if edit.trim().chars().count() > QUOTED {
+                        "..."
+                    } else {
+                        ""
+                    };
+                    let item = format!("'{target}' is no longer negated in {:?}", quoted + more);
+                    if !out.contains(&item) {
+                        out.push(item);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn indexed_reversals_match_naive_order_and_edge_cases() {
+        let cases = [
+            ("", ""),
+            ("The pump is not loud.", ""),
+            ("The pump is not loud.", "The pump is not silent."),
+            (
+                "The valve is not sealed and not painted. The motor is not grounded.",
+                "The motor is grounded and painted. The valve is sealed and painted. The valve is sealed and painted. The valve is merely warm.",
+            ),
+            // Duplicate words and a short negated target (<= 2 chars) outside `content`.
+            (
+                "Do not go home tonight tonight. Do not ship broken valves valves.",
+                "Ship broken valves tonight. Go home tonight tonight. Ship broken valves valves.",
+            ),
+            // Unicode words and overlap right below/at the 50% threshold.
+            (
+                "The caf\u{00e9} does not serve hot soup daily.",
+                "The caf\u{00e9} serves soup. The caf\u{00e9} serves hot soup daily. Another unrelated sentence.",
+            ),
+            // Non-negated original sentence (empty targets) and long (> QUOTED) edit sentence.
+            (
+                "All clear here. The pump is not loud.",
+                "The pump is very very very very very very very very very very very very very very very loud.",
+            ),
+        ];
+        for (original, edited) in cases {
+            assert_eq!(
+                reversals(original, edited),
+                naive_reversals(original, edited),
+                "mismatch for:\norig={original}\nedit={edited}"
+            );
+        }
     }
 }

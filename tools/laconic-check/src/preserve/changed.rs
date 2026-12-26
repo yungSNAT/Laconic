@@ -250,10 +250,10 @@ fn ref_end(chars: &[char], open: usize) -> Option<usize> {
     None
 }
 
-fn is_footnote_marker(inner: &str) -> bool {
+fn is_footnote_marker(inner: &[char]) -> bool {
     let mut text = String::new();
     let mut in_tag = false;
-    for c in inner.chars() {
+    for &c in inner {
         match c {
             '<' => in_tag = true,
             '>' => in_tag = false,
@@ -305,12 +305,17 @@ fn html_markup_end(chars: &[char], i: usize) -> Option<(usize, Option<char>)> {
             (None, '>') => {
                 let tag_end = j + 1;
                 if !closing && name == "sup" {
-                    let rest: String = chars[tag_end..].iter().collect();
-                    if let Some(pos) = rest.to_ascii_lowercase().find("</sup>")
-                        && is_footnote_marker(&rest[..pos])
-                    {
-                        let end = tag_end + rest[..pos].chars().count() + "</sup>".len();
-                        return Some((end, (chars.get(end) == Some(&'(')).then_some(' ')));
+                    let close = chars[tag_end..].windows(6).position(|w| {
+                        w.iter()
+                            .zip(['<', '/', 's', 'u', 'p', '>'])
+                            .all(|(c, target)| c.eq_ignore_ascii_case(&target))
+                    });
+                    if let Some(pos) = close {
+                        let inner_end = tag_end + pos;
+                        if is_footnote_marker(&chars[tag_end..inner_end]) {
+                            let end = inner_end + 6;
+                            return Some((end, (chars.get(end) == Some(&'(')).then_some(' ')));
+                        }
                     }
                 }
                 // Mark emphasis only at a word boundary. A tag inside a name or its
@@ -696,7 +701,39 @@ impl Pairing {
                     .map(|copies| copies.pop_front().inspect(|&i| taken[i] = true))
             })
             .collect();
-        reserve_styled_copies(&original, &edited, &mut exact, &mut taken);
+        let mut by_wording: HashMap<&str, Vec<usize>> = HashMap::new();
+        for (i, o) in original.iter().enumerate() {
+            by_wording.entry(o.wording.as_str()).or_default().push(i);
+        }
+        reserve_styled_copies(&original, &edited, &mut exact, &mut taken, &by_wording);
+        let mut by_tokens: HashMap<&[String], Vec<usize>> = HashMap::new();
+        let mut by_content: HashMap<&str, Vec<usize>> = HashMap::new();
+        let mut by_non_name_tokens: HashMap<&str, Vec<usize>> = HashMap::new();
+        let mut by_non_name_content: HashMap<&str, Vec<usize>> = HashMap::new();
+        for (i, o) in original.iter().enumerate() {
+            if !taken[i] {
+                by_tokens.entry(o.tokens.as_slice()).or_default().push(i);
+            }
+            for word in &o.content {
+                by_content.entry(word.as_str()).or_default().push(i);
+            }
+            if o.names.iter().any(|n| n.clear) {
+                for token in &o.non_name_tokens {
+                    by_non_name_tokens
+                        .entry(token.as_str())
+                        .or_default()
+                        .push(i);
+                }
+                for word in &o.non_name_content {
+                    by_non_name_content
+                        .entry(word.as_str())
+                        .or_default()
+                        .push(i);
+                }
+            }
+        }
+        let mut counts = vec![(0usize, 0usize); original.len()];
+        let mut touched: Vec<usize> = Vec::new();
         let pairs = edited
             .iter()
             .zip(exact)
@@ -706,23 +743,28 @@ impl Pairing {
                 }
                 // Among payments with the same wording, keep as many of
                 // the other parties' branches as possible, then prefer order.
-                if !e.names.is_empty()
-                    && let Some((i, _)) = original
+                let best_match = |candidates: Option<&Vec<usize>>, taken: &[bool]| {
+                    candidates?
                         .iter()
-                        .enumerate()
-                        .filter(|(i, o)| {
-                            !taken[*i]
-                                && (o.wording == e.wording
-                                    || (fixed.is_none() && o.tokens == e.tokens))
-                        })
-                        .max_by_key(|(i, o)| {
-                            let kept = o
+                        .copied()
+                        .filter(|&i| !taken[i])
+                        .max_by_key(|&i| {
+                            let kept = original[i]
                                 .names
                                 .iter()
                                 .zip(&e.names)
                                 .filter(|(a, b)| a.words == b.words && a.qualifier == b.qualifier)
                                 .count();
-                            (o.wording == e.wording, kept, Reverse(*i))
+                            (kept, Reverse(i))
+                        })
+                };
+                if !e.names.is_empty()
+                    && let Some(i) =
+                        best_match(by_wording.get(e.wording.as_str()), &taken).or_else(|| {
+                            fixed
+                                .is_none()
+                                .then(|| best_match(by_tokens.get(e.tokens.as_slice()), &taken))
+                                .flatten()
                         })
                 {
                     taken[i] = true;
@@ -733,36 +775,70 @@ impl Pairing {
                 if fixed.is_some() {
                     return None;
                 }
-                let (shared, i) = original
+                touched.clear();
+                for word in &e.content {
+                    if let Some(origs) = by_content.get(word.as_str()) {
+                        for &i in origs {
+                            if counts[i].0 == 0 {
+                                touched.push(i);
+                            }
+                            counts[i].0 += 1;
+                        }
+                    }
+                }
+                let best_content = touched
                     .iter()
-                    .enumerate()
-                    .map(|(i, o)| (o.content.intersection(&e.content).count(), i))
-                    .max_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)))?;
-                let shorter = e.content.len().min(original[i].content.len());
-                if shared > 0 && shared * 2 >= shorter {
+                    .copied()
+                    .max_by(|&a, &b| counts[a].0.cmp(&counts[b].0).then_with(|| b.cmp(&a)))
+                    .filter(|&i| counts[i].0 * 2 >= e.content.len().min(original[i].content.len()));
+                for &i in &touched {
+                    counts[i].0 = 0;
+                }
+                if let Some(i) = best_content {
                     return Some(i);
                 }
                 if !e.names.iter().any(|n| n.clear) {
                     return None;
                 }
-                let (shared_tokens, shared_content, j) = original
+                touched.clear();
+                for token in &e.non_name_tokens {
+                    if let Some(origs) = by_non_name_tokens.get(token.as_str()) {
+                        for &j in origs {
+                            if counts[j].0 == 0 {
+                                touched.push(j);
+                            }
+                            counts[j].0 += 1;
+                        }
+                    }
+                }
+                for word in &e.non_name_content {
+                    if let Some(origs) = by_non_name_content.get(word.as_str()) {
+                        for &j in origs {
+                            counts[j].1 += 1;
+                        }
+                    }
+                }
+                let best_non_name = touched
                     .iter()
-                    .enumerate()
-                    .filter(|(_, o)| o.names.iter().any(|n| n.clear))
-                    .map(|(j, o)| {
-                        (
-                            o.non_name_tokens.intersection(&e.non_name_tokens).count(),
-                            o.non_name_content.intersection(&e.non_name_content).count(),
-                            j,
-                        )
+                    .copied()
+                    .max_by(|&a, &b| {
+                        counts[a]
+                            .0
+                            .cmp(&counts[b].0)
+                            .then_with(|| counts[a].1.cmp(&counts[b].1))
+                            .then_with(|| b.cmp(&a))
                     })
-                    .max_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)).then(b.2.cmp(&a.2)))?;
-                let longer = e
-                    .non_name_tokens
-                    .len()
-                    .max(original[j].non_name_tokens.len());
-                (shared_content > 0 && shared_tokens > 0 && shared_tokens * 2 >= longer)
-                    .then_some(j)
+                    .filter(|&j| {
+                        let longer = e
+                            .non_name_tokens
+                            .len()
+                            .max(original[j].non_name_tokens.len());
+                        counts[j].1 > 0 && counts[j].0 * 2 >= longer
+                    });
+                for &j in &touched {
+                    counts[j] = (0, 0);
+                }
+                best_non_name
             })
             .collect();
         Pairing {
@@ -790,11 +866,8 @@ fn reserve_styled_copies(
     edited: &[Sentence],
     exact: &mut [Option<Option<usize>>],
     taken: &mut [bool],
+    by_wording: &HashMap<&str, Vec<usize>>,
 ) {
-    let mut by_wording: HashMap<&str, Vec<usize>> = HashMap::new();
-    for (i, o) in original.iter().enumerate() {
-        by_wording.entry(o.wording.as_str()).or_default().push(i);
-    }
     for (e, fixed) in edited.iter().zip(exact) {
         if fixed.is_some() || e.names.is_empty() {
             continue;
@@ -2106,5 +2179,182 @@ mod tests {
             )["name"],
             ["'T\u{0101}ne H\u{012b}ka' to 'Aroha Pat\u{0113}l'"]
         );
+    }
+
+    /// Naive reference pairing matching the original linear-scan contract.
+    fn naive_pairs(original: &str, edited: &str) -> Vec<Option<usize>> {
+        let (original, edited) = (parse(original), parse(edited));
+        let mut unchanged: HashMap<&str, VecDeque<usize>> = HashMap::new();
+        for (i, o) in original.iter().enumerate() {
+            unchanged.entry(o.text.trim()).or_default().push_back(i);
+        }
+        let mut taken = vec![false; original.len()];
+        let mut exact: Vec<_> = edited
+            .iter()
+            .map(|e| {
+                unchanged
+                    .get_mut(e.text.trim())
+                    .map(|copies| copies.pop_front().inspect(|&i| taken[i] = true))
+            })
+            .collect();
+        let mut by_wording: HashMap<&str, Vec<usize>> = HashMap::new();
+        for (i, o) in original.iter().enumerate() {
+            by_wording.entry(o.wording.as_str()).or_default().push(i);
+        }
+        reserve_styled_copies(&original, &edited, &mut exact, &mut taken, &by_wording);
+        edited
+            .iter()
+            .zip(exact)
+            .map(|(e, fixed)| {
+                if let Some(Some(i)) = fixed {
+                    return Some(i);
+                }
+                if !e.names.is_empty()
+                    && let Some((i, _)) = original
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, o)| {
+                            !taken[*i]
+                                && (o.wording == e.wording
+                                    || (fixed.is_none() && o.tokens == e.tokens))
+                        })
+                        .max_by_key(|(i, o)| {
+                            let kept = o
+                                .names
+                                .iter()
+                                .zip(&e.names)
+                                .filter(|(a, b)| a.words == b.words && a.qualifier == b.qualifier)
+                                .count();
+                            (o.wording == e.wording, kept, Reverse(*i))
+                        })
+                {
+                    taken[i] = true;
+                    return Some(i);
+                }
+                if fixed.is_some() {
+                    return None;
+                }
+                let (shared, i) = original
+                    .iter()
+                    .enumerate()
+                    .map(|(i, o)| (o.content.intersection(&e.content).count(), i))
+                    .max_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)))?;
+                let shorter = e.content.len().min(original[i].content.len());
+                if shared > 0 && shared * 2 >= shorter {
+                    return Some(i);
+                }
+                if !e.names.iter().any(|n| n.clear) {
+                    return None;
+                }
+                let (shared_tokens, shared_content, j) = original
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, o)| o.names.iter().any(|n| n.clear))
+                    .map(|(j, o)| {
+                        (
+                            o.non_name_tokens.intersection(&e.non_name_tokens).count(),
+                            o.non_name_content.intersection(&e.non_name_content).count(),
+                            j,
+                        )
+                    })
+                    .max_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)).then(b.2.cmp(&a.2)))?;
+                let longer = e
+                    .non_name_tokens
+                    .len()
+                    .max(original[j].non_name_tokens.len());
+                (shared_content > 0 && shared_tokens > 0 && shared_tokens * 2 >= longer)
+                    .then_some(j)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn pairing_matches_naive_oracle_across_tie_breaks_and_edge_cases() {
+        let cases = [
+            ("", ""),
+            ("", "Alpha beta gamma."),
+            ("Alpha beta gamma.", ""),
+            (
+                "Alpha beta gamma delta. Alpha beta gamma delta. Epsilon zeta eta theta.",
+                "Alpha beta gamma epsilon. Alpha beta gamma eta. Alpha beta gamma delta. Completely unrelated words.",
+            ),
+            (
+                "We paid Mr Smith $30 in NSW on 3 May. We paid Mr Smith $30 in Vic on 3 May. We paid Mr Jones $30 in Vic on 3 May.",
+                "We paid Mr Jones $30 in NSW on 3 May. We paid Mr Smith $30 in Vic on 3 May. We paid Mr Brown $30 in Vic on 3 May.",
+            ),
+            (
+                "We paid Kauri Holdings Pty Ltd $50 and **T\u{0101}ne** $20 today. We paid Kauri Holdings Pty Ltd $50 and Aroha $20 today.",
+                "We paid Ngata Holdings Pty Ltd $50 and Aroha $20 today. We paid Kauri Holdings Pty Ltd $50 and H\u{012b}ka $20 today.",
+            ),
+            // Duplicate words and non-name token tie-breaking with shared content count.
+            (
+                "Kauri Lane pays rent fast fast now. Aroha Lane pays rent fast fast now. Ngata Lane pays rent fast now.",
+                "H\u{012b}ka Lane pays rent fast fast now. Pat\u{0113}l Lane sends mail tomorrow morning. 123 456.",
+            ),
+            // Content overlap tie breaks by lowest original index; token-only fallback after wording miss.
+            (
+                "One two three alpha beta. Four five six alpha beta. Seven eight alpha gamma.",
+                "Alpha beta nine ten eleven. Alpha gamma delta.",
+            ),
+            // Clear-name fallback when content ratio fails but non-name token ratio succeeds.
+            (
+                "We paid Kauri Lane to inspect the valve early on Monday. We paid Aroha Lane to inspect the valve early on Tuesday.",
+                "We paid Pat\u{0113}l Lane to inspect the valve early on Monday. We paid Ngata Lane to inspect the pump early on Tuesday.",
+            ),
+            // Clear-name tie-break on `non_name_content` and original index when
+            // `non_name_tokens` overlap ties, while Scan 2 content overlap stays < 50%.
+            (
+                "We paid Kauri Alpha Group Family Trust of at on by. We paid Ngata Solar Marine Pty Ltd of at valve by. We paid T\u{0101}ne Cedar Harbor Super Fund of at valve by.",
+                "We paid Pat\u{0113}l Delta Beta Holdings Inc of at on valve.",
+            ),
+            // Wording match (untaken) with multiple candidates testing `kept` + `Reverse(i)`,
+            // plus a second styled copy (`fixed = Some(None)`) returning `None`.
+            (
+                "We paid Mr Smith(NSW) $30 and Ms Jones $40 today. We paid Mr Smith(Vic) $30 and Ms Jones $40 today. We paid Mr Lee $30 in Vic.",
+                "We paid Mr Smith(Qld) $30 and Ms Jones $40 today. We paid **Mr Lee** $30 in Vic. We paid **Mr Lee** $30 in Vic.",
+            ),
+        ];
+        for (original, edited) in cases {
+            assert_eq!(
+                Pairing::new(original, edited).pairs,
+                naive_pairs(original, edited),
+                "mismatch for:\norig={original}\nedit={edited}"
+            );
+        }
+    }
+
+    #[test]
+    fn html_markup_end_handles_mixed_case_unclosed_nested_and_unicode_sup() {
+        assert_eq!(
+            unwrap_markup("We paid Kauri<sup>1</SUP> Lane."),
+            "We paid Kauri Lane."
+        );
+        assert_eq!(
+            unwrap_markup("We paid Kauri<SuP>[2]</sUp>(note) Lane."),
+            "We paid Kauri (note) Lane."
+        );
+        assert_eq!(
+            unwrap_markup("We paid Kauri<sup>1<sup>2</sup></sup> Lane."),
+            "We paid Kauri Lane."
+        );
+        assert_eq!(
+            unwrap_markup("We paid Kauri <sup>1 Lane."),
+            "We paid Kauri 1 Lane."
+        );
+        assert_eq!(
+            unwrap_markup("We paid T\u{0101}ne<sup>\u{2020}</sup> H\u{012b}ka."),
+            "We paid T\u{0101}ne H\u{012b}ka."
+        );
+        assert_eq!(
+            unwrap_markup("We paid Kauri <sup>T\u{0101}ne</sup> Lane."),
+            "We paid Kauri T\u{0101}ne Lane."
+        );
+        // Unclosed tail shorter than `</sup>` (6 chars), mixed-case close, and non-ASCII char.
+        let short: Vec<char> = "<sup>1".chars().collect();
+        assert_eq!(html_markup_end(&short, 0), Some((5, None)));
+        let mixed: Vec<char> = "<sup>1</SUP>(x)".chars().collect();
+        assert_eq!(html_markup_end(&mixed, 0), Some((12, Some(' '))));
+        let non_ascii_close: Vec<char> = "<sup>1</\u{017f}up>".chars().collect();
+        assert_eq!(html_markup_end(&non_ascii_close, 0), Some((5, None)));
     }
 }

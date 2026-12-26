@@ -129,8 +129,9 @@ try {
   await evaluate('fetch("sw.js").catch(() => {})');
   await until("the policy blocks a request", () => blocked.length);
   // Closed this way, the browser ends its child processes before it exits. A killed one leaves
-  // its network process still writing to the profile while the profile is deleted.
-  send("Browser.close");
+  // its network process still writing to the profile while the profile is deleted. The answer is
+  // not awaited, since the browser may exit before it sends one.
+  void send("Browser.close");
   await until("the browser closes", exited);
   console.log("The page can be installed, sends nothing when it checks a text and opens offline.");
 } finally {

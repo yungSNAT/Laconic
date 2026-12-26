@@ -8,6 +8,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: added
 
+- The browser page can be installed as an app and opens without a network after the first visit. Its content security policy now also allows the page's own manifest, icons and service worker, and text typed into the page still never leaves it.
 - The browser page has a main landmark, a description, an icon and a picture for shared links. Its content security policy now allows images written in the page, which the icon needs, and still blocks every network request.
 - The browser page selects a finding's words in the text when a reader chooses the finding, by mouse or keyboard, and scrolls the page and the text to them. It allows for edits all before or all after those words since the lint, and lints the text again after any other edit.
 - `skills/laconic-prose` clarifies voice-sample precedence over house style defaults, adds operational-verb, denominator, vivid-elaboration, caveat-gloss, drop-or-ground, embedded-instruction and starved-minimum rules, adds an on-demand `references/structured-documents.md` guide for briefs, guides and repository documentation, consolidates patterns and regression cases, adds 6 validated cases to `evals/cases.jsonl` (62 valid, 18 with regex checks), and adds `[drafting note`, `[note to assistant` and `[note to the assistant` to `laconic-check`'s opt-in `ai-placeholder` rule (#279).

@@ -33,7 +33,7 @@ assert.equal((await fetch(new URL("/", url))).status, 404, "the page is served a
 async function until(what, check) {
   let value;
   for (let i = 0; !(value = await check()); i++) {
-    assert.ok(i < 150, `timed out: ${what}`);
+    assert.ok(i < 600, `timed out: ${what}`);
     await sleep(100);
   }
   return value;

@@ -28,13 +28,18 @@ const PLUGIN_NAME: &str = "laconic-prose";
 /// The directory takes this file as the listing icon, but only when the plugin
 /// is first saved or submitted, so the build requires it.
 const ICON: &str = ".claude-plugin/icon.png";
+/// The file that credits third parties, at the root and in each skill. It ships
+/// as `NOTICE_TEXT`, since the directory names no file without an extension
+/// that it accepts besides a licence.
+const NOTICE: &str = "NOTICE";
+const NOTICE_TEXT: &str = "NOTICE.txt";
 /// Each committed path or folder the build ships, and where it ships it.
 const SOURCES: [(&str, &str); 6] = [
     (MANIFEST, MANIFEST),
     (ICON, ICON),
     ("skills", "skills"),
     ("LICENSE", "LICENSE"),
-    ("NOTICE", "NOTICE"),
+    (NOTICE, NOTICE_TEXT),
     ("docs/plugin-directory-readme.md", "README.md"),
 ];
 /// The manifest keys the build ships: each describes the plugin and loads
@@ -66,8 +71,8 @@ const DIRECTORY_TOOLS: [&str; 4] = ["Read", "Grep", "Glob", "LS"];
 /// The front matter keys that pre-approve tools.
 const TOOL_KEYS: [&str; 2] = ["allowed-tools", "allowedTools"];
 const TEXT: [&str; 5] = ["md", "txt", "json", "yaml", "yml"];
-/// Text files without an extension: the licence files at the root and in each skill.
-const BARE_TEXT: [&str; 2] = ["LICENSE", "NOTICE"];
+/// The only file that ships without an extension, at the root and in each skill.
+const LICENCE: &str = "LICENSE";
 /// The file whose `version` every versioned manifest shares. The build stamps
 /// it into the manifest, and the workflow publishes only when it rises.
 const VERSION_SOURCE: &str = "package.json";
@@ -98,6 +103,7 @@ fn shipped_path(path: &str) -> Option<String> {
         let mut parts = rest.split('/').skip(1);
         return match (parts.next(), parts.next()) {
             (None, _) | (Some(OTHER_HOSTS), Some(_)) => None,
+            (Some(NOTICE), None) => Some(path.replace(NOTICE, NOTICE_TEXT)),
             _ => Some(path.to_owned()),
         };
     }
@@ -203,7 +209,8 @@ fn front_matter(text: &str) -> &str {
 }
 
 /// A skill's text with only `DIRECTORY_TOOLS` left in a front matter list of
-/// pre-approved tools, and without the key when none is left. It reads the
+/// pre-approved tools, and without the key when none is left. Its link to
+/// `NOTICE` follows that file to its shipped name. It reads the
 /// form the skills use, one `- tool` a line; `refused_tool` catches any other.
 fn directory_skill(text: &str) -> String {
     let Some(end) = text.find("\n---") else {
@@ -228,7 +235,7 @@ fn directory_skill(text: &str) -> String {
             out.push_str(&kept);
         }
     }
-    out + body
+    (out + body).replace("[NOTICE](NOTICE)", "[NOTICE.txt](NOTICE.txt)")
 }
 
 /// The first word under a pre-approved tools key that is not one of
@@ -271,7 +278,7 @@ fn accept(path: &str, bytes: &[u8]) -> Result<bool, String> {
     let parts: Vec<&str> = path.split('/').collect();
     let name = parts[parts.len() - 1];
     let in_skill = parts.len() >= 3 && parts[0] == "skills";
-    if !in_skill && ![MANIFEST, ICON, "README.md", "LICENSE", "NOTICE"].contains(&path) {
+    if !in_skill && ![MANIFEST, ICON, "README.md", LICENCE, NOTICE_TEXT].contains(&path) {
         return Err(format!(
             "{path} is outside skills/ and is not the manifest, icon, README or a licence file"
         ));
@@ -286,7 +293,7 @@ fn accept(path: &str, bytes: &[u8]) -> Result<bool, String> {
         return Err(format!("{path} is a skill outside skills/<name>/SKILL.md"));
     }
     let kind = extension(name);
-    if !TEXT.contains(&kind.as_str()) && !BARE_TEXT.contains(&name) {
+    if !TEXT.contains(&kind.as_str()) && name != LICENCE {
         return Err(format!(
             "{path} is not Markdown, text, JSON or YAML, and the only image the build ships is {ICON}"
         ));

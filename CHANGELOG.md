@@ -11,11 +11,13 @@ The manifests other than Claude Code's declare plugin 0.6.1, so a build from `ma
 ### Plugin: changed
 
 - The plugin directory edition is named `laconic-prose`, because a listed plugin already uses the name `laconic`. Its commands are `/laconic-prose:laconic` and `/laconic-prose:laconic-prose`. The plugin installed from this repository is still `laconic@laconic`.
-- The manifests that carry a version move from 0.6.0 to 0.6.1, which publishes the plugin directory edition again. The skills on `main` are the same as in 0.6.0.
+- The manifests that carry a version move from 0.6.0 to 0.6.1, which publishes the plugin directory edition again. The skills on `main` change only in 1 sample value.
 
 ### Plugin: fixed
 
 - The plugin directory edition pre-approves no tools: from an unverified organisation the directory accepts only Read, Grep, Glob and LS in `allowed-tools`. Claude Code now asks before it runs `laconic-check` there, and that edition's README says so. The build fails if a skill would ship any other entry, or if the files other than the icon pass 500 KiB together. The skills on `main` keep their `allowed-tools`.
+- The plugin directory edition ships each `NOTICE` as `NOTICE.txt`, because the directory accepts files by type and `NOTICE` has no extension. The build refuses any file without one except `LICENSE`. Nothing on `main` is renamed.
+- A regression case of the prose skill shows its sample key as `YOUR_API_KEY`. The made-up value there before could be taken for a real key.
 
 ## [plugin 0.6.0] - 2026-12-27
 

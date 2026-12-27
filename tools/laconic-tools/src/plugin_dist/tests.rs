@@ -13,7 +13,7 @@ fn plugin(extra: &[(&str, &str)]) -> Files {
         (MANIFEST, "{\"name\": \"laconic\"}\n"),
         ("README.md", "See [the skill](skills/laconic/SKILL.md).\n"),
         ("LICENSE", "licence\n"),
-        ("NOTICE", "notice\n"),
+        (NOTICE_TEXT, "notice\n"),
         ("skills/laconic/SKILL.md", "---\nname: laconic\n---\n"),
         ("skills/laconic/LICENSE", "licence\n"),
         ("skills/laconic/references/a.yaml", "a: 1\n"),
@@ -59,9 +59,11 @@ fn the_repository_builds_a_skills_only_plugin() {
         ICON,
         "README.md",
         "LICENSE",
-        "NOTICE",
+        "NOTICE.txt",
         "skills/laconic/SKILL.md",
+        "skills/laconic/NOTICE.txt",
         "skills/laconic-prose/SKILL.md",
+        "skills/laconic-prose/NOTICE.txt",
     ] {
         assert!(out.join(path).is_file(), "{path}");
     }
@@ -83,8 +85,19 @@ fn the_repository_builds_a_skills_only_plugin() {
         let command = format!("`/{PLUGIN_NAME}:{skill}`");
         assert!(read("README.md").contains(&command), "{command}");
     }
+    let shipped = committed(&crate::root()).unwrap();
+    for path in shipped.keys() {
+        let name = path.rsplit('/').next().unwrap();
+        assert!(name.contains('.') || name == LICENCE, "{path}");
+        if path.ends_with(".md") {
+            let text = read(path);
+            let short = text.matches(NOTICE).count() - text.matches(NOTICE_TEXT).count();
+            assert_eq!(short, 0, "{path} names NOTICE without its extension");
+        }
+    }
+    assert!(read("skills/laconic-prose/SKILL.md").contains("[NOTICE.txt](NOTICE.txt)"));
     // `main`'s plugin name and its commands do not work in this edition.
-    for (path, bytes) in committed(&crate::root()).unwrap() {
+    for (path, bytes) in shipped {
         let text = String::from_utf8_lossy(&bytes);
         for old in ["/laconic:", "laconic@laconic"] {
             assert!(!text.contains(old), "{path} has {old}");
@@ -131,6 +144,8 @@ fn disallowed_file_types_are_refused() {
         "skills/laconic/agents/gemini.toml",
         "skills/laconic/icon.png",
         "skills/laconic/bin/tool",
+        "skills/laconic/NOTICE",
+        "skills/laconic/references/LICENCE",
     ] {
         assert!(refused(path, "x\n").contains("not Markdown"), "{path}");
     }
@@ -355,6 +370,11 @@ fn the_manifest_ships_only_descriptive_keys() {
 fn other_hosts_metadata_and_loose_files_are_left_out() {
     assert_eq!(shipped_path("skills/laconic/agents/gemini.toml"), None);
     assert_eq!(shipped_path("skills/plugin.json"), None);
+    assert_eq!(
+        shipped_path("skills/laconic/NOTICE").as_deref(),
+        Some("skills/laconic/NOTICE.txt")
+    );
+    assert_eq!(shipped_path("NOTICE").as_deref(), Some("NOTICE.txt"));
     assert_eq!(
         shipped_path("skills/laconic/SKILL.md").as_deref(),
         Some("skills/laconic/SKILL.md")

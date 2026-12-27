@@ -233,11 +233,52 @@ fn release_installers_have_distinct_concurrency_groups() {
 }
 
 #[test]
-fn npm_publishing_waits_for_its_environment() {
+fn npm_release_requires_its_environment_and_installer_provenance() {
     let workflow = read(&root().join(".github/workflows/laconic-check-release.yml"));
     let (_, job) = workflow.split_once("\n  npm:\n").unwrap();
     let settings = job.split("\n    steps:\n").next().unwrap();
     assert!(settings.lines().any(|line| line == "    environment: npm"));
+    let (_, provenance) = workflow.split_once("subject-path: |").unwrap();
+    let (subjects, _) = provenance.split_once("\n      - ").unwrap();
+    assert!(subjects.lines().any(|line| line.trim() == "dist/*.tgz"));
+}
+
+#[cfg(unix)]
+#[test]
+fn npm_release_requires_a_successful_registry_lookup() {
+    let workflow = read(&root().join(".github/workflows/laconic-check-release.yml"));
+    let (_, step) = workflow
+        .split_once("- name: Publish the installer to npm")
+        .unwrap();
+    let (_, script) = step.split_once("run: |\n").unwrap();
+    // No network or registry access. Only Bash builtins and these stubs are available.
+    let stubs = r#"curl() { echo "$response"; }
+npm() { echo "called $1"; }
+"#;
+    for (response, code, publish) in [
+        ("200", 0, true),
+        ("404", 0, false),
+        ("302", 1, false),
+        ("403", 1, false),
+        ("429", 1, false),
+        ("500", 1, false),
+    ] {
+        let result = run(
+            Command::new("/bin/bash")
+                .env_clear()
+                .env("PATH", "/nonexistent")
+                .env("GITHUB_REF_NAME", "laconic-check-v1.0.0")
+                .env("response", response),
+            Some(&format!("{stubs}{script}")),
+            None,
+        );
+        assert_eq!(result.code, Some(code), "{response}: {}", result.err());
+        assert_eq!(
+            result.out().contains("called publish"),
+            publish,
+            "{response}"
+        );
+    }
 }
 
 #[test]

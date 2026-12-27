@@ -231,11 +231,22 @@ fn front_matter(text: &str) -> &str {
         .map_or("", |(matter, _)| matter)
 }
 
-// Both removal and validation must reach the same end of a block list.
-fn tool_line(line: &str) -> bool {
-    line.trim().is_empty()
-        || line.starts_with([' ', '\t', '#'])
-        || (line.starts_with('-') && !line.starts_with("---"))
+fn indent(line: &str) -> usize {
+    line.len() - line.trim_start().len()
+}
+
+// A list can start at the key's own indentation. Stop at the next field.
+fn tool_line(line: &str, level: usize) -> bool {
+    let depth = indent(line);
+    let item = &line[depth..];
+    if item.is_empty() || item.starts_with('#') || depth > level {
+        return true;
+    }
+    // Catch malformed entries such as "-Write" without swallowing a "-key:" field.
+    depth == level
+        && item.starts_with('-')
+        && !item.starts_with("---")
+        && (item.starts_with("- ") || !item.contains(':'))
 }
 
 /// A skill's text with only `DIRECTORY_TOOLS` left in a front matter list of
@@ -249,18 +260,26 @@ fn directory_skill(text: &str) -> String {
         return text.to_owned();
     };
     let (matter, body) = text.split_at(end + 1);
-    let mut out = String::new();
+    // A key in a nested mapping or a multiline description is not a permission.
+    let level = matter
+        .lines()
+        .skip(1)
+        .find(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'))
+        .map_or(0, indent);
+    let mut out = String::with_capacity(text.len());
     let mut lines = matter.split_inclusive('\n').peekable();
     while let Some(line) = lines.next() {
-        if !line.trim_end().strip_suffix(':').is_some_and(|key| {
-            let key = key.trim().trim_matches(['"', '\'']);
-            TOOL_KEYS.iter().any(|name| name.eq_ignore_ascii_case(key))
-        }) {
+        if indent(line) != level
+            || !line.trim_end().strip_suffix(':').is_some_and(|key| {
+                let key = key.trim().trim_matches(['"', '\'']);
+                TOOL_KEYS.iter().any(|name| name.eq_ignore_ascii_case(key))
+            })
+        {
             out.push_str(line);
             continue;
         }
         let mut kept = String::new();
-        while let Some(item) = lines.next_if(|item| tool_line(item)) {
+        while let Some(item) = lines.next_if(|item| tool_line(item, level)) {
             let trimmed = item.trim_start();
             if trimmed.starts_with('#') {
                 out.push_str(item);
@@ -288,18 +307,20 @@ fn refused_tool(text: &str) -> Option<&str> {
     TOOL_KEYS
         .iter()
         .flat_map(|key| lower.match_indices(*key))
-        .map(|(i, key)| &text[i + key.len()..])
-        .filter_map(|rest| {
-            rest.trim_start_matches(['"', '\''])
+        .filter_map(|(i, key)| {
+            let value = text[i + key.len()..]
+                .trim_start_matches(['"', '\''])
                 .trim_start()
-                .strip_prefix(':')
+                .strip_prefix(':')?;
+            let prefix = text[..i].rsplit('\n').next().unwrap_or_default();
+            Some((value, indent(prefix)))
         })
-        .flat_map(|value| {
+        .flat_map(|(value, level)| {
             let mut lines = value.lines();
             let first = lines.next();
             first
                 .into_iter()
-                .chain(lines.take_while(|line| tool_line(line)))
+                .chain(lines.take_while(move |line| tool_line(line, level)))
         })
         .flat_map(|line| line.split(|c: char| c.is_whitespace() || c == ','))
         .find(|word| !["", "-"].contains(word) && !DIRECTORY_TOOLS.contains(word))

@@ -244,6 +244,10 @@ fn only_the_tools_the_directory_accepts_stay_pre_approved() {
             "",
         ),
         ("allowedTools:\n- Write\n", ""),
+        (
+            "allowed-tools:\n- Bash(git:*)\n-note: kept\n",
+            "-note: kept\n",
+        ),
         ("allowed-tools:\n  - Write\n\n  - Edit\n", ""),
         ("ALLOWED-TOOLS:\n  - Bash\n", ""),
         ("allowedTools:\n- Bash\n# note\n- Edit\n", "# note\n"),
@@ -267,9 +271,26 @@ fn only_the_tools_the_directory_accepts_stay_pre_approved() {
     assert_eq!(directory_skill(last), "---\nname: x\n---\nBody\n");
     for plain in [
         "allowed-tools:\n  - Bash\n",
+        "---\nname: x\nallowed-tools:\n  - Bash\n",
         "Text\nallowed-tools:\n  - Bash\n---\nMore text\n",
     ] {
         assert_eq!(directory_skill(plain), plain, "no front matter");
+    }
+}
+
+#[test]
+fn tool_lists_leave_descriptions_and_sibling_fields_unchanged() {
+    let prose = "---\ndescription: |\n  AllowedTools:\n  This is an example.\nname: demo\n---\n";
+    let indented = "---\n# note\n\n  'allowedTools':\n    - Read\n    - Bash\n  name: demo\n---\n";
+    let nested =
+        "---\nname: x\nmetadata:\n  allowed-tools:\n    - Read\n  description: sample\n---\n";
+    let safe = indented.replace("    - Bash\n", "");
+    for (text, wanted) in [(prose, prose), (indented, safe.as_str()), (nested, nested)] {
+        for end in ["\n", "\r\n"] {
+            let output = directory_skill(&text.replace('\n', end));
+            assert_eq!(output, wanted.replace('\n', end));
+            assert_eq!(refused_tool(&output), None);
+        }
     }
 }
 
@@ -290,6 +311,10 @@ fn a_tool_the_directory_refuses_fails_the_build() {
             "mcp__laconic-check__lint",
         ),
         ("allowed-tools:\n- Edit", "Edit"),
+        (
+            "  \"Allowed-Tools\":\n  - Read\n  - Edit\n  name: x",
+            "Edit",
+        ),
         ("allowed-tools:\n-Write", "-Write"),
         ("allowed-tools:\n\n# note\n  - Read", "#"),
         ("allowed-tools:\n\tWebFetch", "WebFetch"),

@@ -41,7 +41,7 @@ Install the laconic skill/plugin from https://github.com/yungSNAT/laconic, follo
 
 O sigue las [instrucciones de instalación](INSTALL.md) para tu agente. Para Claude Code, elige 1 sola edición.
 
-La edición del directorio de plugins de Claude solo incluye las 2 skills, sin los hooks del plugin completo `laconic@laconic`.
+La edición del directorio de plugins de Claude solo incluye las 2 skills y no tiene los hooks del plugin completo `laconic@laconic`, así que escribe `/laconic-prose:laconic` para activar Laconic durante la sesión.
 
 **Directorio de plugins de Claude**
 
@@ -65,7 +65,7 @@ npx skills add yungSNAT/laconic --global --agent "*" --yes
 <a id="use"></a>
 ## Uso
 
-Reinicia el agente. Para activar Laconic durante la sesión, escribe `/laconic-prose:laconic` si usas la edición del directorio o `/laconic` en los demás casos. Di 'stop laconic' para desactivarlo.
+Reinicia el agente. Si instalaste Laconic fuera del directorio, escribe `/laconic`. Sigue activo durante la sesión hasta que digas 'stop laconic'.
 
 <a id="what-changes"></a>
 ## Qué cambia

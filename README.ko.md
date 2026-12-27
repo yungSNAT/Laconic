@@ -41,7 +41,7 @@ Install the laconic skill/plugin from https://github.com/yungSNAT/laconic, follo
 
 또는 사용하는 에이전트의 [설치 안내](INSTALL.md)를 따르세요. Claude Code에서는 다음 중 1가지만 선택하세요.
 
-Claude 플러그인 디렉터리 버전에는 스킬 2개만 있고 전체 버전인 `laconic@laconic`에 포함된 훅은 없습니다.
+Claude 플러그인 디렉터리 버전에는 스킬 2개만 있고 전체 버전인 `laconic@laconic`의 훅은 없으므로 이번 세션에서 Laconic을 켜려면 `/laconic-prose:laconic`을 입력하세요.
 
 **Claude 플러그인 디렉터리 버전**
 
@@ -65,7 +65,7 @@ npx skills add yungSNAT/laconic --global --agent "*" --yes
 <a id="use"></a>
 ## 사용
 
-에이전트를 다시 시작하세요. 이번 세션에서 Laconic을 켜려면 디렉터리 버전에서는 `/laconic-prose:laconic`을, 그 외에는 `/laconic`을 입력하세요. 'stop laconic'이라고 말하면 꺼집니다.
+에이전트를 다시 시작하세요. 디렉터리에서 설치하지 않았다면 `/laconic`을 입력하세요. 'stop laconic'이라고 말할 때까지 세션 동안 켜져 있습니다.
 
 <a id="what-changes"></a>
 ## 달라지는 점

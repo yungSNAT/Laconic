@@ -41,7 +41,7 @@ Install the laconic skill/plugin from https://github.com/yungSNAT/laconic, follo
 
 または、使っているエージェントの[インストール手順](INSTALL.md)に従ってください。Claude Code では次のどちらか 1 つを選んでください。
 
-Claude プラグインディレクトリ版には 2 つのスキルだけが含まれ、完全版 `laconic@laconic` にあるフックはありません。
+Claude プラグインディレクトリ版には 2 つのスキルだけが含まれ、完全版 `laconic@laconic` のフックはないため、セッション中に Laconic を有効にするには `/laconic-prose:laconic` と入力します。
 
 **Claude プラグインディレクトリ版**
 
@@ -65,7 +65,7 @@ npx skills add yungSNAT/laconic --global --agent "*" --yes
 <a id="use"></a>
 ## 使い方
 
-エージェントを再起動します。セッション中に Laconic を有効にするには、ディレクトリ版では `/laconic-prose:laconic`、それ以外では `/laconic` と入力します。'stop laconic' と入力すると無効になります。
+エージェントを再起動します。ディレクトリ版以外では `/laconic` と入力します。'stop laconic' と言うまで、そのセッションの間有効です。
 
 <a id="what-changes"></a>
 ## 何が変わるか

@@ -245,6 +245,22 @@ fn only_the_tools_the_directory_accepts_stay_pre_approved() {
         ),
         ("allowedTools:\n- Write\n", ""),
         (
+            "allowed-tools:\n- Bash(git:*)\n-note: kept\n",
+            "-note: kept\n",
+        ),
+        (
+            "allowed-tools:\n-\tBash(git:*)\n-\tRead\n",
+            "allowed-tools:\n-\tRead\n",
+        ),
+        ("allowed-tools:\n  - Write\n\n  - Edit\n", ""),
+        ("ALLOWED-TOOLS:\n  - Bash\n", ""),
+        ("allowedTools:\n- Bash\n# note\n- Edit\n", "# note\n"),
+        ("'AllowedTools' :\n  - Bash\n  \n  - Edit\n", ""),
+        (
+            "aLLoWeD-tOOls:\n  - Read\n\n  - Bash\n  - Grep\n",
+            "aLLoWeD-tOOls:\n  - Read\n  - Grep\n",
+        ),
+        (
             "allowed-tools:\n  - Read\n  - Bash(ls)\n  - Grep\n",
             "allowed-tools:\n  - Read\n  - Grep\n",
         ),
@@ -257,8 +273,196 @@ fn only_the_tools_the_directory_accepts_stay_pre_approved() {
     }
     let last = "---\nname: x\nallowed-tools:\n  - Bash\n---\nBody\n";
     assert_eq!(directory_skill(last), "---\nname: x\n---\nBody\n");
-    let plain = "allowed-tools:\n  - Bash\n";
-    assert_eq!(directory_skill(plain), plain, "no front matter");
+    for plain in [
+        "allowed-tools:\n  - Bash\n",
+        "---\nname: x\nallowed-tools:\n  - Bash\n",
+        "Text\nallowed-tools:\n  - Bash\n---\nMore text\n",
+    ] {
+        assert_eq!(directory_skill(plain), plain, "no front matter");
+    }
+}
+
+#[test]
+fn tool_lists_leave_descriptions_and_sibling_fields_unchanged() {
+    let prose = "---\ndescription: |\n  AllowedTools:\n  This is an example.\n  AllowedTools: Write\nname: demo\n---\n";
+    let indented = "---\n# note\n\n  'allowedTools':\n    - Read\n    - Bash\n  name: demo\n---\n";
+    let nested =
+        "---\nname: x\nmetadata:\n  allowed-tools:\n    - Write\n  description: sample\n---\n";
+    let safe = indented.replace("    - Bash\n", "");
+    for (text, wanted) in [(prose, prose), (indented, safe.as_str()), (nested, nested)] {
+        for end in ["\n", "\r\n"] {
+            let output = directory_skill(&text.replace('\n', end));
+            assert_eq!(output, wanted.replace('\n', end));
+            assert_eq!(refused_tool(&output), None);
+        }
+    }
+}
+
+#[test]
+fn only_a_complete_permission_key_can_preapprove_tools() {
+    for sibling in [
+        "disallowed-tools: Write",
+        "unrelatedAllowedTools: Write",
+        "'not-allowed-tools': Write",
+        "description: \"allowed-tools: Write\"",
+        "description: 'For example, allowedTools: Edit'",
+        "description: \"Example {allowed-tools: Bash}\"",
+    ] {
+        for end in ["\n", "\r\n"] {
+            let text = format!("---\n{sibling}\n'AllowedTools':\n  - Read\n  - Edit\n---\n");
+            let input = text.replace('\n', end);
+            assert_eq!(refused_tool(&input), Some("Edit"), "{sibling}");
+            let safe = directory_skill(&input);
+            assert_eq!(safe, text.replace("  - Edit\n", "").replace('\n', end));
+            assert_eq!(refused_tool(&safe), None, "{sibling}");
+        }
+    }
+}
+
+#[test]
+fn tool_comments_cannot_extend_a_multiline_description() {
+    for (tools, kept) in [
+        ("  - Edit\n", ""),
+        ("  - Read\n  - Edit\n", "allowed-tools:\n  - Read\n"),
+    ] {
+        let description = "---\ndescription: |\n  Example\n";
+        for end in ["\n", "\r\n"] {
+            let input = format!("{description}allowed-tools:\n  # note\n{tools}---\n");
+            let safe = directory_skill(&input.replace('\n', end));
+            assert_eq!(
+                safe,
+                format!("{description}# note\n{kept}---\n").replace('\n', end)
+            );
+            assert_eq!(refused_tool(&safe), None);
+        }
+    }
+}
+
+#[test]
+fn tool_examples_in_the_body_are_not_declarations() {
+    for end in ["\n", "\r\n"] {
+        let text = "---\nname: x\n---\nAllowedTools: Write\n".replace('\n', end);
+        assert_eq!(directory_skill(&text), text);
+        assert_eq!(refused_tool(&text), None);
+        let field = "---\nname: x\n---extra: field\nAllowedTools: Write\n---\n";
+        assert_eq!(refused_tool(&field.replace('\n', end)), Some("Write"));
+    }
+}
+
+#[test]
+fn filtering_the_last_field_keeps_body_examples_out_of_policy() {
+    for comment in ["", "  # example\n"] {
+        for end in ["\n", "\r\n"] {
+            let input =
+                format!("---\nallowed-tools:\n{comment}  - Write\n---\nAllowedTools: Bash\n");
+            let body = format!("---\n{}---\nAllowedTools: Bash\n", comment.trim_start());
+            let output = directory_skill(&input.replace('\n', end));
+            assert_eq!(output, body.replace('\n', end));
+            assert_eq!(refused_tool(&output), None);
+        }
+    }
+}
+
+#[test]
+fn quoted_tools_and_comments_survive_filtering() {
+    for list in [
+        "allowed-tools:\n  - 'Read'\n  - \"LS\"\n  - Grep # search\n",
+        "allowedTools: # safe tools\n  - Glob\n",
+        "allowed-tools: # AllowedTools: Bash\n  - Read\n",
+        "# allowed-tools: Write\nallowedTools:\n  - LS # example allowed-tools: Bash\n",
+    ] {
+        for end in ["\n", "\r\n"] {
+            let input =
+                format!("---\n{list}  - Write # forbidden\nname: x\n---\n").replace('\n', end);
+            let safe = directory_skill(&input);
+            assert_eq!(
+                safe,
+                format!("---\n{list}name: x\n---\n").replace('\n', end)
+            );
+            assert_eq!(refused_tool(&safe), None);
+        }
+    }
+}
+
+#[test]
+fn tool_lists_reject_misaligned_entries_without_promoting_continuations() {
+    for list in [
+        "- Write\n  - Read",
+        "  - Write\n- Read",
+        "  - Read\n    - Grep",
+        "-\tRead\n  # example\n  -\tLS",
+        "- LS # example allowed-tools: Bash\n  - Write # forbidden",
+        "  - Glob\n\n# example\n- Read",
+    ] {
+        for end in ["\n", "\r\n"] {
+            let text = format!("---\nallowed-tools:\n{list}\nname: x\n---\n").replace('\n', end);
+            let output = directory_skill(&text);
+            assert_eq!(output, text, "{list}");
+            assert!(refused_tool(&output).is_some(), "{list}");
+        }
+    }
+}
+
+#[test]
+fn hashes_in_quoted_tools_are_not_comments() {
+    for entry in [
+        r#""Bash(echo # example)""#,
+        "'Bash(echo # example)' # drop",
+        r#""Bash(echo \"a # b\")" # drop"#,
+        "'Bash(it''s # here)' # drop",
+        "'Bash(echo test: # value)'",
+        "\"Read # more\"",
+    ] {
+        for end in ["\n", "\r\n"] {
+            let text = format!("---\nname: x\nallowed-tools:\n  - {entry}\n  - Read # keep\n---\n");
+            let safe = directory_skill(&text.replace('\n', end));
+            assert_eq!(
+                safe,
+                "---\nname: x\nallowed-tools:\n  - Read # keep\n---\n".replace('\n', end),
+                "{entry}"
+            );
+            assert_eq!(refused_tool(&safe), None);
+        }
+    }
+}
+
+#[test]
+fn unsupported_lists_reach_the_policy_check() {
+    for list in [
+        "  [Read, Bash]",
+        "  - [Read, Bash]",
+        "- Read\n-Bash(git:*)",
+        "- Read\n-Bash(git:*) # note: x",
+        "- Read\n-Bash(echo#x) # note: x",
+        "- Read\n-Write # note: x",
+        "- Read\n---Edit",
+        "  {tool: Bash}",
+        "  - tool: Bash",
+        "  - tool:\tRead",
+        "  - Read:",
+        "  - - Bash",
+        "  - - Read",
+        "  -\t-\tRead",
+        "  - ? Read",
+        "  - # group\n    - Read",
+        "  -\t# group\n    - LS",
+        "  -   \n    - Glob",
+        "- # group\n  - Grep",
+        "  -\n    - Read",
+        "  - # group\n    - Write",
+        "  - &group\n    - Read",
+        "  - !group\n    - Glob",
+        "  - 'key': Read",
+        "  - 'Read' trailing",
+        "  - \"Bash(echo # missing quote)",
+    ] {
+        for end in ["\n", "\r\n"] {
+            let input = format!("---\nallowed-tools:\n{list}\nname: x\n---\n").replace('\n', end);
+            let output = directory_skill(&input);
+            assert_eq!(output, input, "{list}");
+            assert!(refused_tool(&output).is_some(), "{list}");
+        }
+    }
 }
 
 #[test]
@@ -269,16 +473,31 @@ fn a_tool_the_directory_refuses_fails_the_build() {
             "Bash(laconic-check",
         ),
         ("allowedTools: Read, Write", "Write"),
+        ("ALLOWED-TOOLS: Write", "Write"),
+        ("'AllowedTools' :\n  - Read\n\n  - Edit", "Edit"),
+        ("Å: {aLlOwEdToOlS: Bash}", "Bash}"),
+        ("allowed-tools: Read\nALLOWED-TOOLS: Task", "Task"),
         (
             "allowed-tools:\n  - Read\n  - mcp__laconic-check__lint",
             "mcp__laconic-check__lint",
         ),
         ("allowed-tools:\n- Edit", "Edit"),
+        ("allowed-tools:\n-\tBash(git:*)", "Bash(git:*)"),
+        (
+            "  \"Allowed-Tools\":\n  - Read\n  - Edit\n  name: x",
+            "Edit",
+        ),
+        ("allowed-tools:\n-Write", "-Write"),
+        ("allowed-tools:\n- Read\n-Bash(git:*)", "-Bash(git:*)"),
+        ("allowed-tools:\n-Write # note: x", "-Write"),
+        ("allowed-tools:\n---Edit", "---Edit"),
         ("allowed-tools:\n\n# note\n  - Read", "#"),
         ("allowed-tools:\n\tWebFetch", "WebFetch"),
         ("'allowed-tools' : Task", "Task"),
         ("\"allowedTools\": [Read]", "[Read]"),
         ("metadata: {allowed-tools: Read}", "Read}"),
+        ("{note: 'part # one', allowedTools: Write}", "Write}"),
+        ("{\n  allowed-tools: Write\n}", "Write"),
         ("allowed-tools: Read\nallowedTools: Bash", "Bash"),
     ] {
         for end in ["\n", "\r\n"] {
@@ -290,6 +509,8 @@ fn a_tool_the_directory_refuses_fails_the_build() {
     for fine in [
         "---\nallowed-tools: Read, Grep Glob,LS\nname: Write\n---\n",
         "---\nallowed-tools:\n  - Read\n  - LS\n---\nWrite\n",
+        "---\nallowed-tools:\n- Read\n-note: kept\n---\n",
+        "---\nallowed-tools:\n- Read\n-note:\n  example: Write\n---\n",
         "Set allowed-tools with care: Write is refused.\n",
     ] {
         assert!(

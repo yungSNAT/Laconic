@@ -2,7 +2,9 @@
 
 <!-- What changed, why it is needed and the observable behaviour before and after. -->
 
-## Authorship and provenance (select exactly one)
+## Authorship and provenance (outside contributors: select exactly one)
+
+<!-- Only outside contributors complete this section. The maintainer deletes it. -->
 
 - [ ] **Human-authored:** substantive implementation and text were produced by a human.
 - [ ] **Autonomous agent-authored:** an agent planned and produced most of the substantive change.

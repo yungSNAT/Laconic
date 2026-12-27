@@ -1,11 +1,11 @@
 // Copyright 2026 Ryan Duguid
 // SPDX-License-Identifier: Apache-2.0
 
-//! `laconic-tools web-page <wasm> <out>`: builds the browser checker, one HTML file with no
-//! other files to fetch. It puts the WebAssembly build of `tools/laconic-web` into the page
+//! `laconic-tools web-page <wasm> <out>`: builds the browser checker, one HTML file that checks
+//! text with no other file. It puts the WebAssembly build of `tools/laconic-web` into the page
 //! `web/index.html` as base64 and writes the hashes of its one script and one style into the
-//! page's content security policy, which allows nothing else but images in the page itself:
-//! no request leaves it.
+//! page's content security policy, which allows nothing else but images in the page itself and
+//! the manifest, icons and service worker beside it in `web/`, which make it installable.
 
 use std::fs;
 use std::path::Path;

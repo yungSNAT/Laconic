@@ -120,18 +120,30 @@ new conversation. To keep the imported copy for later, choose **Disable** instea
 
 ### Install
 
+Choose 1 edition. The Claude plugin directory edition has only the 2 skills and lacks the full `laconic@laconic` plugin's hooks, so type `/laconic-prose:laconic` to turn it on for the session.
+
+**Claude plugin directory**
+
+```bash
+claude plugin install laconic-prose@anthropic-plugin-directory
+```
+
+**Full plugin**
+
 ```bash
 claude plugin marketplace add yungSNAT/laconic
 claude plugin install laconic@laconic
 ```
 
-Type `/laconic`.
+Type `/laconic` to turn on Laconic for the session.
 
 ### Verify
 
 ```bash
 claude plugin list
 ```
+
+The update, uninstall and always-on instructions below apply to the full plugin.
 
 ### Update
 
@@ -1140,6 +1152,8 @@ scoop install https://github.com/yungSNAT/Laconic/releases/latest/download/lacon
 cargo install --locked --git https://github.com/yungSNAT/Laconic laconic-check
 ```
 
+With Node.js 22 or later, run `npm install -g @yungsnat/laconic-check`. The first run downloads the binary for your platform.
+
 To give an agent its `lint` and `preserve` tools over MCP, add the server once in your host:
 
 ```bash
@@ -1149,7 +1163,7 @@ gemini mcp add --scope user laconic-check laconic-check mcp       # Gemini CLI
 opencode mcp add laconic-check -- laconic-check mcp               # OpenCode 2
 ```
 
-Other hosts that start local MCP servers take the command `laconic-check` with the argument `mcp`. [README.md](README.md#checker) describes both checks, and [docs/brief-factcheck.md](docs/brief-factcheck.md) measures how often `preserve` and `diff` catch a changed fact in 40 fabricated accounting briefs and how often they flag a paraphrase.
+Other hosts that start local MCP servers take the command `laconic-check` with the argument `mcp`. [docs/checker.md](docs/checker.md) describes both checks, and [docs/brief-factcheck.md](docs/brief-factcheck.md) measures how often `preserve` and `diff` catch a changed fact in 40 fabricated accounting briefs and how often they flag a paraphrase.
 
 To lint Markdown files and commit messages before each commit, put `laconic-check` on the PATH, add its hooks to `.pre-commit-config.yaml` with a commit of this repository as `rev`, then run `pre-commit install --hook-type pre-commit --hook-type commit-msg`:
 
@@ -1169,7 +1183,7 @@ To lint pull requests in GitHub Actions, add the composite Action after the chec
 - uses: yungSNAT/Laconic@<commit>
 ```
 
-The `tests` workflow runs both hooks on every pull request, and the `laconic-check action` workflow runs the Action on Linux, Windows and macOS. [README.md](README.md#checker) lists the Action's inputs and the `lint` options either gate accepts.
+The `tests` workflow runs both hooks on every pull request, and the `laconic-check action` workflow runs the Action on Linux, Windows and macOS. [docs/checker.md](docs/checker.md) lists the Action's inputs and the `lint` options either gate accepts.
 
 ## How activation works
 

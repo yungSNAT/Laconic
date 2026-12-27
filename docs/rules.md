@@ -12,7 +12,7 @@ To report a finding that should not have been flagged, use the [false-positive f
 
 In the Style Manual page column, direct means the cited section states the rule, and derived means the rule is house style with the section as background.
 
-         | Rule | Fails `lint` | Style Manual page | Human prose, per 1,000 words | Outside articles flagged |
+| Rule | Fails `lint` | Style Manual page | Human prose, per 1,000 words | Outside articles flagged |
 | --- | --- | --- | --- | --- |
 | [`us-spelling`](#us-spelling) | yes | direct: [Spelling: Dictionaries describe language usages](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/spelling); [Percentages: Use the correct form of the noun (percentage)](https://www.stylemanual.gov.au/grammar-punctuation-and-conventions/numbers-and-measurements/percentages) | 0.12 | 71 of 75 |
 | [`word-choice`](#word-choice) | yes | No Style Manual basis | 1.45 | 44 of 75 |

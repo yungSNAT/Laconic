@@ -3,3 +3,6 @@
 
 # The fact-survival summary fixture is compared byte for byte with what the tool prints.
 tools/laconic-evals/src/**/*.json text eol=lf
+
+# npm packs these files as they are, and a CRLF shebang does not run on Linux or macOS.
+tools/laconic-check/npm/** text eol=lf

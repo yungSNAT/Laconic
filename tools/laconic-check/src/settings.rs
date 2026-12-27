@@ -167,7 +167,7 @@ impl Settings {
                     } else {
                         let decoded = protect::decode_value(clean).map_err(at)?;
                         let phrase = protect::normalise_phrase_text(&decoded).map_err(at)?;
-                        settings.push_protect(phrase);
+                        settings.protect.push(phrase);
                     }
                 }
                 Section::Top => {
@@ -287,10 +287,6 @@ impl Settings {
             Some(profile) => !profile.disables(id),
             None => !id.rule().opt_in,
         }
-    }
-
-    fn push_protect(&mut self, phrase: String) {
-        self.protect.push(phrase);
     }
 
     /// Effective advisory flag for `rule`, after any active register profile.
@@ -444,7 +440,8 @@ fn apply_list_key(
         }
         ListTarget::Protect => {
             for decoded in items {
-                settings.push_protect(protect::normalise_phrase_text(&decoded)?);
+                let phrase = protect::normalise_phrase_text(&decoded)?;
+                settings.protect.push(phrase);
             }
         }
     }

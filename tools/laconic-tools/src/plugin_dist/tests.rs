@@ -4,6 +4,7 @@
 //! Tests of the plugin directory build.
 
 use super::icon::tests::png;
+use super::wording::rows;
 use super::*;
 use crate::pi_check::TempDir;
 
@@ -13,7 +14,7 @@ fn plugin(extra: &[(&str, &str)]) -> Files {
         (MANIFEST, "{\"name\": \"laconic\"}\n"),
         ("README.md", "See [the skill](skills/laconic/SKILL.md).\n"),
         ("LICENSE", "licence\n"),
-        ("NOTICE", "notice\n"),
+        (NOTICE_TEXT, "notice\n"),
         ("skills/laconic/SKILL.md", "---\nname: laconic\n---\n"),
         ("skills/laconic/LICENSE", "licence\n"),
         ("skills/laconic/references/a.yaml", "a: 1\n"),
@@ -59,9 +60,11 @@ fn the_repository_builds_a_skills_only_plugin() {
         ICON,
         "README.md",
         "LICENSE",
-        "NOTICE",
+        "NOTICE.txt",
         "skills/laconic/SKILL.md",
+        "skills/laconic/NOTICE.txt",
         "skills/laconic-prose/SKILL.md",
+        "skills/laconic-prose/NOTICE.txt",
     ] {
         assert!(out.join(path).is_file(), "{path}");
     }
@@ -69,10 +72,100 @@ fn the_repository_builds_a_skills_only_plugin() {
         fs::read(out.join(ICON)).unwrap(),
         fs::read(crate::root().join(ICON)).unwrap()
     );
-    for path in ["hooks", "tools", ".cursor", "skills/laconic/agents"] {
+    for path in [
+        "hooks",
+        "tools",
+        ".cursor",
+        "skills/laconic/agents",
+        AUTHOR_CASES,
+    ] {
         assert!(!out.join(path).exists(), "{path}");
     }
     let json = |path: &Path| -> Value { serde_json::from_slice(&fs::read(path).unwrap()).unwrap() };
+    let read = |path: &str| fs::read_to_string(out.join(path)).unwrap();
+    let main = fs::read_to_string(crate::root().join("skills/laconic/SKILL.md")).unwrap();
+    assert!(main.contains("allowed-tools:"), "main keeps its tools");
+    for skill in ["laconic", "laconic-prose"] {
+        let text = read(&format!("skills/{skill}/SKILL.md"));
+        assert!(!text.contains("allowed-tools"), "{skill}");
+        assert!(text.contains("\nlicense: Apache-2.0 AND MIT\n"), "{skill}");
+        let command = format!("`/{PLUGIN_NAME}:{skill}`");
+        assert!(read("README.md").contains(&command), "{command}");
+    }
+    // The directory's policy asks for 3 working examples and a support channel.
+    let readme = read("README.md");
+    let section = |heading: &str| -> String {
+        let (_, rest) = readme.split_once(heading).expect(heading);
+        rest.split("\n## ").next().unwrap().to_owned()
+    };
+    let examples = section("\n## Examples\n");
+    let prompt = format!("\n/{PLUGIN_NAME}:");
+    assert!(examples.matches(&prompt).count() >= 3, "{examples}");
+    let help = section("\n## Help\n");
+    for link in ["Laconic/issues)", "/SECURITY.md)"] {
+        assert!(help.contains(link), "Help lacks {link}");
+    }
+    let shipped = committed(&crate::root()).unwrap();
+    for path in shipped.keys() {
+        let name = path.rsplit('/').next().unwrap();
+        assert!(name.contains('.') || name == LICENCE, "{path}");
+        if path.ends_with(".md") {
+            let text = read(path);
+            let short = text.matches(NOTICE).count() - text.matches(NOTICE_TEXT).count();
+            assert_eq!(short, 0, "{path} names NOTICE without its extension");
+        }
+    }
+    assert!(read("skills/laconic-prose/SKILL.md").contains("[NOTICE.txt](NOTICE.txt)"));
+    for (path, sentences) in rows(WORDING).unwrap() {
+        let text = read(&path);
+        for (source, directory) in sentences {
+            assert!(text.contains(&directory), "{path} lacks {directory}");
+            assert!(!text.contains(&source), "{path} has {source}");
+        }
+    }
+    // `main`'s plugin name and its commands do not work in this edition.
+    for (path, bytes) in &shipped {
+        let text = String::from_utf8_lossy(bytes);
+        for old in ["/laconic:", "laconic@laconic"] {
+            assert!(!text.contains(old), "{path} has {old}");
+        }
+    }
+    assert_eq!(json(&out.join(MANIFEST))["name"], PLUGIN_NAME);
+    assert_eq!(json(&crate::root().join(MANIFEST))["name"], "laconic");
+    // The build reads Git blobs. A Windows checkout can have different line endings.
+    assert_eq!(fs::read(out.join(LICENCE)).unwrap(), shipped[LICENCE]);
+    for skill in ["laconic", "laconic-prose"] {
+        assert!(!out.join(format!("skills/{skill}/LICENSE")).exists());
+    }
+    fn mit_terms(text: &str) -> &str {
+        text.split_once("MIT License\n\n")
+            .unwrap()
+            .1
+            .split_once("\n\nAustralian Government Style Manual:")
+            .unwrap()
+            .0
+    }
+    for path in [
+        NOTICE_TEXT,
+        "skills/laconic/NOTICE.txt",
+        "skills/laconic-prose/NOTICE.txt",
+    ] {
+        let original = std::str::from_utf8(&shipped[path]).unwrap();
+        assert_eq!(mit_terms(&read(path)), mit_terms(original), "{path}");
+    }
+    for source in [
+        "github.com/ryanduguid",
+        "github.com/yungSNAT/laconic",
+        "github.com/ayghri/i-have-adhd",
+        "github.com/blader/humanizer",
+        "github.com/conorbronsdon/avoid-ai-writing",
+        "github.com/Nanako0129/sepia",
+        "www.stylemanual.gov.au",
+        "law.unimelb.edu.au",
+        "keepachangelog.com/en/1.1.0/",
+    ] {
+        assert!(readme.contains(source), "missing source {source}");
+    }
     let version = json(&out.join(MANIFEST))["version"].clone();
     assert!(version.is_string());
     assert_eq!(
@@ -112,6 +205,8 @@ fn disallowed_file_types_are_refused() {
         "skills/laconic/agents/gemini.toml",
         "skills/laconic/icon.png",
         "skills/laconic/bin/tool",
+        "skills/laconic/NOTICE",
+        "skills/laconic/references/LICENCE",
     ] {
         assert!(refused(path, "x\n").contains("not Markdown"), "{path}");
     }
@@ -141,6 +236,89 @@ fn skills_that_run_commands_are_refused() {
 }
 
 #[test]
+fn only_the_tools_the_directory_accepts_stay_pre_approved() {
+    let skill = |list: &str| format!("---\nname: x\n{list}license: MIT\n---\n- Bash\n");
+    for (list, left) in [
+        (
+            "allowed-tools:\n  - Bash(laconic-check lint --warn -)\n  - mcp__a__b\n",
+            "",
+        ),
+        ("allowedTools:\n- Write\n", ""),
+        (
+            "allowed-tools:\n  - Read\n  - Bash(ls)\n  - Grep\n",
+            "allowed-tools:\n  - Read\n  - Grep\n",
+        ),
+        ("tags:\n  - Bash\n", "tags:\n  - Bash\n"),
+        ("allowed-tools: Bash(ls)\n", "allowed-tools: Bash(ls)\n"),
+    ] {
+        assert_eq!(directory_skill(&skill(list)), skill(left), "{list}");
+        let crlf = |text: &str| skill(text).replace('\n', "\r\n");
+        assert_eq!(directory_skill(&crlf(list)), crlf(left), "{list}");
+    }
+    let last = "---\nname: x\nallowed-tools:\n  - Bash\n---\nBody\n";
+    assert_eq!(directory_skill(last), "---\nname: x\n---\nBody\n");
+    let plain = "allowed-tools:\n  - Bash\n";
+    assert_eq!(directory_skill(plain), plain, "no front matter");
+}
+
+#[test]
+fn a_tool_the_directory_refuses_fails_the_build() {
+    for (list, tool) in [
+        (
+            "allowed-tools: Bash(laconic-check lint --warn -)",
+            "Bash(laconic-check",
+        ),
+        ("allowedTools: Read, Write", "Write"),
+        (
+            "allowed-tools:\n  - Read\n  - mcp__laconic-check__lint",
+            "mcp__laconic-check__lint",
+        ),
+        ("allowed-tools:\n- Edit", "Edit"),
+        ("allowed-tools:\n\n# note\n  - Read", "#"),
+        ("allowed-tools:\n\tWebFetch", "WebFetch"),
+        ("'allowed-tools' : Task", "Task"),
+        ("\"allowedTools\": [Read]", "[Read]"),
+        ("metadata: {allowed-tools: Read}", "Read}"),
+        ("allowed-tools: Read\nallowedTools: Bash", "Bash"),
+    ] {
+        for end in ["\n", "\r\n"] {
+            let text = format!("---\n{list}\n---\n").replace('\n', end);
+            let error = refused("skills/laconic/more.md", &text);
+            assert!(error.contains(&format!("pre-approves {tool};")), "{error}");
+        }
+    }
+    for fine in [
+        "---\nallowed-tools: Read, Grep Glob,LS\nname: Write\n---\n",
+        "---\nallowed-tools:\n  - Read\n  - LS\n---\nWrite\n",
+        "Set allowed-tools with care: Write is refused.\n",
+    ] {
+        assert!(
+            check(&plugin(&[("skills/laconic/more.md", fine)])).is_ok(),
+            "{fine}"
+        );
+    }
+}
+
+#[test]
+fn text_over_the_directory_total_is_refused() {
+    let used: usize = plugin(&[])
+        .iter()
+        .filter(|(path, _)| *path != ICON)
+        .map(|(_, bytes)| bytes.len())
+        .sum();
+    let left = MAX_TEXT_BYTES - used;
+    let (one, two) = ("x".repeat(MAX_BYTES), "x".repeat(left - MAX_BYTES));
+    let extra = [
+        ("skills/laconic/1.md", &*one),
+        ("skills/laconic/2.md", &*two),
+    ];
+    assert!(check(&plugin(&extra)).is_ok());
+    let more = [extra[0], extra[1], ("skills/laconic/3.md", "x")];
+    let error = check(&plugin(&more)).unwrap_err();
+    assert!(error.contains("besides its icon"), "{error}");
+}
+
+#[test]
 fn only_regular_files_from_every_source_are_listed() {
     let record = |mode: &str, path: &str| format!("{mode} blob 0a1b\t{path}\0");
     let sources: String = [
@@ -157,6 +335,19 @@ fn only_regular_files_from_every_source_are_listed() {
     let files = listed(&sources).unwrap();
     assert_eq!(files.len(), SOURCES.len());
     assert_eq!(files["README.md"], "0a1b");
+    let with_copies = sources.clone()
+        + &record("100644", "skills/laconic/LICENSE")
+        + "100644 blob 9876\tskills/extra/LICENSE\0";
+    let shipped = listed(&with_copies).unwrap();
+    assert_eq!(shipped[LICENCE], "0a1b");
+    assert!(!shipped.contains_key("skills/laconic/LICENSE"));
+    assert_eq!(shipped["skills/extra/LICENSE"], "9876");
+    let no_root = sources.replace(&record("100644", LICENCE), "");
+    assert!(
+        listed(&no_root)
+            .unwrap_err()
+            .contains("missing root licence")
+    );
     for mode in ["100755", "120000", "160000"] {
         let listing = sources.clone() + &record(mode, "skills/laconic/x.md");
         assert!(listed(&listing).unwrap_err().contains(mode), "{mode}");
@@ -172,6 +363,130 @@ fn only_regular_files_from_every_source_are_listed() {
 }
 
 #[test]
+fn every_reworded_sentence_must_be_there_once() {
+    let table = rows(WORDING).unwrap();
+    let mut sources = Files::new();
+    for (path, sentences) in &table {
+        let text: String = sentences
+            .iter()
+            .map(|(from, _)| format!("{from}\n"))
+            .collect();
+        sources.insert(path.clone(), text.into_bytes());
+    }
+    let mut files = sources.clone();
+    reword(&mut files, WORDING).unwrap();
+    for (path, sentences) in &table {
+        let text = std::str::from_utf8(&files[path]).unwrap();
+        for (source, directory) in sentences {
+            assert!(text.contains(directory), "{path}: {text}");
+            for (copies, change) in [(0, ""), (2, &*source.repeat(2))] {
+                let was = String::from_utf8(sources[path].clone()).unwrap();
+                let mut files = sources.clone();
+                files.insert(path.clone(), was.replace(source, change).into_bytes());
+                let error = reword(&mut files, WORDING).unwrap_err();
+                let count = format!("{path} has {copies} copies");
+                assert!(error.contains(&count), "{error}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_faulty_wording_table_is_refused() {
+    for (table, reason) in [
+        (
+            r#"{"README.md": [], "README.md": []}"#,
+            "wording.json: duplicate path README.md",
+        ),
+        (
+            r#"{"README.md": [], "READ\u004dE.md": []}"#,
+            "wording.json: duplicate path README.md",
+        ),
+        ("{} {}", "wording.json: trailing characters"),
+        ("[]", "expected a map of plugin paths to wording changes"),
+        (r#"{"gone.md": [["a", "b"]]}"#, "names gone.md, which"),
+        (
+            r#"{"README.md": [["a"]]}"#,
+            "wording.json: invalid length 1",
+        ),
+        (r#"{"README.md": [["a", "b", "c"]]}"#, "wording.json: "),
+        (r#"{"README.md": [["a", 1]]}"#, "wording.json: invalid type"),
+        (r#"{"README.md": "a"}"#, "wording.json: invalid type"),
+        ("[", "wording.json: "),
+    ] {
+        let error = reword(&mut plugin(&[]), table).unwrap_err();
+        assert!(error.contains(reason), "{table}: {error}");
+    }
+    // Keep the table sorted by path and consistently formatted.
+    let written = serde_json::to_string_pretty(&rows(WORDING).unwrap()).unwrap() + "\n";
+    assert_eq!(written, WORDING.replace("\r\n", "\n"));
+}
+
+#[test]
+fn text_the_policy_check_matches_is_refused() {
+    for (text, word) in [
+        ("Run `laconic-check lint -`.", "laconic-check"),
+        ("Use mcp__Laconic-Check__lint.", "laconic-check"),
+        ("Exempt it in `.laconic-check`.", "laconic-check"),
+        ("Call laconic_check.", "laconic_check"),
+        ("Exempt it in `laconic.toml`.", "laconic.toml"),
+        ("Install the full plugin.", "install"),
+        ("See INSTALL.md.", "install"),
+        ("Nothing is installed.", "install"),
+        ("Keep the download link.", "download"),
+        (
+            "Run `claude plugin marketplace add a/b`.",
+            "marketplace add",
+        ),
+        ("Run `git clone a/b`.", "git clone"),
+        ("Edit CLAUDE.md first.", "claude.md"),
+        ("Add it to `.mcp.json`.", ".mcp.json"),
+        ("A SessionStart hook.", "sessionstart"),
+        ("Run `npx skills add a/b`.", "npx"),
+        ("List `npm test`.", "npm"),
+        ("The plugin has no MCP server.", "mcp"),
+        ("The harness runs `pytest -k rounding`.", "pytest"),
+        ("Keep `--dry-run` as it is.", "--dry-run"),
+        ("Set `$TOKEN` first.", "$TOKEN"),
+        ("Pass ${user_config.name} on.", "${user_config.name}"),
+        ("Write `&ndash;` for it.", "&ndash;"),
+        ("Run `$(date)`.", "$(date)"),
+        ("Read `window.top` first.", "window.top"),
+        ("Read `document.title` first.", "document.title"),
+        (
+            "See [x](https://example.com/a b).",
+            "](https://example.com/a",
+        ),
+        (
+            "See [x](<https://example.com>).",
+            "](<https://example.com>).",
+        ),
+        ("See [x][y].", "][y]."),
+        ("It&#39;s fine.", "&#39;s"),
+        ("Look it up on stylemanual.gov.au.", "look it up"),
+        ("Look up a rule this page lacks.", "look up a rule"),
+        ("Search stylemanual.gov.au.", "search stylemanual"),
+        ("Check that PDF.", "check that pdf"),
+    ] {
+        for path in ["README.md", "skills/laconic/more.md", "NOTICE.txt"] {
+            let error = refused(path, text);
+            assert!(error.contains(&format!("{path} has {word:?}")), "{error}");
+        }
+    }
+    for word in "npx pnpm yarn pip pip3 pipx uv uvx cargo brew homebrew winget apt docker bun deno \
+        curl wget bash sudo chmod claude.md claude.local.md agents.md gemini.md settings.json \
+        settings.local.json sessionend subagentstop precompact pretooluse posttooluse \
+        userpromptsubmit"
+        .split_whitespace()
+    {
+        let error = refused("README.md", &format!("Uses {word} here."));
+        assert!(error.contains(&format!("has {word:?}")), "{error}");
+    }
+    let fine = "| a | b |\n| --- | :--- |\nIt cost US$1,200 & $45.10; R&D rose. A pipe -- or a uvula. Close the window. Read the document. See [a](#use).\n";
+    assert!(check(&plugin(&[("skills/laconic/more.md", fine)])).is_ok());
+}
+
+#[test]
 fn links_must_stay_in_the_plugin() {
     for link in [
         "[r](../../rules/laconic.md)",
@@ -183,8 +498,81 @@ fn links_must_stay_in_the_plugin() {
             "{link}"
         );
     }
-    let fine = "[u](https://example.com) [a](#use) [s](SKILL.md)\n```\n[f](gone.md)\n```\n";
+    let fine = "[a](#use) [s](SKILL.md)\n```\n[f](gone.md)\n```\n";
     assert!(check(&plugin(&[("skills/laconic/more.md", fine)])).is_ok());
+}
+
+#[test]
+fn directory_addresses_stay_in_the_listing_licence_or_manifest_links() {
+    let allowed = plugin(&[
+        ("README.md", "[Help](https://example.com/help)"),
+        ("LICENSE", "https://example.org/licence"),
+        (
+            MANIFEST,
+            r#"{"author":{"url":"https://example.org"},"homepage":"https://example.org","repository":"https://github.com/a/b"}"#,
+        ),
+    ]);
+    check(&allowed).expect("listing, licence and typed links");
+    for address in [
+        "[source](https://example.org/doc)",
+        "HTTP://EXAMPLE.ORG",
+        "law.unimelb.edu.au",
+        "See www.example.com",
+        "//example.test/path",
+        "See README.md",
+        "See CHANGELOG.md",
+        "See LICENSE",
+        "Use the homepage field.",
+        "See author.url.",
+        "The repository field.",
+        "See the `repository` field.",
+        "Read the **repository**\nfield.",
+    ] {
+        for path in [
+            "skills/a/SKILL.md",
+            "skills/a/LICENSE",
+            NOTICE_TEXT,
+            "skills/a/README.md",
+        ] {
+            let error = refused(path, address);
+            assert!(
+                error.contains("directory link"),
+                "{path} {address}: {error}"
+            );
+        }
+    }
+    for data in [
+        r#"{"description":"https://example.org"}"#,
+        r#"{"author":{"name":"example.org"}}"#,
+        r#"{"keywords":["https:\u002f\u002fexample.org"]}"#,
+        r#"{"homepage":{"note":"https://example.org"}}"#,
+        r#"{"homepage":"https://"}"#,
+        r#"{"repository":"https://example.org and more"}"#,
+        r#"{"author":{"url":"javascript:alert(1)"}}"#,
+    ] {
+        assert!(refused(MANIFEST, data).contains("directory link"), "{data}");
+    }
+    assert!(refused(MANIFEST, "[]").contains("must be an object"));
+    assert!(refused("skills/a/data.json", "{").contains("data.json"));
+    let escaped = r#"{"source":"example\u002eorg"}"#;
+    assert!(refused("skills/a/data.JSON", escaped).contains("directory link"));
+}
+
+#[test]
+fn repeated_json_keys_cannot_conceal_addresses() {
+    for json in [
+        r#"{"description":"https://example.org","description":"OK"}"#,
+        r#"{"nested":[{"url":"example\u002eorg","\u0075rl":"OK"}]}"#,
+    ] {
+        for path in [MANIFEST, "skills/a/data.json"] {
+            assert!(refused(path, json).contains("duplicate"), "{path} {json}");
+        }
+        let error = manifest(json.as_bytes(), "1.2.3").expect_err("duplicate source field");
+        assert!(error.contains("duplicate"), "{error}");
+    }
+    let literal =
+        r#"{"quote":"a \"key\": value","time":"12:34","path":"a\\b","list":[{"a":1},{"a":2}]}"#;
+    check(&plugin(&[("skills/a/data.json", literal)])).expect("distinct keys");
 }
 
 #[test]
@@ -229,12 +617,18 @@ fn the_version_must_be_plain() {
 
 #[test]
 fn the_manifest_ships_only_descriptive_keys() {
+    assert!(
+        manifest(b"[]", "1.2.3")
+            .unwrap_err()
+            .contains("must be an object")
+    );
     let shipped = manifest(
         br#"{"name": "laconic", "author": {"name": "yungSNAT"}}"#,
         "1.2.3",
     )
     .unwrap();
     let shipped: Value = serde_json::from_slice(&shipped).unwrap();
+    assert_eq!(shipped["name"], PLUGIN_NAME);
     assert_eq!(shipped["author"]["name"], "yungSNAT");
     assert_eq!(shipped["version"], "1.2.3");
     for key in ["hooks", "mcpServers", "commands", "skills", "version"] {
@@ -252,6 +646,11 @@ fn the_manifest_ships_only_descriptive_keys() {
 fn other_hosts_metadata_and_loose_files_are_left_out() {
     assert_eq!(shipped_path("skills/laconic/agents/gemini.toml"), None);
     assert_eq!(shipped_path("skills/plugin.json"), None);
+    assert_eq!(
+        shipped_path("skills/laconic/NOTICE").as_deref(),
+        Some("skills/laconic/NOTICE.txt")
+    );
+    assert_eq!(shipped_path("NOTICE").as_deref(), Some("NOTICE.txt"));
     assert_eq!(
         shipped_path("skills/laconic/SKILL.md").as_deref(),
         Some("skills/laconic/SKILL.md")

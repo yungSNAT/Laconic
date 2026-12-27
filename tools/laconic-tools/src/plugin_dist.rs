@@ -339,7 +339,7 @@ fn accept(path: &str, bytes: &[u8]) -> Result<bool, String> {
     }
     if let Some(word) = refused_word(text) {
         return Err(format!(
-            "{path} has {word:?}; the directory edition names no checker and tells nobody to install anything"
+            "{path} has {word:?}; the directory edition names no checker, has no install step and sends nobody to look up a rule"
         ));
     }
     Ok(kind == "md")

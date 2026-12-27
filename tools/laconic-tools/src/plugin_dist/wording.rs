@@ -4,12 +4,12 @@
 //! What the directory edition says differently from `main`. The directory's
 //! policy refuses a skill that sends Claude to other software or to a website
 //! for its rules, or that changes Claude beyond the session, so the build
-//! rewords those sentences of the skills and refuses any that come back.
+//! rewords those sentences of the skills and refuses the phrases in `REFUSED`.
 
 use super::Files;
 
 /// A shipped file, a sentence `main` has in it and the directory's wording.
-pub(super) const WORDING: [(&str, &str, &str); 19] = [
+pub(super) const WORDING: [(&str, &str, &str); 22] = [
     // The corpus this paragraph credits is not in the directory edition.
     (
         "NOTICE.txt",
@@ -84,6 +84,16 @@ Apache-2.0 nor the MIT License applies to that material.
 4. Compare the edited text with the original: every name, number, date, quotation, negation, condition and obligation must survive. Tell the user which findings you kept on purpose and why.",
     ),
     (
+        "skills/laconic-prose/references/github-prose.md",
+        "Read the thread and the maintainer's earlier replies first and match that register.",
+        "When the user supplies the thread or the maintainer's earlier replies, match that register.",
+    ),
+    (
+        "skills/laconic-prose/references/github-prose.md",
+        "such as `src/lib.rs:12`.\n",
+        "such as `src/lib.rs:12`. Keep any disclosure of AI use that the user or repository requires.\n",
+    ),
+    (
         "skills/laconic-prose/references/regression-cases.md",
         "Use these cases when changing the skill; they are not a benchmark of general writing quality.",
         "These cases are for the skill's authors; they are not a benchmark of general writing quality.",
@@ -109,6 +119,11 @@ Apache-2.0 nor the MIT License applies to that material.
         "Where dictionaries disagree, follow the manual's dominant spelling if this page gives it, and otherwise leave the choice to the user. The manual's text of 13 September 2026",
     ),
     (
+        "skills/laconic-prose/references/style-manual-detail.md",
+        "Check that your understanding is current before relying on any list.",
+        "Tell the user when a term may be out of date.",
+    ),
+    (
         "skills/laconic-prose/references/style-manual-rules.md",
         "For a rule neither reference covers, look it up on [stylemanual.gov.au](https://www.stylemanual.gov.au/), whose pages give their evidence and references where they cite any.",
         "When neither reference covers a rule, say so and leave the choice to the user.",
@@ -125,23 +140,30 @@ Apache-2.0 nor the MIT License applies to that material.
     ),
 ];
 
-/// The checker, its MCP tools and settings files, and the ways to install
-/// software, none of which this edition may name. All are in lower case.
-const REFUSED: [&str; 6] = [
+/// The phrases, in lower case, that fail the build when a shipped text file has
+/// one in any case. They name the checker or its settings file, install
+/// software or look a rule up. The same request in other words passes.
+const REFUSED: [&str; 10] = [
     "laconic-check",
     "laconic_check",
     "laconic.toml",
     "install",
     "marketplace add",
     "npx",
+    "look it up",
+    "look up a rule",
+    "search stylemanual",
+    "check that pdf",
 ];
 
-/// The shipped phrases that use 'install' without telling the reader to.
+/// The shipped text that uses 'install' without telling the reader to. Each
+/// runs to the end of its sentence, bracket or table row, so that no
+/// instruction can follow on from it.
 pub(super) const INSTALL_MENTIONS: [&str; 4] = [
-    "nothing is installed",
-    "'## installation' then 'this section explains how to install the tool'",
-    "(dependency install, server start)",
-    "| apply, install, do, start |",
+    "nothing is fetched and nothing is installed.",
+    "('## installation' then 'this section explains how to install the tool').",
+    "(dependency install, server start) rather than repeating `success:` labels.",
+    "| implement | apply, install, do, start |",
 ];
 
 /// Give each file in `WORDING` its directory wording. A sentence that is not

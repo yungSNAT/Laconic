@@ -110,20 +110,6 @@ fn the_repository_builds_a_skills_only_plugin() {
         }
     }
     assert!(read("skills/laconic-prose/SKILL.md").contains("[NOTICE.txt](NOTICE.txt)"));
-    // Nothing shipped sends Claude to the checker or to a website for a rule.
-    for path in shipped.keys().filter(|path| *path != ICON) {
-        let text = read(path).to_lowercase();
-        for old in [
-            "laconic-check",
-            "laconic.toml",
-            "look it up",
-            "look up a rule",
-            "search stylemanual",
-            "check that pdf",
-        ] {
-            assert!(!text.contains(old), "{path} has {old}");
-        }
-    }
     for (path, source, directory) in WORDING {
         let text = read(path);
         assert!(text.contains(directory), "{path} lacks {directory}");
@@ -351,7 +337,7 @@ fn every_reworded_sentence_must_be_there_once() {
 }
 
 #[test]
-fn the_checker_and_install_steps_are_refused() {
+fn the_checker_install_steps_and_lookups_are_refused() {
     for (text, word) in [
         ("Run `laconic-check lint -`.", "laconic-check"),
         ("Use mcp__Laconic-Check__lint.", "laconic-check"),
@@ -366,6 +352,22 @@ fn the_checker_and_install_steps_are_refused() {
             "marketplace add",
         ),
         ("Run `npx skills add a/b`.", "npx"),
+        (
+            "Nothing is installed until you get the full plugin.",
+            "install",
+        ),
+        (
+            "Nothing is fetched and nothing is installed until you get the full plugin.",
+            "install",
+        ),
+        (
+            "Do the (dependency install, server start) of the full plugin.",
+            "install",
+        ),
+        ("Look it up on stylemanual.gov.au.", "look it up"),
+        ("Look up a rule this page lacks.", "look up a rule"),
+        ("Search stylemanual.gov.au.", "search stylemanual"),
+        ("Check that PDF.", "check that pdf"),
     ] {
         for path in ["README.md", "skills/laconic/more.md", "NOTICE.txt"] {
             let error = refused(path, text);

@@ -8,7 +8,7 @@
 //! manifest, the listing icon, the skills, the licence files and a README for
 //! the listing, stamps the directory's plugin name, drops the pre-approved
 //! tools the directory refuses, rewords the sentences its policy refuses
-//! (`wording.rs`), and refuses anything else it would refuse. The full
+//! (`wording.json`), and refuses anything else it would refuse. The full
 //! plugin stays on `main`; `.github/workflows/plugin-dist.yml` publishes this
 //! build to the `claude-plugin` branch when the version
 //! in `package.json` rises.
@@ -22,7 +22,7 @@ use std::process::Command;
 mod icon;
 mod wording;
 
-use wording::{refused_word, reword};
+use wording::{WORDING, refused_word, reword};
 
 const MANIFEST: &str = ".claude-plugin/plugin.json";
 /// The plugin's name in the directory, where a listed plugin already uses the
@@ -453,7 +453,7 @@ pub fn build(root: &Path, destination: &Path) -> Result<String, String> {
             *bytes = directory_skill(text).into_bytes();
         }
     }
-    reword(&mut files)?;
+    reword(&mut files, WORDING)?;
     let entries = check(&files)?;
     fs::create_dir(destination)
         .map_err(|e| format!("cannot create {}: {e}", destination.display()))?;

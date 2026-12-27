@@ -4,7 +4,7 @@
 //! Tests of the plugin directory build.
 
 use super::icon::tests::png;
-use super::wording::{INSTALL_MENTIONS, WORDING};
+use super::wording::{INSTALL_MENTIONS, rows};
 use super::*;
 use crate::pi_check::TempDir;
 
@@ -110,10 +110,12 @@ fn the_repository_builds_a_skills_only_plugin() {
         }
     }
     assert!(read("skills/laconic-prose/SKILL.md").contains("[NOTICE.txt](NOTICE.txt)"));
-    for (path, source, directory) in WORDING {
-        let text = read(path);
-        assert!(text.contains(directory), "{path} lacks {directory}");
-        assert!(!text.contains(source), "{path} has {source}");
+    for (path, sentences) in rows(WORDING).unwrap() {
+        let text = read(&path);
+        for (source, directory) in sentences {
+            assert!(text.contains(&directory), "{path} lacks {directory}");
+            assert!(!text.contains(&source), "{path} has {source}");
+        }
     }
     // `main`'s plugin name and its commands do not work in this edition.
     for (path, bytes) in shipped {
@@ -309,31 +311,53 @@ fn only_regular_files_from_every_source_are_listed() {
 
 #[test]
 fn every_reworded_sentence_must_be_there_once() {
+    let table = rows(WORDING).unwrap();
     let mut sources = Files::new();
-    for (path, source, _) in WORDING {
-        let text = sources.entry(path.to_owned()).or_default();
-        text.extend_from_slice(source.as_bytes());
-        text.push(b'\n');
+    for (path, sentences) in &table {
+        let text: String = sentences
+            .iter()
+            .map(|(from, _)| format!("{from}\n"))
+            .collect();
+        sources.insert(path.clone(), text.into_bytes());
     }
     let mut files = sources.clone();
-    reword(&mut files).unwrap();
-    for (path, source, directory) in WORDING {
+    reword(&mut files, WORDING).unwrap();
+    for (path, sentences) in &table {
         let text = std::str::from_utf8(&files[path]).unwrap();
-        assert!(text.contains(directory), "{path}: {text}");
-
-        let mut none = sources.clone();
-        none.remove(path);
-        let error = reword(&mut none).unwrap_err();
-        assert!(error.contains(&format!("{path} has 0 copies")), "{error}");
-
-        let mut twice = sources.clone();
-        twice
-            .get_mut(path)
-            .unwrap()
-            .extend_from_slice(source.as_bytes());
-        let error = reword(&mut twice).unwrap_err();
-        assert!(error.contains(&format!("{path} has 2 copies")), "{error}");
+        for (source, directory) in sentences {
+            assert!(text.contains(directory), "{path}: {text}");
+            for (copies, change) in [(0, ""), (2, &*source.repeat(2))] {
+                let was = String::from_utf8(sources[path].clone()).unwrap();
+                let mut files = sources.clone();
+                files.insert(path.clone(), was.replace(source, change).into_bytes());
+                let error = reword(&mut files, WORDING).unwrap_err();
+                let count = format!("{path} has {copies} copies");
+                assert!(error.contains(&count), "{error}");
+            }
+        }
     }
+}
+
+#[test]
+fn a_faulty_wording_table_is_refused() {
+    for (table, reason) in [
+        (r#"{"gone.md": [["a", "b"]]}"#, "names gone.md, which"),
+        (
+            r#"{"README.md": [["a"]]}"#,
+            "wording.json: invalid length 1",
+        ),
+        (r#"{"README.md": [["a", "b", "c"]]}"#, "wording.json: "),
+        (r#"{"README.md": [["a", 1]]}"#, "wording.json: invalid type"),
+        (r#"{"README.md": "a"}"#, "wording.json: invalid type"),
+        ("[", "wording.json: "),
+    ] {
+        let error = reword(&mut plugin(&[]), table).unwrap_err();
+        assert!(error.contains(reason), "{table}: {error}");
+    }
+    // JSON keeps only the last of 2 entries for a file, so the table must read
+    // back as it was written.
+    let written = serde_json::to_string_pretty(&rows(WORDING).unwrap()).unwrap() + "\n";
+    assert_eq!(written, WORDING.replace("\r\n", "\n"));
 }
 
 #[test]

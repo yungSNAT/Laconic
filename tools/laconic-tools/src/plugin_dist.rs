@@ -6,7 +6,8 @@
 //! `skills/` and only Markdown, text, JSON, YAML and image files: no hooks,
 //! scripts or MCP server. So this build takes from the commit at HEAD only the
 //! manifest, the listing icon, the skills, the licence files and a README for
-//! the listing, and refuses anything the directory would refuse. The full
+//! the listing, stamps the directory's plugin name, drops the pre-approved
+//! tools the directory refuses, and refuses anything else it would refuse. The full
 //! plugin stays on `main`; `.github/workflows/plugin-dist.yml` publishes this
 //! build to the `claude-plugin` branch when the version
 //! in `package.json` rises.
@@ -20,16 +21,25 @@ use std::process::Command;
 mod icon;
 
 const MANIFEST: &str = ".claude-plugin/plugin.json";
+/// The plugin's name in the directory, where a listed plugin already uses the
+/// name `main`'s manifest declares. `main` keeps its own, which existing
+/// installs use.
+const PLUGIN_NAME: &str = "laconic-prose";
 /// The directory takes this file as the listing icon, but only when the plugin
 /// is first saved or submitted, so the build requires it.
 const ICON: &str = ".claude-plugin/icon.png";
+/// The file that credits third parties, at the root and in each skill. It ships
+/// as `NOTICE_TEXT`, since the directory names no file without an extension
+/// that it accepts besides a licence.
+const NOTICE: &str = "NOTICE";
+const NOTICE_TEXT: &str = "NOTICE.txt";
 /// Each committed path or folder the build ships, and where it ships it.
 const SOURCES: [(&str, &str); 6] = [
     (MANIFEST, MANIFEST),
     (ICON, ICON),
     ("skills", "skills"),
     ("LICENSE", "LICENSE"),
-    ("NOTICE", "NOTICE"),
+    (NOTICE, NOTICE_TEXT),
     ("docs/plugin-directory-readme.md", "README.md"),
 ];
 /// The manifest keys the build ships: each describes the plugin and loads
@@ -54,9 +64,15 @@ const OTHER_HOSTS: &str = "agents";
 const MAX_ENTRIES: usize = 512;
 /// The directory holds a file larger than this.
 const MAX_BYTES: usize = 256 * 1024;
+/// The directory accepts files other than images up to this size together.
+const MAX_TEXT_BYTES: usize = 500 * 1024;
+/// The tools an unverified organisation's skill may pre-approve.
+const DIRECTORY_TOOLS: [&str; 4] = ["Read", "Grep", "Glob", "LS"];
+/// The front matter keys that pre-approve tools.
+const TOOL_KEYS: [&str; 2] = ["allowed-tools", "allowedTools"];
 const TEXT: [&str; 5] = ["md", "txt", "json", "yaml", "yml"];
-/// Text files without an extension: the licence files at the root and in each skill.
-const BARE_TEXT: [&str; 2] = ["LICENSE", "NOTICE"];
+/// The only file that ships without an extension, at the root and in each skill.
+const LICENCE: &str = "LICENSE";
 /// The file whose `version` every versioned manifest shares. The build stamps
 /// it into the manifest, and the workflow publishes only when it rises.
 const VERSION_SOURCE: &str = "package.json";
@@ -87,6 +103,7 @@ fn shipped_path(path: &str) -> Option<String> {
         let mut parts = rest.split('/').skip(1);
         return match (parts.next(), parts.next()) {
             (None, _) | (Some(OTHER_HOSTS), Some(_)) => None,
+            (Some(NOTICE), None) => Some(path.replace(NOTICE, NOTICE_TEXT)),
             _ => Some(path.to_owned()),
         };
     }
@@ -162,8 +179,8 @@ fn package_version(bytes: &[u8]) -> Result<String, String> {
     Ok(version.to_owned())
 }
 
-/// The manifest the directory reads: `main`'s, refused if it declares anything
-/// beyond `MANIFEST_KEYS`.
+/// The manifest the directory reads: `main`'s under `PLUGIN_NAME`, refused if
+/// it declares anything beyond `MANIFEST_KEYS`.
 /// `version` is the one the build stamps, which `main`'s manifest leaves out.
 fn manifest(bytes: &[u8], version: &str) -> Result<Vec<u8>, String> {
     let mut manifest: Map<String, Value> =
@@ -176,6 +193,7 @@ fn manifest(bytes: &[u8], version: &str) -> Result<Vec<u8>, String> {
             "{MANIFEST} key {key} is not one the directory build ships"
         ));
     }
+    manifest.insert("name".to_owned(), Value::from(PLUGIN_NAME));
     manifest.insert("version".to_owned(), Value::from(version));
     let mut out = serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?;
     out.push(b'\n');
@@ -188,6 +206,62 @@ fn front_matter(text: &str) -> &str {
     text.strip_prefix("---\n")
         .and_then(|rest| rest.split_once("\n---"))
         .map_or("", |(matter, _)| matter)
+}
+
+/// A skill's text with only `DIRECTORY_TOOLS` left in a front matter list of
+/// pre-approved tools, and without the key when none is left. Its link to
+/// `NOTICE` follows that file to its shipped name. It reads the
+/// form the skills use, one `- tool` a line; `refused_tool` catches any other.
+fn directory_skill(text: &str) -> String {
+    let Some(end) = text.find("\n---") else {
+        return text.to_owned();
+    };
+    let (matter, body) = text.split_at(end + 1);
+    let mut out = String::new();
+    let mut lines = matter.split_inclusive('\n').peekable();
+    while let Some(line) = lines.next() {
+        if !TOOL_KEYS.contains(&line.trim_end().trim_end_matches(':')) {
+            out.push_str(line);
+            continue;
+        }
+        let mut kept = String::new();
+        while let Some(item) = lines.next_if(|item| item.trim_start().starts_with("- ")) {
+            if DIRECTORY_TOOLS.contains(&item.trim_start_matches([' ', '-']).trim_end()) {
+                kept.push_str(item);
+            }
+        }
+        if !kept.is_empty() {
+            out.push_str(line);
+            out.push_str(&kept);
+        }
+    }
+    (out + body).replace("[NOTICE](NOTICE)", "[NOTICE.txt](NOTICE.txt)")
+}
+
+/// The first word under a pre-approved tools key that is not one of
+/// `DIRECTORY_TOOLS`. It reads the whole text, and any form of list other than
+/// `- tool` lines or a comma-separated line, as refused, so it needs no YAML
+/// parser and errs towards refusing.
+fn refused_tool(text: &str) -> Option<&str> {
+    TOOL_KEYS
+        .iter()
+        .flat_map(|key| text.split(key).skip(1))
+        .filter_map(|rest| {
+            rest.trim_start_matches(['"', '\''])
+                .trim_start()
+                .strip_prefix(':')
+        })
+        .flat_map(|value| {
+            let mut lines = value.lines();
+            let first = lines.next();
+            first.into_iter().chain(lines.take_while(|line| {
+                line.is_empty()
+                    || line.starts_with([' ', '\t', '#'])
+                    || (line.starts_with('-') && !line.starts_with("---"))
+            }))
+        })
+        .flat_map(|line| line.split(|c: char| c.is_whitespace() || c == ','))
+        .find(|word| !["", "-"].contains(word) && !DIRECTORY_TOOLS.contains(word))
 }
 
 fn extension(name: &str) -> String {
@@ -204,7 +278,7 @@ fn accept(path: &str, bytes: &[u8]) -> Result<bool, String> {
     let parts: Vec<&str> = path.split('/').collect();
     let name = parts[parts.len() - 1];
     let in_skill = parts.len() >= 3 && parts[0] == "skills";
-    if !in_skill && ![MANIFEST, ICON, "README.md", "LICENSE", "NOTICE"].contains(&path) {
+    if !in_skill && ![MANIFEST, ICON, "README.md", LICENCE, NOTICE_TEXT].contains(&path) {
         return Err(format!(
             "{path} is outside skills/ and is not the manifest, icon, README or a licence file"
         ));
@@ -219,7 +293,7 @@ fn accept(path: &str, bytes: &[u8]) -> Result<bool, String> {
         return Err(format!("{path} is a skill outside skills/<name>/SKILL.md"));
     }
     let kind = extension(name);
-    if !TEXT.contains(&kind.as_str()) && !BARE_TEXT.contains(&name) {
+    if !TEXT.contains(&kind.as_str()) && name != LICENCE {
         return Err(format!(
             "{path} is not Markdown, text, JSON or YAML, and the only image the build ships is {ICON}"
         ));
@@ -240,6 +314,14 @@ fn accept(path: &str, bytes: &[u8]) -> Result<bool, String> {
     if kind == "md" && text.contains("!`") {
         return Err(format!(
             "{path} has a !` command, which the plugin would run"
+        ));
+    }
+    if kind == "md"
+        && let Some(tool) = refused_tool(text)
+    {
+        return Err(format!(
+            "{path} pre-approves {tool}; the directory accepts only {}, one a line",
+            DIRECTORY_TOOLS.join(", ")
         ));
     }
     if name == "SKILL.md"
@@ -315,6 +397,16 @@ fn check(files: &Files) -> Result<usize, String> {
             "the plugin has {entries} files and folders; the directory needs fewer than {MAX_ENTRIES}"
         ));
     }
+    let text_bytes: usize = files
+        .iter()
+        .filter(|(path, _)| *path != ICON)
+        .map(|(_, bytes)| bytes.len())
+        .sum();
+    if text_bytes > MAX_TEXT_BYTES {
+        return Err(format!(
+            "the plugin has {text_bytes} bytes besides its icon; the directory accepts up to {MAX_TEXT_BYTES}"
+        ));
+    }
     for (path, bytes) in files {
         if !accept(path, bytes)? {
             continue;
@@ -346,6 +438,13 @@ pub fn build(root: &Path, destination: &Path) -> Result<String, String> {
     )?;
     let generated = manifest(&files[MANIFEST], &package_version(&package)?)?;
     files.insert(MANIFEST.to_owned(), generated);
+    for (path, bytes) in &mut files {
+        if path.ends_with("/SKILL.md")
+            && let Ok(text) = std::str::from_utf8(bytes)
+        {
+            *bytes = directory_skill(text).into_bytes();
+        }
+    }
     let entries = check(&files)?;
     fs::create_dir(destination)
         .map_err(|e| format!("cannot create {}: {e}", destination.display()))?;

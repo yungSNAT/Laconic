@@ -525,6 +525,8 @@ fn directory_addresses_stay_in_the_listing_licence_or_manifest_links() {
         "Use the homepage field.",
         "See author.url.",
         "The repository field.",
+        "See the `repository` field.",
+        "Read the **repository**\nfield.",
     ] {
         for path in [
             "skills/a/SKILL.md",
@@ -554,6 +556,21 @@ fn directory_addresses_stay_in_the_listing_licence_or_manifest_links() {
     assert!(refused("skills/a/data.json", "{").contains("data.json"));
     let escaped = r#"{"source":"example\u002eorg"}"#;
     assert!(refused("skills/a/data.JSON", escaped).contains("directory link"));
+}
+
+#[test]
+fn repeated_json_keys_cannot_conceal_addresses() {
+    for json in [
+        r#"{"description":"https://example.org","description":"OK"}"#,
+        r#"{"nested":[{"url":"example\u002eorg","\u0075rl":"OK"}]}"#,
+    ] {
+        for path in [MANIFEST, "skills/a/data.json"] {
+            assert!(refused(path, json).contains("duplicate"), "{path} {json}");
+        }
+    }
+    let literal =
+        r#"{"quote":"a \"key\": value","time":"12:34","path":"a\\b","list":[{"a":1},{"a":2}]}"#;
+    check(&plugin(&[("skills/a/data.json", literal)])).expect("distinct keys");
 }
 
 #[test]

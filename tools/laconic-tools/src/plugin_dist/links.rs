@@ -21,6 +21,25 @@ fn take_link(fields: &mut Map<String, Value>, key: &str) -> Result<(), String> {
     Ok(())
 }
 
+// After JSON validation, each colon outside a string marks one member.
+// A map drops earlier duplicate keys, even inside arrays of objects.
+fn members(json: &[u8]) -> usize {
+    let mut bytes = json.iter();
+    let mut quoted = false;
+    let mut count = 0;
+    while let Some(byte) = bytes.next() {
+        match byte {
+            b'\\' => {
+                bytes.next();
+            }
+            b'"' => quoted = !quoted,
+            b':' if !quoted => count += 1,
+            _ => {}
+        }
+    }
+    count
+}
+
 pub(super) fn check(path: &str, text: &str) -> Result<(), String> {
     if matches!(path, "README.md" | LICENCE) {
         return Ok(());
@@ -29,6 +48,10 @@ pub(super) fn check(path: &str, text: &str) -> Result<(), String> {
     let decoded;
     let text = if super::extension(path) == "json" {
         let mut data: Value = serde_json::from_str(text).map_err(|e| format!("{path}: {e}"))?;
+        let rendered = data.to_string();
+        if members(text.as_bytes()) != members(rendered.as_bytes()) {
+            return Err(format!("{path} contains duplicate JSON keys"));
+        }
         if path == MANIFEST {
             let Value::Object(fields) = &mut data else {
                 return Err(format!("{path} must be an object"));
@@ -38,8 +61,10 @@ pub(super) fn check(path: &str, text: &str) -> Result<(), String> {
             if let Some(Value::Object(author)) = fields.get_mut("author") {
                 take_link(author, "url")?;
             }
+            decoded = data.to_string();
+        } else {
+            decoded = rendered;
         }
-        decoded = data.to_string();
         &decoded
     } else {
         text
@@ -56,14 +81,16 @@ fn restricted(text: &str) -> Option<&str> {
     if text.contains("//") {
         return Some("//");
     }
-    if text.to_ascii_lowercase().contains("repository field") {
-        return Some("repository field");
-    }
+    let mut after_repository = false;
     text.split(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, '.' | '-'))
         .map(|word| word.trim_matches('.'))
+        .filter(|word| !word.is_empty())
         .find(|word| {
             let lower = word.to_ascii_lowercase();
-            if *word == LICENCE
+            let is_field = after_repository && lower == "field";
+            after_repository = lower == "repository";
+            if is_field
+                || *word == LICENCE
                 || matches!(
                     lower.as_str(),
                     "readme" | "readme.md" | "changelog" | "changelog.md" | "homepage"

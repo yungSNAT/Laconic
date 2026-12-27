@@ -299,6 +299,27 @@ fn tool_lists_leave_descriptions_and_sibling_fields_unchanged() {
 }
 
 #[test]
+fn only_a_complete_permission_key_can_preapprove_tools() {
+    for sibling in [
+        "disallowed-tools: Write",
+        "unrelatedAllowedTools: Write",
+        "'not-allowed-tools': Write",
+        "description: \"allowed-tools: Write\"",
+        "description: 'For example, allowedTools: Edit'",
+        "description: \"Example {allowed-tools: Bash}\"",
+    ] {
+        for end in ["\n", "\r\n"] {
+            let text = format!("---\n{sibling}\n'AllowedTools':\n  - Read\n  - Edit\n---\n");
+            let input = text.replace('\n', end);
+            assert_eq!(refused_tool(&input), Some("Edit"), "{sibling}");
+            let safe = directory_skill(&input);
+            assert_eq!(safe, text.replace("  - Edit\n", "").replace('\n', end));
+            assert_eq!(refused_tool(&safe), None, "{sibling}");
+        }
+    }
+}
+
+#[test]
 fn tool_comments_cannot_extend_a_multiline_description() {
     for (tools, kept) in [
         ("  - Edit\n", ""),

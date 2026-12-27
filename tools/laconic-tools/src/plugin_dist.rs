@@ -364,9 +364,16 @@ fn refused_tool(text: &str) -> Option<&str> {
                 return None;
             }
             let depth = indent(prefix);
-            // A key in a nested mapping or a multiline description is not a permission.
-            if mapping.is_some_and(|(_, _, level)| depth > level) {
-                return None;
+            if let Some((_, _, level)) = mapping {
+                // In a block mapping only the complete field name counts. Keep
+                // checking inline collections, which the directory refuses.
+                let field = prefix.trim_start();
+                let flow = field
+                    .split_once(':')
+                    .is_some_and(|(_, value)| value.trim_start().starts_with(['{', '[']));
+                if depth > level || (!matches!(field, "" | "'" | "\"") && !flow) {
+                    return None;
+                }
             }
             Some((value, depth))
         })

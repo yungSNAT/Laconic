@@ -18,9 +18,9 @@ Both times survive. The wider productivity claim has no support in the input.
 
 ## Remove unsupported praise
 
-**Before:** 'The detail that makes it work: a separate agent grades the output. This marks a pivotal moment for evaluation tooling.'
+**Before:** 'The detail that makes it work: a separate reviewer grades the output. This marks a pivotal moment for evaluation tooling.'
 
-**After:** 'The tool works because a separate agent grades the output.'
+**After:** 'The tool works because a separate reviewer grades the output.'
 
 The edit retains the supplied explanation without adding a claim about being first or removing the need for human review. The explanation itself remains the writer's claim.
 

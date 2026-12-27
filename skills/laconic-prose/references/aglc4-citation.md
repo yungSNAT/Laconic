@@ -90,7 +90,7 @@ Points to get right:
 
 - The title is italicised; the document number and date sit in parentheses, unitalicised.
 - Include the document number only when it appears on the instrument, and reproduce its abbreviations exactly with no full stops.
-- The date is the date the instrument takes effect, not the date you downloaded it.
+- The date is the date the instrument takes effect, not the date you read it.
 - Name the office, never the person holding it. Add the jurisdiction in parentheses after a department or officer: Minister for Immigration and Border Protection (Cth).
 - A body such as the ASX or a professional association drops Pty, Ltd, Inc and a leading 'the', and where there is no document number takes `(at Full Date)` instead.
 

@@ -60,7 +60,7 @@ Style Manual's substitution table, high-value rows. Replace only when the plain 
 | despite the fact that | although |
 | give consideration to | consider |
 | impact, impact on (verb) | affect |
-| implement | apply, install, do, start |
+| implement | apply, put in place, do, start |
 | in order to | to |
 | in the event that | if, when |
 | leverage | use, build on |
@@ -226,7 +226,7 @@ This section supports the house rule against em dashes.
 - Unspaced en dash exceptions for date spans: financial years, calendar years, publication and program titles, terms of office and lifespans (both with 4 digits on each side), and anywhere space is limited. Technical content with many spans may use en dashes throughout.
 - **House override, and it wins:** a financial year takes a hyphen, `2026-27`, not the manual's `2026–27`. Fix each one by hand; scripted rewriting of these spans is unreliable.
 - En dash between coordinate nouns that keep their own meaning: Murray–Darling Basin, student–teacher ratio. A hyphen instead makes a compound noun with a different meaning: student-teacher.
-- Codes: en dash U+2013 `&ndash;`, minus U+2212 `&minus;`, hyphen U+2010 `&hyphen;`, em dash U+2014 `&mdash;`. Do not substitute an en dash for a minus symbol.
+- Codes: en dash U+2013, minus U+2212, hyphen U+2010, em dash U+2014. Do not substitute an en dash for a minus symbol.
 - Two em dashes in a row mark an interruption in quoted speech or a deliberate omission: 'S—— signed the deed in 2017.'
 
 ### Hyphens

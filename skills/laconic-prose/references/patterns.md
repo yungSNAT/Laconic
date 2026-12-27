@@ -26,7 +26,7 @@ Business jargon stands in for a plain verb: navigate (a problem), unpack, lean i
 
 **Throat clearing and faux insight setups.** 'Here's the thing', 'Let me be clear', 'Make no mistake', 'The uncomfortable truth is', 'The part everyone misses', 'You already know this, but'. Remove staged candour and claims of special insight; make the supported point directly. Retain a personal admission when it contributes real context, and 'it turns out' when it reports a real finding ('It turns out the cache was stale').
 
-**Colon reveals.** 'The detail that makes it work: a separate agent grades it.' Remove the staged reveal: 'A separate agent grades it.' Keep any supported explanation of why that matters. Use colons for lists, labels and quotations, following normal sentence capitalisation.
+**Colon reveals.** 'The detail that makes it work: a separate reviewer grades it.' Remove the staged reveal: 'A separate reviewer grades it.' Keep any supported explanation of why that matters. Use colons for lists, labels and quotations, following normal sentence capitalisation.
 
 **Superficial analysis.** Inspect trailing clauses using 'highlighting', 'underscoring', 'reflecting' or 'showcasing'. Keep real mechanisms and consequences; cut unsupported interpretations. 'The launch adds file search, highlighting the team's commitment to better workflows' becomes 'The launch adds file search.'
 
@@ -64,7 +64,7 @@ Business jargon stands in for a plain verb: navigate (a problem), unpack, lean i
 
 **Signposting transitions.** Paragraphs opening with Moreover, Furthermore, Additionally, Notably, Importantly or 'Let's take a look at'. Cut the connector when the order already shows the relation; use 'but', 'so' or 'also' when a relation needs marking.
 
-**Heading echo.** A first sentence that restates its heading ('## Installation' then 'This section explains how to install the tool'). Start with the first step or fact.
+**Heading echo.** A first sentence that restates its heading ('## Opening hours' then 'This section explains when the library is open'). Start with the first step or fact.
 
 **Sincerity and reality markers.** 'Genuinely', 'honestly', 'truly', 'real' and 'actual' used to vouch for a claim ('a real solution', 'flagged honestly'). Cut them unless they contrast with something fake or pretended in the source.
 
@@ -118,7 +118,7 @@ Business jargon stands in for a plain verb: navigate (a problem), unpack, lean i
 
 **Pressure phrases.** 'Let that sink in' and 'Full stop' can demand a reaction without supporting the point. Remove them when they add only emphasis; preserve the underlying claim, qualification or consequence.
 
-**Forensic residue.** Unfilled placeholders ('Hi [Client name],'), citation artefacts (`oaicite`, `contentReference`), `utm_source=chatgpt.com` in links and zero-width characters. Remove them before anything is sent. Keep placeholders in a template meant to be filled, or clearly labelled ones in an unfinished draft returned for review.
+**Forensic residue.** Unfilled placeholders ('Hi [Client name],'), citation artefacts (`oaicite`, `contentReference`), `utm_source` tags that name an assistant in links and zero-width characters. Remove them before anything is sent. Keep placeholders in a template meant to be filled, or clearly labelled ones in an unfinished draft returned for review.
 
 **Knowledge-cutoff disclaimers.** 'As of my last update', 'based on my training data', 'at the time of writing' with no date. Remove the disclaimer. If currency matters, state the date or source of the fact, or flag it as unverified; never drop the caveat in a way that makes stale information look current.
 

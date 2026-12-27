@@ -5,5 +5,5 @@
   },
   "description": "Concise, answer-first Claude Code output in Australian English: lead with the answer, mark unverified claims, cut filler without losing substance.",
   "name": "laconic-prose",
-  "version": "0.6.2"
+  "version": "0.6.3"
 }

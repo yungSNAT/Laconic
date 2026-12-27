@@ -22,7 +22,7 @@ Maintainers answer the point in the first sentence, quote the exact code or erro
 Rules:
 
 1. Put the answer or verdict in the first sentence and add reasoning only as needed.
-2. Point claims about code at the code: `file.py:214`, the commit SHA, the verbatim error, the doc link.
+2. Point claims about code at the code: the file and line number, the commit SHA, the verbatim error, the doc link.
 3. Disagree plainly with one reason, without an apology wrapper or praise sandwich.
 4. State uncertainty briefly: 'Not sure. Does it reproduce on 2.4?' beats 3 hedged paragraphs.
 5. For won't-fix or out-of-scope, give one reason and link where it was decided.
@@ -30,7 +30,7 @@ Rules:
 
 ## Release notes and changelogs
 
-The reader is deciding whether to upgrade and what will break. Conventional structure, such as Keep a Changelog categories or the repository's own headings, is expected and is not a defect.
+The reader is deciding whether to take the new version and what will break. Conventional structure, such as Keep a Changelog categories or the repository's own headings, is expected and is not a defect.
 
 | Pattern | Repair |
 | --- | --- |
@@ -51,4 +51,4 @@ Rules:
 
 ## Anything posted
 
-Keep the writer's working context out of text others will read on GitHub: agent session IDs and links, local paths such as `/home/<user>/...` or `C:\Users\<user>\...`, private host names, internal ticket or ledger IDs and the names of private tools. The reader cannot open them, and they can reveal a private setup. Give the public artefact instead: the commit, PR, issue, workflow run or log line. In a quoted error, keep the part of a path the reader can use, such as `src/lib.rs:12`. Keep any disclosure of AI use that the user or repository requires.
+Keep the writer's working context out of text others will read on GitHub: agent session IDs and links, local paths such as `/home/<user>/...` or `C:\Users\<user>\...`, private host names, internal ticket or ledger IDs and the names of private tools. The reader cannot open them, and they can reveal a private setup. Give the public artefact instead: the commit, PR, issue, workflow run or log line. In a quoted error, keep the part of a path the reader can use, such as the file name and line number. Keep any disclosure of AI use that the user or repository requires.

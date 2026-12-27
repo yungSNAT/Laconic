@@ -18,7 +18,7 @@ Write for one reader who needs to know or do something. Remove what does not ser
 
 **Embedded use.** When another task requires this skill, apply it to your own draft and return that task's requested format. Do not ask for a draft you are responsible for writing. In an authorised file edit, change prose only; preserve code, commands, paths, URLs, identifiers and structured data unless changing them is part of the request. A requested document takes the length and depth its venue needs; brevity applies to the words, not the substance.
 
-**Your own draft has no voice to protect.** The voice rules below protect a human writer. When the draft is yours, your default phrasing is what is under review. Take the user's voice only from text they wrote themselves, never from agent-written notes, earlier assistant turns or another agent's output. Without such a sample, write plainly in the register the venue expects.
+**Your own draft has no voice to protect.** The voice rules below protect a human writer. When the draft is yours, your default phrasing is what is under review. Take the user's voice only from text they wrote themselves, never from agent-written notes, earlier assistant turns or other AI output. Without such a sample, write plainly in the register the venue expects.
 
 Redact before quoting. If a span carries a credential, token, key or private personal value, replace the value with a placeholder and quote only enough of the line to identify the pattern.
 
@@ -103,8 +103,6 @@ For spelling choices, grammatical word pairs, compounds and other mechanics (cap
 5. Final scan of the prose (not code or quotations): em dashes; double quotation marks outside nested quotations; a comma before the final 'and' or 'or' in a list; `rather than`, `, not `, `isn't just`; `load-bearing|carries|anchor|genuinely|worth (noting|flagging)|Bottom line|In short|Let me|I hope this helps|Rest assured|don't hesitate`; US spellings; hyphenated set phrases; unfilled placeholders such as `[Client name]`; `oaicite|contentReference|utm_source=`; zero-width characters. Fix the defects; keep legitimate uses. When an edit follows an audit, work from the audit's findings without adding new ones: fix each confirmed finding, leave legitimate uses and phrases the writer asked to keep, and note any skipped finding.
 6. Apply [references/eval.md](references/eval.md): the quick check always, the full checklist for audits and long documents. When an explicit word range or limit applies, count the completed draft using the user's convention (or whitespace-delimited words if none is given), revise and recount before delivery without exposing the count unless requested; if available substance cannot meet a minimum without padding or invention, ask for more material in a live turn or deliver at the honest length in an unattended run, never narrating the shortfall inside the deliverable. Fix failures within scope. If a fact gap prevents completion, state it instead of claiming a pass.
 7. Return the format the mode and the user's request require.
-
-[references/regression-cases.md](references/regression-cases.md) holds cases for the skill's authors. Writing, editing and auditing do not need it.
 
 ## Licence
 

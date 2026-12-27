@@ -175,6 +175,7 @@ fn unwrap_markup(sentence: &str) -> String {
         if chars[i] == '<'
             && let Some((end, mark)) = html_markup_end(&chars, i)
         {
+            debug_assert!(i < end && end <= chars.len());
             out.extend(mark);
             i = end;
             continue;
@@ -2349,6 +2350,8 @@ mod tests {
             unwrap_markup("We paid Kauri <sup>T\u{0101}ne</sup> Lane."),
             "We paid Kauri T\u{0101}ne Lane."
         );
+        let offset: Vec<char> = "Tāne<sup>1</sup>(note)".chars().collect();
+        assert_eq!(html_markup_end(&offset, 4), Some((16, Some(' '))));
         // Unclosed tail shorter than `</sup>` (6 chars), mixed-case close, and non-ASCII char.
         let short: Vec<char> = "<sup>1".chars().collect();
         assert_eq!(html_markup_end(&short, 0), Some((5, None)));

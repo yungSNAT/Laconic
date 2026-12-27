@@ -39,7 +39,17 @@ AI가 쓴 글을 사람이 쓴 글처럼 바꾸려면 에이전트에게 휴머�
 Install the laconic skill/plugin from https://github.com/yungSNAT/laconic, following the repository's AGENTS.md.
 ```
 
-또는 사용하는 에이전트의 [설치 안내](INSTALL.md)를 따르세요. Claude Code의 경우:
+또는 사용하는 에이전트의 [설치 안내](INSTALL.md)를 따르세요. Claude Code에서는 다음 중 1가지만 선택하세요.
+
+Claude 플러그인 디렉터리 버전에는 스킬 2개만 있고 전체 버전인 `laconic@laconic`의 훅은 없으므로 이번 세션에서 Laconic을 켜려면 `/laconic-prose:laconic`을 입력하세요.
+
+**Claude 플러그인 디렉터리 버전**
+
+```bash
+claude plugin install laconic-prose@anthropic-plugin-directory
+```
+
+**전체 버전**
 
 ```bash
 claude plugin marketplace add yungSNAT/laconic
@@ -55,7 +65,7 @@ npx skills add yungSNAT/laconic --global --agent "*" --yes
 <a id="use"></a>
 ## 사용
 
-에이전트를 다시 시작한 뒤 `/laconic`을 입력하세요. 'stop laconic'이라고 말할 때까지 세션 동안 켜져 있습니다.
+에이전트를 다시 시작하세요. 디렉터리에서 설치하지 않았다면 `/laconic`을 입력하세요. 'stop laconic'이라고 말할 때까지 세션 동안 켜져 있습니다.
 
 <a id="what-changes"></a>
 ## 달라지는 점

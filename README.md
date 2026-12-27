@@ -38,7 +38,17 @@ Paste this into your agent:
 Install the laconic skill/plugin from https://github.com/yungSNAT/laconic, following the repository's AGENTS.md.
 ```
 
-Or follow the [installation instructions](INSTALL.md) for your agent. For Claude Code:
+Or follow the [installation instructions](INSTALL.md) for your agent. For Claude Code, choose 1 edition.
+
+The Claude plugin directory edition has only the 2 skills and lacks the full `laconic@laconic` plugin's hooks, so type `/laconic-prose:laconic` to turn it on for the session.
+
+**Claude plugin directory**
+
+```bash
+claude plugin install laconic-prose@anthropic-plugin-directory
+```
+
+**Full plugin**
 
 ```bash
 claude plugin marketplace add yungSNAT/laconic
@@ -53,7 +63,7 @@ npx skills add yungSNAT/laconic --global --agent "*" --yes
 
 ## Use
 
-Restart the agent, then type `/laconic`. It stays on for the session until you say 'stop laconic'.
+Restart the agent. If you installed Laconic outside the directory, type `/laconic`. Laconic stays on for the session until you say 'stop laconic'.
 
 ## What changes
 

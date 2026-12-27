@@ -40,6 +40,12 @@ Nothing. The plugin is plain text: 2 sets of writing instructions and their refe
 - **An edit or audit has nothing to work on:** paste the draft into your message or attach it.
 - **Something else is wrong:** open an issue on the [issues page](https://github.com/yungSNAT/Laconic/issues). Report security problems as [SECURITY.md](https://github.com/yungSNAT/Laconic/blob/main/SECURITY.md) describes, not in an issue.
 
+## Sources
+
+[Ryan Duguid](https://github.com/ryanduguid) maintains [Laconic](https://github.com/yungSNAT/laconic). The writing guidance draws on [i-have-adhd](https://github.com/ayghri/i-have-adhd), [humanizer](https://github.com/blader/humanizer) and its forks, [avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing) and [Sepia](https://github.com/Nanako0129/sepia). The notices credit each contributor.
+
+The Australian English rules restate the [Australian Government Style Manual](https://www.stylemanual.gov.au/) in Laconic's own words. [Melbourne Law School](https://law.unimelb.edu.au/) provides the Australian Guide to Legal Citation. The release notes guide uses [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) as an example of a conventional structure.
+
 ## Licence
 
-Ryan Duguid's work is licensed under Apache-2.0; see `LICENSE`. Portions derive from i-have-adhd and the other MIT-licensed projects listed in `NOTICE.txt`, and remain under the MIT License. Each skill folder carries its own `LICENSE` and `NOTICE.txt`.
+The [Apache licence](LICENSE) covers Ryan Duguid's work in both skills. The third-party portions listed in [the notices](NOTICE.txt) remain under the MIT License. Each skill retains its own `NOTICE.txt`.

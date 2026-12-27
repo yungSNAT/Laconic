@@ -13,13 +13,14 @@
 //! `.github/workflows/plugin-dist.yml` publishes this build to the
 //! `claude-plugin` branch when the version in `package.json` rises.
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
 mod icon;
+mod links;
 mod wording;
 
 use wording::{WORDING, refused_word, reword};
@@ -78,7 +79,7 @@ const DIRECTORY_TOOLS: [&str; 4] = ["Read", "Grep", "Glob", "LS"];
 /// The front matter keys that pre-approve tools.
 const TOOL_KEYS: [&str; 2] = ["allowed-tools", "allowedTools"];
 const TEXT: [&str; 5] = ["md", "txt", "json", "yaml", "yml"];
-/// The only file that ships without an extension, at the root and in each skill.
+/// The only file that ships without an extension.
 const LICENCE: &str = "LICENSE";
 /// The file whose `version` every versioned manifest shares. The build stamps
 /// it into the manifest, and the workflow publishes only when it rises.
@@ -146,6 +147,7 @@ fn listed(listing: &str) -> Result<BTreeMap<String, String>, String> {
         }
         files.insert(shipped, oid.to_owned());
     }
+    let licence = files.get(LICENCE).ok_or("missing root licence")?.clone();
     for (source, destination) in SOURCES {
         let folder = format!("{destination}/");
         if !files
@@ -155,6 +157,15 @@ fn listed(listing: &str) -> Result<BTreeMap<String, String>, String> {
             return Err(format!("{source} is not committed at HEAD"));
         }
     }
+    // The root licence covers both skills. Skip only byte-identical copies,
+    // before reading their contents, and keep any distinct terms.
+    files.retain(|path, oid| {
+        *oid != licence
+            || !path.strip_prefix("skills/").is_some_and(|rest| {
+                rest.split_once('/')
+                    .is_some_and(|(_, name)| name == LICENCE)
+            })
+    });
     Ok(files)
 }
 
@@ -194,8 +205,9 @@ fn package_version(bytes: &[u8]) -> Result<String, String> {
 /// it declares anything beyond `MANIFEST_KEYS`.
 /// `version` is the one the build stamps, which `main`'s manifest leaves out.
 fn manifest(bytes: &[u8], version: &str) -> Result<Vec<u8>, String> {
-    let mut manifest: Map<String, Value> =
-        serde_json::from_slice(bytes).map_err(|e| format!("{MANIFEST}: {e}"))?;
+    let (Value::Object(mut manifest), _) = links::parse_json(MANIFEST, bytes)? else {
+        return Err(format!("{MANIFEST} must be an object"));
+    };
     if let Some(key) = manifest
         .keys()
         .find(|key| !MANIFEST_KEYS.contains(&key.as_str()))
@@ -349,6 +361,7 @@ fn accept(path: &str, bytes: &[u8]) -> Result<bool, String> {
             "{path} has {word:?}, which the directory's policy check refuses; give the sentence directory wording in wording.json"
         ));
     }
+    links::check(path, text)?;
     Ok(kind == "md")
 }
 

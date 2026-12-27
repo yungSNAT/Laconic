@@ -3,6 +3,44 @@
     [
       "\nTest data: tools/laconic-check/tests/corpus/ holds text based on 3\nProductivity Commission reports, copyright Commonwealth of Australia,\nlicensed under the Creative Commons Attribution 3.0 Australia licence\n(https://creativecommons.org/licenses/by/3.0/au/). It is used only to test\nlaconic-check; its NOTICE gives the sources and the changes made. Neither\nApache-2.0 nor the MIT License applies to that material.\n",
       ""
+    ],
+    [
+      "Copyright 2026 Ryan Duguid (https://github.com/ryanduguid)",
+      "Copyright 2026 Ryan Duguid"
+    ],
+    [
+      "Version 2.0; see LICENSE. Retained third-party material",
+      "Version 2.0. Retained third-party material"
+    ],
+    [
+      "i-have-adhd\n(https://github.com/ayghri/i-have-adhd) by Ayoub Ghriss",
+      "i-have-adhd\nby Ayoub Ghriss"
+    ],
+    [
+      "Australian Government Style Manual\n(https://www.stylemanual.gov.au/), copyright Commonwealth of Australia.",
+      "Australian Government Style Manual,\ncopyright Commonwealth of Australia."
+    ]
+  ],
+  "skills/laconic-prose/NOTICE.txt": [
+    [
+      "Copyright 2026 Ryan Duguid (https://github.com/ryanduguid)",
+      "Copyright 2026 Ryan Duguid"
+    ],
+    [
+      "Version 2.0; see LICENSE. Retained third-party material",
+      "Version 2.0. Retained third-party material"
+    ],
+    [
+      "i-have-adhd\n(https://github.com/ayghri/i-have-adhd) by Ayoub Ghriss",
+      "i-have-adhd\nby Ayoub Ghriss"
+    ],
+    [
+      "Australian Government Style Manual\n(https://www.stylemanual.gov.au/), copyright Commonwealth of Australia.",
+      "Australian Government Style Manual,\ncopyright Commonwealth of Australia."
+    ],
+    [
+      "This skill is part of Laconic (https://github.com/yungSNAT/laconic). Keep this\nfile and LICENSE with the skill.",
+      "This skill is part of Laconic. Keep this notice and the licence terms\nwith the skill."
     ]
   ],
   "skills/laconic-prose/SKILL.md": [
@@ -25,6 +63,26 @@
     [
       "or another agent's output",
       "or other AI output"
+    ],
+    [
+      "Preserve [LICENSE](LICENSE),",
+      "Preserve the licence terms,"
+    ],
+    [
+      "[humanizer](https://github.com/blader/humanizer)",
+      "humanizer"
+    ],
+    [
+      "[avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing)",
+      "avoid-ai-writing"
+    ],
+    [
+      "[Sepia](https://github.com/Nanako0129/sepia)",
+      "Sepia"
+    ],
+    [
+      "[Australian Government Style Manual](https://www.stylemanual.gov.au/)",
+      "Australian Government Style Manual"
     ]
   ],
   "skills/laconic-prose/references/aglc4-citation.md": [
@@ -35,6 +93,10 @@
     [
       "not the date you downloaded it.",
       "not the date you read it."
+    ],
+    [
+      "The free PDF (336 pages) is available from law.unimelb.edu.au.",
+      "Melbourne Law School provides the free 336-page PDF."
     ]
   ],
   "skills/laconic-prose/references/edit-and-audit.md": [
@@ -69,6 +131,10 @@
     [
       "The reader is deciding whether to upgrade and what will break.",
       "The reader is deciding whether to take the new version and what will break."
+    ],
+    [
+      "[Sepia](https://github.com/Nanako0129/sepia)",
+      "Sepia"
     ]
   ],
   "skills/laconic-prose/references/patterns.md": [
@@ -87,6 +153,18 @@
     [
       "'A separate agent grades it.'",
       "'A separate reviewer grades it.'"
+    ],
+    [
+      "[humanizer](https://github.com/blader/humanizer)",
+      "humanizer"
+    ],
+    [
+      "[avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing)",
+      "avoid-ai-writing"
+    ],
+    [
+      "[Sepia](https://github.com/Nanako0129/sepia)",
+      "Sepia"
     ]
   ],
   "skills/laconic-prose/references/structured-documents.md": [
@@ -101,6 +179,18 @@
     [
       "(dependency install, server start)",
       "(the tools are ready, the first page loads)"
+    ],
+    [
+      "contributor guide, README,",
+      "contributor guide, project overview,"
+    ],
+    [
+      "- **README:**",
+      "- **Project overview:**"
+    ],
+    [
+      "`SECURITY.md` and `LICENSE`",
+      "`SECURITY.md` and the licence terms"
     ]
   ],
   "skills/laconic-prose/references/style-manual-detail.md": [
@@ -123,6 +213,14 @@
     [
       "en dash U+2013 `&ndash;`, minus U+2212 `&minus;`, hyphen U+2010 `&hyphen;`, em dash U+2014 `&mdash;`.",
       "en dash U+2013, minus U+2212, hyphen U+2010, em dash U+2014."
+    ],
+    [
+      "Australian Government Style Manual at https://www.stylemanual.gov.au/",
+      "Australian Government Style Manual"
+    ],
+    [
+      "Deep-link to the page the user needs, not the homepage.",
+      "Link directly to the page the user needs."
     ]
   ],
   "skills/laconic-prose/references/style-manual-rules.md": [
@@ -133,12 +231,42 @@
     [
       "Resolve uncertain compounds from a dictionary or the Style Manual's website.",
       "When these references do not settle a compound, say so and leave the choice to the user."
+    ],
+    [
+      "[Australian Government Style Manual](https://www.stylemanual.gov.au/)",
+      "Australian Government Style Manual"
     ]
   ],
   "skills/laconic-prose/references/venues.md": [
     [
       "Before drafting for a repository or a recurring venue, read 2 or 3 recent examples (merged PR bodies, earlier release notes, the writer's last email to that recipient, when supplied) and match their length, format and register.",
       "When the user supplies recent examples for a repository or a recurring venue (merged PR bodies, earlier release notes, their last email to that recipient), match their length, format and register."
+    ],
+    [
+      "Structured documents (README, brief, guide, repository docs)",
+      "Structured documents (project overview, brief, guide, repository docs)"
+    ]
+  ],
+  "skills/laconic/NOTICE.txt": [
+    [
+      "Copyright 2026 Ryan Duguid (https://github.com/ryanduguid)",
+      "Copyright 2026 Ryan Duguid"
+    ],
+    [
+      "Version 2.0; see LICENSE. Retained third-party material",
+      "Version 2.0. Retained third-party material"
+    ],
+    [
+      "i-have-adhd\n(https://github.com/ayghri/i-have-adhd) by Ayoub Ghriss",
+      "i-have-adhd\nby Ayoub Ghriss"
+    ],
+    [
+      "Australian Government Style Manual\n(https://www.stylemanual.gov.au/), copyright Commonwealth of Australia.",
+      "Australian Government Style Manual,\ncopyright Commonwealth of Australia."
+    ],
+    [
+      "This skill is part of Laconic (https://github.com/yungSNAT/laconic). Keep this\nfile and LICENSE with the skill.",
+      "This skill is part of Laconic. Keep this notice and the licence terms\nwith the skill."
     ]
   ],
   "skills/laconic/SKILL.md": [

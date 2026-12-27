@@ -132,6 +132,38 @@ fn the_repository_builds_a_skills_only_plugin() {
     }
     assert_eq!(json(&out.join(MANIFEST))["name"], PLUGIN_NAME);
     assert_eq!(json(&crate::root().join(MANIFEST))["name"], "laconic");
+    let root = crate::root();
+    assert_eq!(
+        fs::read(out.join(LICENCE)).unwrap(),
+        fs::read(root.join(LICENCE)).unwrap()
+    );
+    for skill in ["laconic", "laconic-prose"] {
+        assert!(!out.join(format!("skills/{skill}/LICENSE")).exists());
+        let notice = read(&format!("skills/{skill}/NOTICE.txt"));
+        let original = fs::read_to_string(root.join(format!("skills/{skill}/NOTICE"))).unwrap();
+        let terms = |s: &str| {
+            s.split_once("MIT License\n\n")
+                .unwrap()
+                .1
+                .split_once("\n\nAustralian Government Style Manual:")
+                .unwrap()
+                .0
+                .to_owned()
+        };
+        assert_eq!(terms(&notice), terms(&original));
+    }
+    for source in [
+        "github.com/ryanduguid",
+        "github.com/yungSNAT/laconic",
+        "github.com/ayghri/i-have-adhd",
+        "github.com/blader/humanizer",
+        "github.com/conorbronsdon/avoid-ai-writing",
+        "github.com/Nanako0129/sepia",
+        "www.stylemanual.gov.au",
+        "law.unimelb.edu.au",
+    ] {
+        assert!(readme.contains(source), "missing source {source}");
+    }
     let version = json(&out.join(MANIFEST))["version"].clone();
     assert!(version.is_string());
     assert_eq!(
@@ -301,6 +333,19 @@ fn only_regular_files_from_every_source_are_listed() {
     let files = listed(&sources).unwrap();
     assert_eq!(files.len(), SOURCES.len());
     assert_eq!(files["README.md"], "0a1b");
+    let with_copies = sources.clone()
+        + &record("100644", "skills/laconic/LICENSE")
+        + "100644 blob 9876\tskills/extra/LICENSE\0";
+    let shipped = listed(&with_copies).unwrap();
+    assert_eq!(shipped[LICENCE], "0a1b");
+    assert!(!shipped.contains_key("skills/laconic/LICENSE"));
+    assert_eq!(shipped["skills/extra/LICENSE"], "9876");
+    let no_root = sources.replace("\tLICENSE\0", "\tLICENSE/other\0");
+    assert!(
+        listed(&no_root)
+            .unwrap_err()
+            .contains("missing root licence")
+    );
     for mode in ["100755", "120000", "160000"] {
         let listing = sources.clone() + &record(mode, "skills/laconic/x.md");
         assert!(listed(&listing).unwrap_err().contains(mode), "{mode}");
@@ -451,8 +496,62 @@ fn links_must_stay_in_the_plugin() {
             "{link}"
         );
     }
-    let fine = "[u](https://example.com) [a](#use) [s](SKILL.md)\n```\n[f](gone.md)\n```\n";
+    let fine = "[a](#use) [s](SKILL.md)\n```\n[f](gone.md)\n```\n";
     assert!(check(&plugin(&[("skills/laconic/more.md", fine)])).is_ok());
+}
+
+#[test]
+fn directory_addresses_stay_in_the_listing_licence_or_manifest_links() {
+    let allowed = plugin(&[
+        ("README.md", "[Help](https://example.com/help)"),
+        ("LICENSE", "https://example.org/licence"),
+        (
+            MANIFEST,
+            r#"{"author":{"url":"https://example.org"},"homepage":"https://example.org","repository":"https://github.com/a/b"}"#,
+        ),
+    ]);
+    check(&allowed).expect("listing, licence and typed links");
+    for address in [
+        "[source](https://example.org/doc)",
+        "HTTP://EXAMPLE.ORG",
+        "law.unimelb.edu.au",
+        "See www.example.com",
+        "//example.test/path",
+        "See README.md",
+        "See CHANGELOG.md",
+        "See LICENSE",
+        "Use the homepage field.",
+        "See author.url.",
+        "The repository field.",
+    ] {
+        for path in [
+            "skills/a/SKILL.md",
+            "skills/a/LICENSE",
+            NOTICE_TEXT,
+            "skills/a/README.md",
+        ] {
+            let error = refused(path, address);
+            assert!(
+                error.contains("directory link"),
+                "{path} {address}: {error}"
+            );
+        }
+    }
+    for data in [
+        r#"{"description":"https://example.org"}"#,
+        r#"{"author":{"name":"example.org"}}"#,
+        r#"{"keywords":["https:\u002f\u002fexample.org"]}"#,
+        r#"{"homepage":{"note":"https://example.org"}}"#,
+        r#"{"homepage":"https://"}"#,
+        r#"{"repository":"https://example.org and more"}"#,
+        r#"{"author":{"url":"javascript:alert(1)"}}"#,
+    ] {
+        assert!(refused(MANIFEST, data).contains("directory link"), "{data}");
+    }
+    assert!(refused(MANIFEST, "[]").contains("must be an object"));
+    assert!(refused("skills/a/data.json", "{").contains("data.json"));
+    let escaped = r#"{"source":"example\u002eorg"}"#;
+    assert!(refused("skills/a/data.JSON", escaped).contains("directory link"));
 }
 
 #[test]

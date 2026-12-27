@@ -20,6 +20,7 @@ use std::path::Path;
 use std::process::Command;
 
 mod icon;
+mod links;
 mod wording;
 
 use wording::{WORDING, refused_word, reword};
@@ -78,7 +79,7 @@ const DIRECTORY_TOOLS: [&str; 4] = ["Read", "Grep", "Glob", "LS"];
 /// The front matter keys that pre-approve tools.
 const TOOL_KEYS: [&str; 2] = ["allowed-tools", "allowedTools"];
 const TEXT: [&str; 5] = ["md", "txt", "json", "yaml", "yml"];
-/// The only file that ships without an extension, at the root and in each skill.
+/// The only file that ships without an extension.
 const LICENCE: &str = "LICENSE";
 /// The file whose `version` every versioned manifest shares. The build stamps
 /// it into the manifest, and the workflow publishes only when it rises.
@@ -155,6 +156,16 @@ fn listed(listing: &str) -> Result<BTreeMap<String, String>, String> {
             return Err(format!("{source} is not committed at HEAD"));
         }
     }
+    // The root licence covers both skills. Skip only byte-identical copies,
+    // before reading their contents, and keep any distinct terms.
+    let licence = files.get(LICENCE).ok_or("missing root licence")?.clone();
+    files.retain(|path, oid| {
+        *oid != licence
+            || !path.strip_prefix("skills/").is_some_and(|rest| {
+                rest.split_once('/')
+                    .is_some_and(|(_, name)| name == LICENCE)
+            })
+    });
     Ok(files)
 }
 
@@ -349,6 +360,7 @@ fn accept(path: &str, bytes: &[u8]) -> Result<bool, String> {
             "{path} has {word:?}, which the directory's policy check refuses; give the sentence directory wording in wording.json"
         ));
     }
+    links::check(path, text)?;
     Ok(kind == "md")
 }
 

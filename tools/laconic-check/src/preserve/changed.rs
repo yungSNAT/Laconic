@@ -2350,6 +2350,10 @@ mod tests {
             unwrap_markup("We paid Kauri <sup>T\u{0101}ne</sup> Lane."),
             "We paid Kauri T\u{0101}ne Lane."
         );
+        let other: Vec<char> = "<span>1</sup>(x)".chars().collect();
+        assert_eq!(html_markup_end(&other, 0), Some((6, None)));
+        let close: Vec<char> = "</sup>1</sup>(x)".chars().collect();
+        assert_eq!(html_markup_end(&close, 0), Some((6, None)));
         let offset: Vec<char> = "Tāne<sup>1</sup>(note)".chars().collect();
         assert_eq!(html_markup_end(&offset, 4), Some((16, Some(' '))));
         // Unclosed tail shorter than `</sup>` (6 chars), mixed-case close, and non-ASCII char.

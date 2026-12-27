@@ -202,6 +202,17 @@ mod tests {
     }
 
     #[test]
+    fn three_of_six_content_words_are_enough_but_two_are_not() {
+        assert_eq!(
+            reversals(
+                "The red pump is not loud during testing.",
+                "The pump is loud. The red pump is loud."
+            ),
+            ["'loud' is no longer negated in \"The red pump is loud.\""]
+        );
+    }
+
+    #[test]
     fn a_reversal_repeated_across_sentences_is_reported_once() {
         assert_eq!(
             reversals(
@@ -266,6 +277,16 @@ mod tests {
                 "{original} -> {edited}"
             );
         }
+    }
+
+    #[test]
+    fn quotes_exactly_the_limit_without_an_ellipsis() {
+        let padding = "é".repeat(QUOTED - "The pump is loud .".len());
+        let exact = format!("The pump is loud {padding}.");
+        assert_eq!(
+            reversals("The pump is not loud.", &exact),
+            [format!("'loud' is no longer negated in {exact:?}")]
+        );
     }
 
     #[test]

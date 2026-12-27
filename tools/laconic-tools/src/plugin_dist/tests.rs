@@ -431,6 +431,11 @@ fn unsupported_lists_reach_the_policy_check() {
     for list in [
         "  [Read, Bash]",
         "  - [Read, Bash]",
+        "- Read\n-Bash(git:*)",
+        "- Read\n-Bash(git:*) # note: x",
+        "- Read\n-Bash(echo#x) # note: x",
+        "- Read\n-Write # note: x",
+        "- Read\n---Edit",
         "  {tool: Bash}",
         "  - tool: Bash",
         "  - tool:\tRead",
@@ -483,6 +488,9 @@ fn a_tool_the_directory_refuses_fails_the_build() {
             "Edit",
         ),
         ("allowed-tools:\n-Write", "-Write"),
+        ("allowed-tools:\n- Read\n-Bash(git:*)", "-Bash(git:*)"),
+        ("allowed-tools:\n-Write # note: x", "-Write"),
+        ("allowed-tools:\n---Edit", "---Edit"),
         ("allowed-tools:\n\n# note\n  - Read", "#"),
         ("allowed-tools:\n\tWebFetch", "WebFetch"),
         ("'allowed-tools' : Task", "Task"),
@@ -501,6 +509,8 @@ fn a_tool_the_directory_refuses_fails_the_build() {
     for fine in [
         "---\nallowed-tools: Read, Grep Glob,LS\nname: Write\n---\n",
         "---\nallowed-tools:\n  - Read\n  - LS\n---\nWrite\n",
+        "---\nallowed-tools:\n- Read\n-note: kept\n---\n",
+        "---\nallowed-tools:\n- Read\n-note:\n  example: Write\n---\n",
         "Set allowed-tools with care: Write is refused.\n",
     ] {
         assert!(

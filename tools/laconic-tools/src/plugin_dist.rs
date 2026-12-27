@@ -237,9 +237,9 @@ fn indent(line: &str) -> usize {
 
 // YAML requires separation before an inline comment.
 fn before_comment(line: &str) -> &str {
-    line.split_once('#')
-        .filter(|(prefix, _)| prefix.ends_with([' ', '\t']))
-        .map_or(line, |(prefix, _)| prefix)
+    line.match_indices('#')
+        .find(|&(i, _)| line[..i].ends_with([' ', '\t']))
+        .map_or(line, |(i, _)| &line[..i])
         .trim_end()
 }
 
@@ -286,6 +286,13 @@ fn block_tool<'a>(line: &'a str, level: &mut Option<usize>) -> Option<&'a str> {
     None
 }
 
+// In a block mapping the colon ends a word, unlike a tool argument.
+fn mapping_entry(value: &str) -> bool {
+    value
+        .split_ascii_whitespace()
+        .any(|word| word.ends_with(':'))
+}
+
 // A list can start at the key's own indentation. Stop at the next field.
 fn tool_line(line: &str, level: usize) -> bool {
     let depth = indent(line);
@@ -293,11 +300,12 @@ fn tool_line(line: &str, level: usize) -> bool {
     if item.is_empty() || item.starts_with('#') || depth > level {
         return true;
     }
-    // Catch malformed entries such as "-Write" without swallowing a "-key:" field.
+    // Some malformed entries have colons too, as in "-Bash(git:*)".
+    let item = before_comment(item);
     depth == level
         && item.starts_with('-')
-        && !item.starts_with("---")
-        && (tool_item(item).is_some() || !item.contains(':'))
+        && item != "---"
+        && (tool_item(item).is_some() || !mapping_entry(item))
 }
 
 // Only a block mapping has a field indentation. Check other forms in full.
@@ -355,10 +363,7 @@ fn directory_skill(text: &str) -> String {
                 if DIRECTORY_TOOLS.contains(&value) {
                     kept.push_str(item);
                 } else if !value.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
-                    || (value == raw
-                        && value
-                            .split_ascii_whitespace()
-                            .any(|word| word.ends_with(':')))
+                    || (value == raw && mapping_entry(value))
                 {
                     return text.to_owned();
                 }

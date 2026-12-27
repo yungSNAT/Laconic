@@ -147,6 +147,7 @@ fn listed(listing: &str) -> Result<BTreeMap<String, String>, String> {
         }
         files.insert(shipped, oid.to_owned());
     }
+    let licence = files.get(LICENCE).ok_or("missing root licence")?.clone();
     for (source, destination) in SOURCES {
         let folder = format!("{destination}/");
         if !files
@@ -158,7 +159,6 @@ fn listed(listing: &str) -> Result<BTreeMap<String, String>, String> {
     }
     // The root licence covers both skills. Skip only byte-identical copies,
     // before reading their contents, and keep any distinct terms.
-    let licence = files.get(LICENCE).ok_or("missing root licence")?.clone();
     files.retain(|path, oid| {
         *oid != licence
             || !path.strip_prefix("skills/").is_some_and(|rest| {

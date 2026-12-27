@@ -103,6 +103,10 @@
     [
       "When pairing `laconic-check` with an edit pass, separate detection from repair:\n\n1. Run `laconic-check lint --format json --warn [--profile <name>] <file>` to freeze the exact findings list (`file`, `line`, `column`, `rule`, `severity`, `confidence`, `message`).\n2. Pass that JSON payload into the repair pass as a fixed worklist. Consume the exact finding records without re-deriving or inventing additional findings during repair.\n3. Address high-confidence blocking findings first, then medium-confidence and low-confidence advisories where context confirms a real defect. Respect author idioms exempted under `[protect]` in `laconic.toml` or `.laconic-check`.\n4. Verify meaning survival with `laconic-check preserve <original> <edited>` and record any finding intentionally kept with its reason.",
       "When an edit follows an audit, separate detection from repair:\n\n1. Finish the audit and freeze its list of findings: for each, the quoted span, the pattern, the reason and how sure you are.\n2. Work through that list alone. Do not add findings during the repair.\n3. Repair clear defects first, then the judgement calls that context confirms. Leave phrases the writer asked to keep.\n4. Compare the edited text with the original: every name, number, date, quotation, negation, condition and obligation must survive. Tell the user which findings you kept on purpose and why."
+    ],
+    [
+      "it is for the writer, not a changelog.",
+      "give the writer the key edits without listing every change."
     ]
   ],
   "skills/laconic-prose/references/examples.md": [
@@ -135,6 +139,10 @@
     [
       "[Sepia](https://github.com/Nanako0129/sepia)",
       "Sepia"
+    ],
+    [
+      "such as Keep a Changelog categories or the repository's own headings",
+      "such as standard release categories or the repository's own headings"
     ]
   ],
   "skills/laconic-prose/references/patterns.md": [
@@ -165,6 +173,10 @@
     [
       "[Sepia](https://github.com/Nanako0129/sepia)",
       "Sepia"
+    ],
+    [
+      "- Changelog categories, issue and PR templates",
+      "- Release note categories, issue and PR templates"
     ]
   ],
   "skills/laconic-prose/references/structured-documents.md": [

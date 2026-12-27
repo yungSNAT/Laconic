@@ -44,7 +44,7 @@ Nothing. The plugin is plain text: 2 sets of writing instructions and their refe
 
 [Ryan Duguid](https://github.com/ryanduguid) maintains [Laconic](https://github.com/yungSNAT/laconic). The writing guidance draws on [i-have-adhd](https://github.com/ayghri/i-have-adhd), [humanizer](https://github.com/blader/humanizer) and its forks, [avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing) and [Sepia](https://github.com/Nanako0129/sepia). The notices credit each contributor.
 
-The Australian English rules restate the [Australian Government Style Manual](https://www.stylemanual.gov.au/) in Laconic's own words. [Melbourne Law School](https://law.unimelb.edu.au/) provides the Australian Guide to Legal Citation.
+The Australian English rules restate the [Australian Government Style Manual](https://www.stylemanual.gov.au/) in Laconic's own words. [Melbourne Law School](https://law.unimelb.edu.au/) provides the Australian Guide to Legal Citation. The release notes guide uses [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) as an example of a conventional structure.
 
 ## Licence
 

@@ -161,6 +161,7 @@ fn the_repository_builds_a_skills_only_plugin() {
         "github.com/Nanako0129/sepia",
         "www.stylemanual.gov.au",
         "law.unimelb.edu.au",
+        "keepachangelog.com/en/1.1.0/",
     ] {
         assert!(readme.contains(source), "missing source {source}");
     }
@@ -340,7 +341,7 @@ fn only_regular_files_from_every_source_are_listed() {
     assert_eq!(shipped[LICENCE], "0a1b");
     assert!(!shipped.contains_key("skills/laconic/LICENSE"));
     assert_eq!(shipped["skills/extra/LICENSE"], "9876");
-    let no_root = sources.replace("\tLICENSE\0", "\tLICENSE/other\0");
+    let no_root = sources.replace(&record("100644", LICENCE), "");
     assert!(
         listed(&no_root)
             .unwrap_err()

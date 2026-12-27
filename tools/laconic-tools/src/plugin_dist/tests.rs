@@ -299,6 +299,36 @@ fn tool_lists_leave_descriptions_and_sibling_fields_unchanged() {
 }
 
 #[test]
+fn tool_comments_cannot_extend_a_multiline_description() {
+    for (tools, kept) in [
+        ("  - Edit\n", ""),
+        ("  - Read\n  - Edit\n", "allowed-tools:\n  - Read\n"),
+    ] {
+        let description = "---\ndescription: |\n  Example\n";
+        for end in ["\n", "\r\n"] {
+            let input = format!("{description}allowed-tools:\n  # note\n{tools}---\n");
+            let safe = directory_skill(&input.replace('\n', end));
+            assert_eq!(
+                safe,
+                format!("{description}# note\n{kept}---\n").replace('\n', end)
+            );
+            assert_eq!(refused_tool(&safe), None);
+        }
+    }
+}
+
+#[test]
+fn tool_examples_in_the_body_are_not_declarations() {
+    for end in ["\n", "\r\n"] {
+        let text = "---\nname: x\n---\nAllowedTools: Write\n".replace('\n', end);
+        assert_eq!(directory_skill(&text), text);
+        assert_eq!(refused_tool(&text), None);
+        let field = "---\nname: x\n---extra: field\nAllowedTools: Write\n---\n";
+        assert_eq!(refused_tool(&field.replace('\n', end)), Some("Write"));
+    }
+}
+
+#[test]
 fn quoted_tools_and_comments_survive_filtering() {
     for list in [
         "allowed-tools:\n  - 'Read'\n  - \"LS\"\n  - Grep # search\n",

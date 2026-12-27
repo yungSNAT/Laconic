@@ -275,7 +275,10 @@ fn skill_mapping(text: &str) -> Option<(&str, &str, usize)> {
     if !text.starts_with("---\n") && !text.starts_with("---\r\n") {
         return None;
     }
-    let (matter, body) = text.split_at(text.find("\n---")? + 1);
+    let end = text
+        .match_indices("\n---")
+        .find(|(i, _)| text[i + 1..].lines().next().map(before_comment) == Some("---"))?;
+    let (matter, body) = text.split_at(end.0 + 1);
     let first = matter
         .lines()
         .skip(1)
@@ -306,7 +309,9 @@ fn directory_skill(text: &str) -> String {
         while let Some(item) = lines.next_if(|item| tool_line(item, level)) {
             let trimmed = item.trim_start();
             if trimmed.starts_with('#') {
-                out.push_str(item);
+                // Keep comments outside the list and any preceding block scalar.
+                out.push_str(&line[..level]);
+                out.push_str(trimmed);
             } else if !trimmed.is_empty() {
                 // An empty item can introduce a nested list. Leave the original
                 // declaration for the policy check instead of flattening it.
@@ -334,11 +339,11 @@ fn directory_skill(text: &str) -> String {
 }
 
 /// The first word under a pre-approved tools key that is not one of
-/// `DIRECTORY_TOOLS`. It reads the whole text, and any form of list other than
-/// `- tool` lines or a comma-separated line, as refused, so it needs no YAML
-/// parser and errs towards refusing.
+/// `DIRECTORY_TOOLS`. Check a skill's front matter, or the whole file if there
+/// is no recognised mapping. Only block lists and one-line lists are supported.
 fn refused_tool(text: &str) -> Option<&str> {
     let mapping = skill_mapping(text);
+    let text = mapping.map_or(text, |(matter, _, _)| matter);
     // ASCII case folding preserves byte offsets and the original tool names.
     let lower = text.to_ascii_lowercase();
     TOOL_KEYS
@@ -360,7 +365,7 @@ fn refused_tool(text: &str) -> Option<&str> {
             }
             let depth = indent(prefix);
             // A key in a nested mapping or a multiline description is not a permission.
-            if mapping.is_some_and(|(matter, _, level)| i < matter.len() && depth > level) {
+            if mapping.is_some_and(|(_, _, level)| depth > level) {
                 return None;
             }
             Some((value, depth))

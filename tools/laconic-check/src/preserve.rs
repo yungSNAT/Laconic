@@ -1003,8 +1003,10 @@ fn unsigned(token: &str) -> String {
 /// including a marker inside bold or strong emphasis ('**1. Plan**', '**1.** Plan').
 /// shortcut: a hard-wrapped line starting '12. ' reads as a marker, so markers stop at
 /// 2 digits; a longer list reports its later markers as numbers.
-fn without_list_markers(text: &str) -> String {
-    text.lines()
+fn without_list_markers(text: &str) -> (String, bool) {
+    let mut removed = false;
+    let text = text
+        .lines()
         .map(|line| {
             let body = line.trim_start();
             let (body, close) = ["**", "__"]
@@ -1017,12 +1019,16 @@ fn without_list_markers(text: &str) -> String {
                 .map(|rest| rest.strip_prefix(close).unwrap_or(rest))
                 .and_then(|rest| rest.strip_prefix([' ', '\t']));
             match text {
-                Some(text) if (1..=2).contains(&digits) => text,
+                Some(text) if (1..=2).contains(&digits) => {
+                    removed = true;
+                    text
+                }
                 _ => line,
             }
         })
         .collect::<Vec<_>>()
-        .join("\n")
+        .join("\n");
+    (text, removed)
 }
 
 /// Whether a percentage word follows, so '5 per cent' and '5%' are the same value.
@@ -1276,91 +1282,81 @@ fn numbers(text: &str, pounds: &HashSet<String>) -> Vec<String> {
 }
 
 fn numbers_with_prose(raw_text: &str, prose_text: &str, pounds: &HashSet<String>) -> Vec<String> {
-    let text = without_list_markers(raw_text);
-    let changed_markers = text.len() != raw_text.len();
     let mut out = Vec::new();
-    if text.as_bytes().iter().any(u8::is_ascii_digit) {
+    let mut spelled_src = Cow::Borrowed(prose_text);
+    if raw_text.as_bytes().iter().any(u8::is_ascii_digit) {
+        let (text, removed) = without_list_markers(raw_text);
+        // Normalising line endings leaves the prose tokens intact.
+        if removed {
+            spelled_src = Cow::Owned(prose(&text));
+        }
         let chars: Vec<char> = text.chars().collect();
         // Where the last number started and ended, and its currency.
         let mut last: Option<(usize, usize, String)> = None;
-        // Where the last time ended.
-        let mut last_time: Option<usize> = None;
-        let mut i = 0;
-        while i < chars.len() {
-            let starts = chars[i].is_ascii_digit() && (i == 0 || !chars[i - 1].is_alphanumeric());
-            if starts {
-                let mut j = numeric_span_end(&chars, i, true);
-                let mut token: String = chars[i..j]
-                    .iter()
-                    .collect::<String>()
-                    .trim_end_matches(['.', ','])
-                    .to_string();
-                // A time is one number, its hour and minutes, and ':00' adds nothing to the hour:
-                // '5:00 p.m.' and '5pm' name the same time, but '5:30' is not 5. Out of a time's
-                // context, as in the ratio '5:30' or 'John 3:16', each side is its own number.
-                let minutes = chars
-                    .get(j + 1..j + 3)
-                    .filter(|m| m.iter().all(char::is_ascii_digit));
-                if let Some(minutes) = minutes
-                    && chars[j] == ':'
-                    && token.chars().all(|c| c.is_ascii_digit())
-                    && !chars.get(j + 3).is_some_and(char::is_ascii_digit)
-                    && time_context(
-                        &chars,
-                        i,
-                        j + 3,
-                        last_time.is_some_and(|end| i - end <= RANGE_GAP),
-                    )
-                {
-                    if minutes != ['0', '0'] {
-                        token = format!("{token}:{}", minutes.iter().collect::<String>());
-                    }
-                    j += 3;
-                    last_time = Some(j);
-                }
-                let after: String = chars[j..chars.len().min(j + 12)].iter().collect();
-                let percent = !token.ends_with('%') && starts_with_percent(&after);
-                let token = if percent { token + "%" } else { token };
-                let (start, mut negative, mut currency) = number_prefix(&chars, i);
-                // A full stop or comma after the digits ends the clause: 'Pay 30. Dollars ...'.
-                if currency.is_empty() && !matches!(chars[j - 1], '.' | ',') {
-                    let pound = pounds.contains(&number_value(&token));
-                    currency = spelled_currency(&chars[j..], pound).to_string();
-                }
-                // A range's upper bound without its own currency shares its lower bound's: '$5-10'
-                // is $5 to $10, but 'from $5 to 10 euros' ends in euros.
-                if let Some((from, end, mark)) = &last
-                    && currency.is_empty()
-                    && chars
-                        .get(*end..start)
-                        .is_some_and(|between| joins_range(&chars[..*from], between))
-                {
-                    currency = mark.clone();
-                }
-                last = Some((start, j, currency.clone()));
-                // Accounting brackets mark a negative amount of money or a grouped figure: '($250)'
-                // or '(1,200)'. Any other number in brackets, such as a note '(3)', a share '(62%)'
-                // or '(1,200%)', or a ratio '(2.5)', is an aside, not an amount.
-                let amount = !currency.is_empty() || (token.contains(',') && !token.ends_with('%'));
-                if start > 0 && chars[start - 1] == '(' && chars.get(j) == Some(&')') && amount {
-                    negative = true;
-                }
-                let sign = if negative { "-" } else { "" };
-                out.push(format!("{sign}{currency}{token}"));
-                i = j;
-            } else {
-                i += 1;
+        // Last position at which another time can continue the range.
+        let mut range_until: Option<usize> = None;
+        let mut consumed = 0;
+        for (i, digit) in chars.iter().enumerate() {
+            if !digit.is_ascii_digit() || i < consumed || (i != 0 && chars[i - 1].is_alphanumeric())
+            {
+                continue;
             }
+            let mut j = numeric_span_end(&chars, i, true);
+            let mut token: String = chars[i..j]
+                .iter()
+                .collect::<String>()
+                .trim_end_matches(['.', ','])
+                .to_string();
+            // A time is one number, its hour and minutes, and ':00' adds nothing to the hour:
+            // '5:00 p.m.' and '5pm' name the same time, but '5:30' is not 5. Out of a time's
+            // context, as in the ratio '5:30' or 'John 3:16', each side is its own number.
+            let end = j + 3;
+            if let Some([':', tens, units]) = chars.get(j..end)
+                && tens.is_ascii_digit()
+                && units.is_ascii_digit()
+                && token.chars().all(|c| c.is_ascii_digit())
+                && !chars.get(end).is_some_and(char::is_ascii_digit)
+                && time_context(&chars, i, end, range_until.is_some_and(|until| i <= until))
+            {
+                if (*tens, *units) != ('0', '0') {
+                    token = format!("{token}:{tens}{units}");
+                }
+                j = end;
+                range_until = Some(j + RANGE_GAP);
+            }
+            let after: String = chars[j..chars.len().min(j + 12)].iter().collect();
+            let percent = !token.ends_with('%') && starts_with_percent(&after);
+            let token = if percent { token + "%" } else { token };
+            let (start, mut negative, mut currency) = number_prefix(&chars, i);
+            // A full stop or comma after the digits ends the clause: 'Pay 30. Dollars ...'.
+            if currency.is_empty() && !matches!(chars[j - 1], '.' | ',') {
+                let pound = pounds.contains(&number_value(&token));
+                currency = spelled_currency(&chars[j..], pound).to_string();
+            }
+            // A range's upper bound without its own currency shares its lower bound's: '$5-10'
+            // is $5 to $10, but 'from $5 to 10 euros' ends in euros.
+            if let Some((from, end, mark)) = &last
+                && currency.is_empty()
+                && chars
+                    .get(*end..start)
+                    .is_some_and(|between| joins_range(&chars[..*from], between))
+            {
+                currency = mark.clone();
+            }
+            last = Some((start, j, currency.clone()));
+            // Accounting brackets mark a negative amount of money or a grouped figure: '($250)'
+            // or '(1,200)'. Any other number in brackets, such as a note '(3)', a share '(62%)'
+            // or '(1,200%)', or a ratio '(2.5)', is an aside, not an amount.
+            let amount = !currency.is_empty() || (token.contains(',') && !token.ends_with('%'));
+            if start > 0 && chars[start - 1] == '(' && chars.get(j) == Some(&')') && amount {
+                negative = true;
+            }
+            let sign = if negative { "-" } else { "" };
+            out.push(format!("{sign}{currency}{token}"));
+            consumed = j;
         }
     }
-    let spelled_prose;
-    let spelled_src = if changed_markers {
-        spelled_prose = prose(&text);
-        spelled_prose.as_str()
-    } else {
-        prose_text
-    };
-    let spelled = words(spelled_src);
+    let spelled = words(&spelled_src);
     out.extend(spelled.iter().enumerate().filter_map(|(i, w)| {
         let percent = match spelled.get(i + 1).map(String::as_str) {
             Some("percent") => true,
@@ -1545,37 +1541,7 @@ pub(crate) fn split_code_with_meta(text: &str) -> (Vec<String>, Vec<(usize, usiz
 }
 
 pub(crate) fn split_code_has_unmatched(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    let Some(first) = text.find('`') else {
-        return false;
-    };
-    let mut runs: Vec<(usize, usize)> = Vec::new();
-    let mut by_len: HashMap<usize, VecDeque<usize>> = HashMap::new();
-    let mut i = first;
-    while let Some(rel) = text[i..].find('`') {
-        let start = i + rel;
-        let len = bytes[start..].iter().take_while(|&&b| b == b'`').count();
-        runs.push((start, len));
-        by_len.entry(len).or_default().push_back(start);
-        i = start + len;
-    }
-    let mut cursor = 0;
-    for (start, len) in runs {
-        if start < cursor {
-            continue;
-        }
-        let close = by_len.get_mut(&len).and_then(|positions| {
-            while positions.front().is_some_and(|&p| p <= start) {
-                positions.pop_front();
-            }
-            positions.pop_front()
-        });
-        match close {
-            Some(end) => cursor = end + len,
-            None => return true,
-        }
-    }
-    false
+    split_code_with_meta(text).2
 }
 
 fn split_code(text: &str) -> (Vec<String>, String) {
@@ -1786,6 +1752,56 @@ fn count_meaning(tokens: &[String]) -> [usize; MEANING_COUNT] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_removing_a_list_marker_invalidates_the_shared_prose() {
+        for ending in ["", "\n", "\r\n"] {
+            let text = format!("At 3 pm\r\ncheck 20 items.{ending}");
+            let (normalised, removed) = without_list_markers(&text);
+            assert_eq!(normalised, "At 3 pm\ncheck 20 items.");
+            assert!(!removed);
+            let list = format!("one{ending}\n**2.** per cent");
+            assert!(without_list_markers(&list).1);
+            assert_eq!(numbers(&list, &HashSet::new()), ["1%"]);
+        }
+    }
+
+    #[test]
+    fn time_ranges_stop_at_the_gap_limit_and_require_two_minute_digits() {
+        let parse = |text| numbers(text, &HashSet::new());
+        assert_eq!(parse("from 5:10      and 6:20"), ["5:10", "6:20"]);
+        assert_eq!(parse("from 5:10       and 6:20"), ["5:10", "6", "20"]);
+        assert_eq!(parse("at 5:300 then 7:15pm"), ["5", "300", "7:15"]);
+        assert_eq!(parse("A12 3:4x 8:x5"), ["3", "4", "8"]);
+    }
+
+    #[test]
+    fn indexes_keep_each_amount_and_count_in_its_own_slot() {
+        let items = Extracted::new("Pay £7 and weigh 7 kg, then add 9.");
+        assert_eq!(items.pound_amounts(), &HashSet::from(["7".to_string()]));
+        assert_eq!(
+            items.unsigned_number_counts(),
+            HashMap::from([("7".to_string(), 2), ("9".to_string(), 1)])
+        );
+        let keys = MEANING_WORDS.iter().chain(MEANING_PHRASES);
+        assert_eq!(items.meaning_counts.len(), keys.clone().count());
+        for (index, word) in keys.enumerate() {
+            assert_eq!(meaning_entry_index(word), Some(index));
+            let example = word.replace('N', "5");
+            let sample = Extracted::new(&example);
+            assert_eq!(sample.raw_meaning_count(index), 1, "{word}");
+        }
+    }
+
+    #[test]
+    fn names_start_with_a_capital_and_skip_inline_code_and_links() {
+        let runs = word_runs("one two three (Priya Devi Nair.");
+        assert!(runs.contains("Priya Devi Nair"));
+        assert!(runs.contains("Devi Nair"));
+        assert!(!runs.contains("three Priya"));
+        assert_eq!(name_runs("Priya `sample` Nair"), ["Priya Nair"]);
+        assert_eq!(name_runs("Priya https://example.org Nair"), ["Priya Nair"]);
+    }
 
     fn chars(text: &str) -> Vec<char> {
         text.chars().collect()

@@ -92,12 +92,7 @@ fn analyse<'a>(original: &'a str, edited: &'a str) -> Analysis<'a> {
         } else if let Some(entries) = try_local_hunk(&ctx, hunk) {
             entries
         } else {
-            let mut text = a[..a0].concat();
-            // The original's last line has no line end and the hunk inserts after it.
-            if !text.is_empty() && !text.ends_with('\n') {
-                text.push('\n');
-            }
-            text.extend(b[b0..b1].iter().chain(&a[a1..]).copied());
+            let text = apply_hunk(&a[..a0], &b[b0..b1], &a[a1..]);
             let hunk_edit = Extracted::new(&text);
             entries("dropped", missing_extracted(&orig, &hunk_edit))
                 .chain(entries("changed", changed_extracted(&orig, &hunk_edit)))
@@ -375,15 +370,23 @@ fn hunks(a: &[&str], b: &[&str]) -> Vec<Hunk> {
     out
 }
 
+fn apply_hunk(before: &[&str], replacement: &[&str], after: &[&str]) -> String {
+    let mut text = before.concat();
+    // Appending after a final line without a terminator must start a new line.
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.extend(replacement.iter().chain(after).copied());
+    text
+}
+
 fn is_blank_line(line: &str) -> bool {
     line == "\n" || line == "\r\n"
 }
 
 fn strictly_inside_code(ranges: &[(usize, usize)], pos: usize) -> bool {
     let idx = ranges.partition_point(|&(_, end)| end <= pos);
-    ranges
-        .get(idx)
-        .is_some_and(|&(start, end)| start < pos && pos < end)
+    ranges.get(idx).is_some_and(|&(start, _)| start < pos)
 }
 
 fn enclosing_code_span(
@@ -521,12 +524,8 @@ fn try_local_hunk(ctx: &LocalContext<'_, '_>, ((a0, a1), (b0, b1)): Hunk) -> Opt
         ctx.need_blank,
     )?;
     let local_orig_text = ctx.a[lo..hi].concat();
-    let mut local_edit_text = ctx.a[lo..a0].concat();
-    if a0 == ctx.a.len() && !local_edit_text.is_empty() && !local_edit_text.ends_with('\n') {
-        local_edit_text.push('\n');
-    }
-    local_edit_text.extend(ctx.b[b0..b1].iter().chain(&ctx.a[a1..hi]).copied());
-    let fixed_pounds = (!ctx.orig_pounds.is_empty()).then_some(ctx.orig_pounds);
+    let local_edit_text = apply_hunk(&ctx.a[lo..a0], &ctx.b[b0..b1], &ctx.a[a1..hi]);
+    let fixed_pounds = Some(ctx.orig_pounds);
     let local_orig = Extracted::new_with_pounds(&local_orig_text, fixed_pounds);
     let local_edit = Extracted::new_with_pounds(&local_edit_text, fixed_pounds);
     Some(local_hunk_entries(ctx, &local_orig, &local_edit))
@@ -589,17 +588,36 @@ fn prose_guard_stats(
     };
     let spans = code_ranges[idx..]
         .iter()
-        .take_while(|&&(s, _)| s < line_end);
-    for &(s, e) in spans {
-        if s > pos {
-            add_slice(pos, s);
-        }
-        pos = pos.max(e).min(line_end);
+        .take_while(|&&(start, _)| (..line_end).contains(&start));
+    for &(start, end) in spans {
+        add_slice(pos, start.max(pos));
+        pos = end.min(line_end);
     }
-    if pos < line_end {
-        add_slice(pos, line_end);
-    }
+    add_slice(pos, line_end);
     (bytes, words)
+}
+
+/// Scan outwards from a hunk. Each step pairs the line with its outer boundary.
+fn guard_edge(
+    lines: &[&str],
+    starts: &[usize],
+    code: &[(usize, usize)],
+    mut need_blank: bool,
+    steps: impl Iterator<Item = (usize, usize)>,
+) -> Option<usize> {
+    let (mut bytes, mut words) = (0, 0);
+    for (line, edge) in steps {
+        if is_blank_line(lines[line]) && !strictly_inside_code(code, starts[line]) {
+            need_blank = false;
+        }
+        let (b, w) = prose_guard_stats(lines[line], starts[line], code);
+        bytes += b;
+        words += w;
+        if !need_blank && bytes >= 64 && words >= 5 && !strictly_inside_code(code, starts[edge]) {
+            return Some(edge);
+        }
+    }
+    None
 }
 
 /// Returns a line window `lo..hi` around `a0..a1` whose guard zones contain at least 64 bytes and
@@ -618,38 +636,10 @@ fn safe_window(
     {
         return None;
     }
-    let mut lo = a0;
-    let (mut saw_blank, mut bytes, mut words) = (!need_blank, 0usize, 0usize);
-    while lo > 0
-        && (!(saw_blank && bytes >= 64 && words >= 5)
-            || strictly_inside_code(code_ranges, line_starts[lo]))
-    {
-        lo -= 1;
-        let line_start = line_starts[lo];
-        let line = a[lo];
-        if !strictly_inside_code(code_ranges, line_start) {
-            saw_blank |= is_blank_line(line);
-        }
-        let (b, w) = prose_guard_stats(line, line_start, code_ranges);
-        bytes += b;
-        words += w;
-    }
-    let mut hi = a1;
-    let (mut saw_blank, mut bytes, mut words) = (!need_blank, 0usize, 0usize);
-    while hi < a.len()
-        && (!(saw_blank && bytes >= 64 && words >= 5)
-            || strictly_inside_code(code_ranges, line_starts[hi]))
-    {
-        let line_start = line_starts[hi];
-        let line = a[hi];
-        if !strictly_inside_code(code_ranges, line_start) {
-            saw_blank |= is_blank_line(line);
-        }
-        let (b, w) = prose_guard_stats(line, line_start, code_ranges);
-        bytes += b;
-        words += w;
-        hi += 1;
-    }
+    let left = (0..a0).rev().map(|i| (i, i));
+    let right = (a1..a.len()).map(|i| (i, i + 1));
+    let lo = guard_edge(a, line_starts, code_ranges, need_blank, left).unwrap_or(0);
+    let hi = guard_edge(a, line_starts, code_ranges, need_blank, right).unwrap_or(a.len());
     Some((lo, hi))
 }
 
@@ -693,20 +683,15 @@ fn local_hunk_entries(
                 return true;
             };
             let num = item.split(' ').next().unwrap_or(item.as_str());
-            let o_c = *o_u.get(num).unwrap_or(&0);
-            if is_drop {
-                let lo_u = *local_orig_unsigned
-                    .get_or_insert_with(|| local_orig.unsigned_number_counts())
-                    .get(num)
-                    .unwrap_or(&0);
-                let le_u = *local_edit_unsigned
-                    .get_or_insert_with(|| local_edit.unsigned_number_counts())
-                    .get(num)
-                    .unwrap_or(&0);
-                o_c + le_u > lo_u
-            } else {
-                o_c > 0
+            if !is_drop {
+                return o_u.contains_key(num);
             }
+            let count = *o_u.get(num).unwrap_or(&0);
+            let before =
+                local_orig_unsigned.get_or_insert_with(|| local_orig.unsigned_number_counts());
+            let after =
+                local_edit_unsigned.get_or_insert_with(|| local_edit.unsigned_number_counts());
+            count + after.get(num).copied().unwrap_or(0) > before.get(num).copied().unwrap_or(0)
         };
         if *verb == "dropped" {
             let key = item_key(kind, item);
@@ -720,8 +705,7 @@ fn local_hunk_entries(
                 .or_insert_with(|| local_edit.key_counts(kind))
                 .get(&key)
                 .unwrap_or(&0);
-            let full_c = *ctx.orig_counts[kind].get(&key).unwrap_or(&0);
-            if full_c > 0 && lo_c == full_c && le_c == 0 && qty_ok(true) {
+            if ctx.orig_counts[kind].get(&key) == Some(&lo_c) && le_c == 0 && qty_ok(true) {
                 out.push((*verb, *kind, item.clone()));
             }
         } else if local_edit.contains_item(kind, item) && qty_ok(false) {
@@ -795,6 +779,66 @@ fn matches(a: &[&str], b: &[&str]) -> Vec<(usize, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn applying_a_hunk_preserves_line_breaks_at_both_edges() {
+        assert_eq!(apply_hunk(&[], &["x\n"], &["y"]), "x\ny");
+        assert_eq!(apply_hunk(&["x"], &["y"], &[]), "x\ny");
+        assert_eq!(apply_hunk(&["x\r\n"], &["y"], &[]), "x\r\ny");
+        assert_eq!(apply_hunk(&["x\n"], &[], &["z"]), "x\nz");
+    }
+
+    fn window(text: &str, line: usize, blank: bool) -> Option<(usize, usize)> {
+        let lines: Vec<_> = text.split_inclusive('\n').collect();
+        let starts = compute_line_starts(&lines);
+        let ranges = Extracted::new(text).code_ranges;
+        safe_window(&lines, &starts, &ranges, line, line + 1, blank)
+    }
+
+    #[test]
+    fn each_guard_needs_64_bytes_and_five_words() {
+        let cases = [
+            (format!("{} b c d e", "a".repeat(60)), (2, 5)),
+            (format!("{} b c d e", "a".repeat(59)), (0, 7)),
+            (format!("{} b c d", "a".repeat(61)), (0, 7)),
+        ];
+        for (guard, expected) in cases {
+            let text = format!("outer\n\n{guard}\nedit\n{guard}\n\r\nouter");
+            assert_eq!(window(&text, 3, false), Some(expected));
+        }
+        let half = format!("{} b c", "a".repeat(30));
+        let split = format!("outside\n{half}\n{half}\nedit\n{half}\n{half}\noutside");
+        assert_eq!(window(&split, 3, false), Some((1, 6)));
+    }
+
+    #[test]
+    fn guards_cross_code_spans_but_only_count_blank_lines_in_prose() {
+        let pad = format!("{} b c d e", "a".repeat(60));
+        let text = format!("out\n\n`start\n\nend` {pad}\nedit\n{pad} `start\n\nend`\n\r\nout");
+        assert_eq!(window(&text, 5, false), Some((2, 9)));
+        assert_eq!(window(&text, 5, true), Some((1, 10)));
+        assert_eq!(window(&text, 4, false), None);
+        assert_eq!(window(&text, 6, false), None);
+    }
+
+    #[test]
+    fn a_unit_change_requires_the_figure_on_both_sides() {
+        let original = "Weigh 5 kg.\n";
+        let orig = Extracted::new(original);
+        let a = [original];
+        for (verb, item, edited, marked) in [
+            ("dropped", "5 kg", "Weigh 6 kg.\n", false),
+            ("dropped", "5 kg", "Weigh 5 g.\n", true),
+            ("added", "6 kg", "Weigh 6 kg.\n", false),
+            ("added", "5 g", "Weigh 5 g.\n", true),
+        ] {
+            let b = [edited];
+            let global = [(verb, "quantity", item.to_owned())];
+            let ctx = LocalContext::new(original, &a, &b, &orig, &global);
+            let found = try_local_hunk(&ctx, ((0, 1), (0, 1))).unwrap();
+            assert_eq!(!found.is_empty(), marked, "{verb} {item}");
+        }
+    }
 
     #[test]
     fn local_window_matches_full_extraction_with_pounds_and_quantities() {
@@ -1082,7 +1126,7 @@ mod tests {
         assert_matches_full_doc(code_mix_orig, &code_mix_edit);
         assert_matches_full_doc("5\nx\n5\n", "6\nx\n6\n");
 
-        // 7. Missing trailing newline parity and zero-allocation unmatched backtick checker.
+        // 7. Missing trailing newline and unmatched backticks.
         assert_matches_full_doc("Pay 5", "Pay 5\n10\n");
         assert!(!split_code_has_unmatched("no backticks here"));
         assert!(!split_code_has_unmatched("a ``x`y`` b `z` c"));

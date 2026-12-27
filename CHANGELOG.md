@@ -10,6 +10,10 @@ The manifests other than Claude Code's declare plugin 0.6.3, so a build from `ma
 
 - The directory build rejects duplicate paths in `wording.json`. Changes to that file now need a changelog entry.
 
+### `laconic-check`: changed
+
+- `preserve` indexes sentences when matching edits and checking for reversals. The linter also narrows the project phrases it checks at each position.
+
 ## [plugin 0.6.3] - 2026-12-27
 
 ### Plugin: changed

@@ -252,7 +252,13 @@ fn npm_release_requires_a_successful_registry_lookup() {
         .unwrap();
     let (_, script) = step.split_once("run: |\n").unwrap();
     // No network or registry access. Only Bash builtins and these stubs are available.
-    let stubs = r#"curl() { echo "$response"; }
+    let stubs = r#"curl() {
+    if [[ $response == timeout ]]; then
+        echo 200
+        return 28
+    fi
+    echo "$response"
+}
 npm() { echo "called $1"; }
 "#;
     for (response, code, publish) in [
@@ -262,6 +268,7 @@ npm() { echo "called $1"; }
         ("403", 1, false),
         ("429", 1, false),
         ("500", 1, false),
+        ("timeout", 28, false),
     ] {
         let result = run(
             Command::new("/bin/bash")

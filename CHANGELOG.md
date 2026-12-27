@@ -15,6 +15,7 @@ The manifests other than Claude Code's declare plugin 0.6.3, so a build from `ma
 ### `laconic-check`: changed
 
 - `preserve` indexes sentences when matching edits and checking for reversals. The linter also narrows the project phrases it checks at each position.
+- The crate includes its licence and third-party notices. Its manifest allows publication only on crates.io.
 - `lint` reuses sentence boundaries and column counts and buffers its output. The build now expands the Australian English dictionary once for all runs.
 
 ## [plugin 0.6.3] - 2026-12-27

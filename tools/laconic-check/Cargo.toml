@@ -6,7 +6,8 @@ rust-version = "1.100"
 license = "Apache-2.0"
 repository = "https://github.com/yungSNAT/Laconic"
 description = "Flags Australian English and house-style candidates in Markdown prose, and checks that an edit kept numbers, code, URLs and negations."
-publish = false
+publish = ["crates-io"]
+include = ["/src/", "/build.rs", "/LICENSE", "/NOTICE"]
 
 # `cargo binstall laconic-check` installs the release archive's binary instead of building it.
 [package.metadata.binstall]

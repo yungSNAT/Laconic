@@ -122,7 +122,10 @@ fn the_repository_page_builds() {
         .split_once("' 'wasm-unsafe-eval'; style-src 'sha256-")
         .expect("CSP style-src");
     let style_hash = rest
-        .strip_suffix("'; img-src data:; base-uri 'none'; form-action 'none'")
+        .strip_suffix(
+            "'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; \
+             base-uri 'none'; form-action 'none'",
+        )
         .expect("CSP suffix");
     for digest in [script_hash, style_hash] {
         assert_eq!(digest.len(), 44, "unexpected hash length: {digest}");
@@ -138,6 +141,8 @@ fn the_repository_page_builds() {
         "<meta name=\"description\"",
         "<meta property=\"og:image\"",
         "<link rel=\"icon\" href=\"data:image/svg+xml,",
+        "<link rel=\"manifest\" href=\"manifest.webmanifest\">",
+        "navigator.serviceWorker?.register(\"sw.js\")",
     ] {
         assert!(page.contains(wanted), "no {wanted}");
     }

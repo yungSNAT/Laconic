@@ -9,8 +9,12 @@ while IFS= read -r -d '' change; do
   IFS= read -r -d '' path || exit 1
   case "$path" in
     README.md|README.es.md|README.ja.md|README.ko.md|README.zh-CN.md|\
-    INSTALL.md|CONTRIBUTING.md|CHANGELOG.md|SECURITY.md|\
-    docs/brief-factcheck.md|docs/lint-speed-benchmark.md|docs/pattern-coverage.md|docs/rules.md)
+    INSTALL.md|CONTRIBUTING.md|CHANGELOG.md|SECURITY.md|AGENTS.md|GEMINI.md|llms.txt|\
+    LICENSE|NOTICE|.codacy.yaml|.coderabbit.yaml|.pr_agent.toml|\
+    .github/assets/banner.svg|.github/assets/banner-light.svg|\
+    .github/assets/banner-phone.svg|.github/assets/banner-phone-light.svg|\
+    .github/assets/badges/licence.svg|.github/assets/badges/slsa.svg|.github/assets/badges/virustotal.svg|\
+    docs/brief-factcheck.md|docs/checker.md|docs/lint-speed-benchmark.md|docs/pattern-coverage.md|docs/rules.md)
       seen=true ;;
     *) exit 1 ;;
   esac

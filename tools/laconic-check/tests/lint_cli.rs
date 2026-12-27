@@ -178,12 +178,15 @@ fn a_commit_message_is_linted_without_its_comments_or_diff() {
     );
 }
 
-/// README.md's exit-status table lists exactly the statuses `main.rs` can return.
+/// docs/checker.md's exit-status table lists exactly the statuses `main.rs` can return.
 #[test]
 fn the_readme_lists_every_exit_status() {
-    let readme =
-        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../README.md")).unwrap();
-    let table: Vec<&str> = readme
+    let checker = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../docs/checker.md"
+    ))
+    .unwrap();
+    let table: Vec<&str> = checker
         .lines()
         .skip_while(|line| !line.starts_with("| Exit status |"))
         .skip(2)

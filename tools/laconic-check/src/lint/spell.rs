@@ -5,7 +5,7 @@
 //! becomes exactly one word in it when a dropped letter is restored or 2 swapped neighbours
 //! are put back, the 2 commonest typing slips. The dictionary is SCOWL's en_AU Hunspell list
 //! (its lower-case entries), pre-expanded with its affix rules by `build.rs` into a static
-//! sorted front-coded table with zero startup cost.
+//! sorted table so the first lookup needs no dictionary expansion.
 
 use std::cmp::Ordering;
 
@@ -171,5 +171,7 @@ pub(super) fn correction(word: &str) -> Option<String> {
     found
 }
 
+#[cfg(test)]
+mod affixes;
 #[cfg(test)]
 mod tests;

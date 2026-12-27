@@ -1,8 +1,6 @@
 // Copyright 2026 Ryan Duguid
 // SPDX-License-Identifier: Apache-2.0
 
-use std::collections::{HashMap, HashSet};
-
 use super::*;
 use crate::lint::lint_all;
 
@@ -15,104 +13,6 @@ fn typos(text: &str) -> Vec<String> {
         .filter(|f| f.rule.house().map(|r| r.name()) == Some("possible-typo"))
         .map(|f| format!("{}:{} {}", f.line, f.column, f.message))
         .collect()
-}
-
-struct Affix {
-    strip: &'static str,
-    add: &'static str,
-    condition: Vec<(bool, String)>,
-}
-
-impl Affix {
-    fn fits(&self, letters: &[char]) -> bool {
-        letters.len() == self.condition.len()
-            && self
-                .condition
-                .iter()
-                .zip(letters)
-                .all(|((negated, set), c)| set.contains(*c) != *negated)
-    }
-
-    fn suffixed(&self, stem: &str) -> Option<String> {
-        let chars: Vec<char> = stem.chars().collect();
-        let at = chars.len().checked_sub(self.condition.len())?;
-        let kept = stem.strip_suffix(self.strip)?;
-        self.fits(&chars[at..])
-            .then(|| format!("{kept}{}", self.add))
-    }
-
-    fn prefixed(&self, stem: &str) -> Option<String> {
-        let chars: Vec<char> = stem.chars().collect();
-        let kept = stem.strip_prefix(self.strip)?;
-        (chars.len() >= self.condition.len() && self.fits(&chars[..self.condition.len()]))
-            .then(|| format!("{}{kept}", self.add))
-    }
-}
-
-fn condition(text: &str) -> Vec<(bool, String)> {
-    let mut out = Vec::new();
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
-        out.push(match c {
-            '.' => (true, String::new()),
-            '[' => {
-                let mut set: String = chars.by_ref().take_while(|&d| d != ']').collect();
-                let negated = set.starts_with('^');
-                if negated {
-                    set.remove(0);
-                }
-                (negated, set)
-            }
-            _ => (false, c.to_string()),
-        });
-    }
-    out
-}
-
-fn reference_dictionary() -> HashSet<String> {
-    let mut rules: HashMap<char, (bool, bool, Vec<Affix>)> = HashMap::new();
-    let empty = |s: &'static str| if s == "0" { "" } else { s };
-    for line in AFF.lines() {
-        let fields: Vec<&str> = line.split_whitespace().collect();
-        let (kind, flag) = match fields.as_slice() {
-            [kind @ ("PFX" | "SFX"), flag, ..] => (*kind, flag.chars().next().unwrap_or(' ')),
-            _ => continue,
-        };
-        if let [cross, _count] = fields[2..] {
-            rules.insert(flag, (kind == "PFX", cross == "Y", Vec::new()));
-        } else {
-            rules.entry(flag).and_modify(|(_, _, list)| {
-                list.push(Affix {
-                    strip: empty(fields[2]),
-                    add: empty(fields[3]),
-                    condition: condition(fields[4]),
-                });
-            });
-        }
-    }
-    let mut words = HashSet::new();
-    for line in DIC.lines().filter(|l| !l.starts_with('#')) {
-        let (stem, flags) = line.split_once('/').unwrap_or((line, ""));
-        let groups: Vec<_> = flags.chars().filter_map(|f| rules.get(&f)).collect();
-        let mut crossing = Vec::new();
-        for (_, cross, affixes) in groups.iter().filter(|g| !g.0) {
-            for word in affixes.iter().filter_map(|a| a.suffixed(stem)) {
-                if *cross {
-                    crossing.push(word.clone());
-                }
-                words.insert(word);
-            }
-        }
-        for (_, cross, affixes) in groups.iter().filter(|g| g.0) {
-            for affix in affixes {
-                let bases = std::iter::once(stem)
-                    .chain(crossing.iter().map(String::as_str).filter(|_| *cross));
-                words.extend(bases.filter_map(|base| affix.prefixed(base)));
-            }
-        }
-        words.insert(stem.to_owned());
-    }
-    words
 }
 
 fn decode_all() -> Vec<String> {
@@ -159,7 +59,7 @@ fn the_affix_rules_expand_the_entries() {
 
 #[test]
 fn compiled_dictionary_matches_hunspell_expansion_and_handles_boundaries() {
-    let expected = reference_dictionary();
+    let expected = affixes::expand(AFF, DIC);
     let decoded = decode_all();
     assert_eq!(decoded.len(), expected.len());
     for word in &decoded {
@@ -189,24 +89,17 @@ fn compiled_dictionary_matches_hunspell_expansion_and_handles_boundaries() {
 
 #[test]
 fn conditions_follow_hunspell() {
-    let affix = |strip, add, test| Affix {
-        strip,
-        add,
-        condition: condition(test),
-    };
-    assert_eq!(
-        affix("y", "ies", "[^aeiou]y").suffixed("party").as_deref(),
-        Some("parties")
-    );
-    assert_eq!(affix("y", "ies", "[^aeiou]y").suffixed("day"), None);
-    assert_eq!(
-        affix("", "es", "[sxzh]").suffixed("box").as_deref(),
-        Some("boxes")
-    );
-    assert_eq!(affix("", "s", ".").suffixed("x").as_deref(), Some("xs"));
-    assert_eq!(affix("", "able", "ee").suffixed("e"), None);
-    assert_eq!(affix("", "re", ".").prefixed("do").as_deref(), Some("redo"));
-    assert_eq!(affix("", "re", "ab").prefixed("a"), None);
+    let rules = "SFX S Y 3\nSFX S y ies [^aeiou]y\nSFX S 0 es [sxzh]\nSFX S 0 s .\n\
+                 SFX E N 1\nSFX E 0 able ee\nPFX R Y 1\nPFX R 0 re .\nPFX A N 1\nPFX A 0 re ab";
+    let words = affixes::expand(rules, "party/S\nday/S\nbox/S\nx/S\ne/E\ndo/RS\na/A\nsee/RE");
+    for word in [
+        "parties", "boxes", "xs", "redo", "redos", "seeable", "resee",
+    ] {
+        assert!(words.contains(word), "{word}");
+    }
+    for word in ["daies", "eable", "rea", "reseeable"] {
+        assert!(!words.contains(word), "{word}");
+    }
 }
 
 #[test]

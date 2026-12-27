@@ -355,7 +355,7 @@ fn quoted_tools_and_comments_survive_filtering() {
         "allowed-tools:\n  - 'Read'\n  - \"LS\"\n  - Grep # search\n",
         "allowedTools: # safe tools\n  - Glob\n",
         "allowed-tools: # AllowedTools: Bash\n  - Read\n",
-        "# allowed-tools: Write\nallowedTools:\n- LS # example allowed-tools: Bash\n",
+        "# allowed-tools: Write\nallowedTools:\n  - LS # example allowed-tools: Bash\n",
     ] {
         for end in ["\n", "\r\n"] {
             let input =
@@ -364,6 +364,48 @@ fn quoted_tools_and_comments_survive_filtering() {
             assert_eq!(
                 safe,
                 format!("---\n{list}name: x\n---\n").replace('\n', end)
+            );
+            assert_eq!(refused_tool(&safe), None);
+        }
+    }
+}
+
+#[test]
+fn tool_lists_reject_misaligned_entries_without_promoting_continuations() {
+    for list in [
+        "- Write\n  - Read",
+        "  - Write\n- Read",
+        "  - Read\n    - Grep",
+        "-\tRead\n  # example\n  -\tLS",
+        "- LS # example allowed-tools: Bash\n  - Write # forbidden",
+        "  - Glob\n\n# example\n- Read",
+    ] {
+        for end in ["\n", "\r\n"] {
+            let text = format!("---\nallowed-tools:\n{list}\nname: x\n---\n").replace('\n', end);
+            let output = directory_skill(&text);
+            assert_eq!(output, text, "{list}");
+            assert!(refused_tool(&output).is_some(), "{list}");
+        }
+    }
+}
+
+#[test]
+fn hashes_in_quoted_tools_are_not_comments() {
+    for entry in [
+        r#""Bash(echo # example)""#,
+        "'Bash(echo # example)' # drop",
+        r#""Bash(echo \"a # b\")" # drop"#,
+        "'Bash(it''s # here)' # drop",
+        "'Bash(echo test: # value)'",
+        "\"Read # more\"",
+    ] {
+        for end in ["\n", "\r\n"] {
+            let text = format!("---\nname: x\nallowed-tools:\n  - {entry}\n  - Read # keep\n---\n");
+            let safe = directory_skill(&text.replace('\n', end));
+            assert_eq!(
+                safe,
+                "---\nname: x\nallowed-tools:\n  - Read # keep\n---\n".replace('\n', end),
+                "{entry}"
             );
             assert_eq!(refused_tool(&safe), None);
         }
@@ -392,6 +434,8 @@ fn unsupported_lists_reach_the_policy_check() {
         "  - &group\n    - Read",
         "  - !group\n    - Glob",
         "  - 'key': Read",
+        "  - 'Read' trailing",
+        "  - \"Bash(echo # missing quote)",
     ] {
         for end in ["\n", "\r\n"] {
             let input = format!("---\nallowed-tools:\n{list}\nname: x\n---\n").replace('\n', end);

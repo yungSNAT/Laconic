@@ -256,6 +256,36 @@ fn tool_item(item: &str) -> Option<&str> {
     item.strip_prefix('-')?.strip_prefix([' ', '\t'])
 }
 
+// A more deeply indented dash may be part of the preceding scalar. Never
+// promote it to a permission when the preceding item is filtered out.
+fn block_tool<'a>(line: &'a str, level: &mut Option<usize>) -> Option<&'a str> {
+    let value = tool_item(line.trim_start())?.trim();
+    let depth = indent(line);
+    if *level.get_or_insert(depth) != depth || value.starts_with('#') {
+        return None;
+    }
+
+    // A hash is data until the closing quote. After it allow only a comment.
+    let quote = value.chars().next()?;
+    if !matches!(quote, '\'' | '"') {
+        return Some(before_comment(value));
+    }
+    let mut chars = value.char_indices().skip(1).peekable();
+    while let Some((i, ch)) = chars.next() {
+        if quote == '"' && ch == '\\' {
+            chars.next();
+        } else if ch == quote {
+            if ch == '\'' && chars.next_if(|&(_, c)| c == ch).is_some() {
+                continue;
+            }
+            let tail = &value[i + 1..];
+            let comment = tail.starts_with([' ', '\t']) && tail.trim_start().starts_with('#');
+            return (tail.is_empty() || comment).then_some(&value[..=i]);
+        }
+    }
+    None
+}
+
 // A list can start at the key's own indentation. Stop at the next field.
 fn tool_line(line: &str, level: usize) -> bool {
     let depth = indent(line);
@@ -306,6 +336,7 @@ fn directory_skill(text: &str) -> String {
             continue;
         }
         let mut kept = String::new();
+        let mut item_level = None;
         while let Some(item) = lines.next_if(|item| tool_line(item, level)) {
             let trimmed = item.trim_start();
             if trimmed.starts_with('#') {
@@ -315,16 +346,17 @@ fn directory_skill(text: &str) -> String {
             } else if !trimmed.is_empty() {
                 // An empty item can introduce a nested list. Leave the original
                 // declaration for the policy check instead of flattening it.
-                let Some(value) = tool_item(before_comment(trimmed)) else {
+                let Some(raw) = block_tool(item, &mut item_level) else {
                     return text.to_owned();
                 };
-                let value = unquote(value.trim_start());
+                let value = unquote(raw);
                 if DIRECTORY_TOOLS.contains(&value) {
                     kept.push_str(item);
                 } else if !value.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
-                    || value
-                        .split_ascii_whitespace()
-                        .any(|word| word.ends_with(':'))
+                    || (value == raw
+                        && value
+                            .split_ascii_whitespace()
+                            .any(|word| word.ends_with(':')))
                 {
                     return text.to_owned();
                 }
@@ -379,18 +411,18 @@ fn refused_tool(text: &str) -> Option<&str> {
         })
         .flat_map(|(value, level)| {
             let mut lines = value.lines();
-            let first = lines.next();
-            first
+            let mut item_level = None;
+            lines
+                .next()
                 .into_iter()
                 .chain(lines.take_while(move |line| tool_line(line, level)))
+                .map(move |line| {
+                    // Leave an unsupported marker in place so the check refuses it.
+                    block_tool(line, &mut item_level)
+                        .unwrap_or_else(|| before_comment(line).trim_start())
+                })
         })
-        .flat_map(|line| {
-            let line = before_comment(line).trim_start();
-            // Only the first dash is a list marker. A second starts a nested list.
-            tool_item(line)
-                .unwrap_or(line)
-                .split(|c: char| c.is_whitespace() || c == ',')
-        })
+        .flat_map(|line| line.split(|c: char| c.is_whitespace() || c == ','))
         .map(unquote)
         .find(|word| !word.is_empty() && !DIRECTORY_TOOLS.contains(word))
 }

@@ -39,7 +39,17 @@ Laconic 是面向编程智能体和聊天助手的 AI“去 AI 味”（humanize
 Install the laconic skill/plugin from https://github.com/yungSNAT/laconic, following the repository's AGENTS.md.
 ```
 
-或者按照你所用智能体的[安装说明](INSTALL.md)操作。Claude Code：
+或者按照你所用智能体的[安装说明](INSTALL.md)操作。使用 Claude Code 时，请只选 1 个版本。
+
+Claude 插件目录版只有 2 项技能，没有完整版 `laconic@laconic` 的钩子，因此要在本次会话中启用 Laconic，请输入 `/laconic-prose:laconic`。
+
+**Claude 插件目录版**
+
+```bash
+claude plugin install laconic-prose@anthropic-plugin-directory
+```
+
+**完整版**
 
 ```bash
 claude plugin marketplace add yungSNAT/laconic
@@ -55,7 +65,7 @@ npx skills add yungSNAT/laconic --global --agent "*" --yes
 <a id="use"></a>
 ## 使用
 
-重启智能体，然后输入 `/laconic`。它会在本次会话中一直生效，直到你说 'stop laconic'。
+重启智能体。如果不是通过插件目录安装的，请输入 `/laconic`。它会在本次会话中一直生效，直到你说 'stop laconic'。
 
 <a id="what-changes"></a>
 ## 变化
@@ -196,6 +206,8 @@ exit 1
 ```
 
 可从[最新版本](https://github.com/yungSNAT/Laconic/releases/latest)下载预编译二进制文件（Linux x86_64、Windows x86_64 和 macOS Apple silicon），或通过 Homebrew（`brew install yungSNAT/tap/laconic-check`）、Scoop、winget 安装，也可以在[浏览器检查器](https://yungsnat.github.io/Laconic/)中离线试用 `lint` 和 `preserve`。
+
+如果使用 Node.js 22 或更高版本，请运行 `npm install -g @yungsnat/laconic-check`。首次运行时会下载适用于当前平台的二进制文件。
 
 - [docs/checker.md](docs/checker.md)：完整的 CLI、安装、配置文件、`laconic.toml`、退出码、pre-commit、GitHub Action、MCP、LSP、Stop hook 与校准说明。
 - [docs/rules.md](docs/rules.md)：每条 `lint` 规则的示例、Style Manual 链接及人工文本触发率。

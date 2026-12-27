@@ -2,9 +2,54 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's declare plugin 0.6.0, so a build from `main` carries that version plus any Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1`, `laconic-check-v0.15.0`, `laconic-check-v0.15.1` and `laconic-check-v0.15.2` are tagged. No plugin version has a tag or release.
+The manifests other than Claude Code's declare plugin 0.6.3, so a build from `main` carries that version plus any Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1`, `laconic-check-v0.15.0`, `laconic-check-v0.15.1` and `laconic-check-v0.15.2` are tagged. No plugin version has a tag or release.
 
 ## [Unreleased]
+
+### Plugin: fixed
+
+- The directory build rejects duplicate paths in `wording.json`. Changes to that file now need a changelog entry.
+- The directory edition gathers source links in the listing and shares one Apache licence across both skills. The build rejects web addresses outside the allowed locations.
+- The directory build checks tool permissions regardless of the case of the key and reads the whole list across blank lines and comments.
+
+### `laconic-check`: changed
+
+- `preserve` indexes sentences when matching edits and checking for reversals. The linter also narrows the project phrases it checks at each position.
+
+## [plugin 0.6.3] - 2026-12-27
+
+### Plugin: changed
+
+- The manifests that carry a version move from 0.6.2 to 0.6.3, which publishes the plugin directory edition again. The skills on `main` do not change.
+- The plugin directory edition no longer ships `regression-cases.md`, the test cases for the skill's authors.
+
+### Plugin: fixed
+
+- The plugin directory edition no longer has the words and code samples that the directory named when it refused 0.6.2, such as a harmless use of 'install', a package manager's name or a character code. Its check matches words without reading their context, so the build now refuses the same words and code samples wherever they appear.
+
+## [plugin 0.6.2] - 2026-12-27
+
+### Plugin: changed
+
+- The manifests that carry a version move from 0.6.1 to 0.6.2, which publishes the plugin directory edition again. The skills on `main` do not change.
+- The README of the plugin directory edition has 3 example prompts and a help section, which gives fixes for common problems and links to the issues page and `SECURITY.md`.
+
+### Plugin: fixed
+
+- The plugin directory edition no longer has text that the directory's policy check can read as running another package, fetching rules from a website, installing another plugin or changing Claude beyond the session. Its skills do not mention `laconic-check`, and the repair pass after an audit is a procedure Claude follows by hand. Where a reference does not cover a rule, Claude says so and leaves the choice to the user. For a GitHub reply, Claude matches the thread the user supplies and keeps any disclosure of AI use that the user or repository requires. The mode lasts for the session only, and the README says that nothing runs, is fetched or is installed. `laconic-tools build-plugin-dist` makes these changes from a table of exact sentences and fails if a sentence on `main` is not there exactly once. It also fails if a shipped text file names the checker or its settings file, or has one of a short list of phrases for installing software or looking up a rule.
+
+## [plugin 0.6.1] - 2026-12-27
+
+### Plugin: changed
+
+- The plugin directory edition is named `laconic-prose`, because a listed plugin already uses the name `laconic`. Its commands are `/laconic-prose:laconic` and `/laconic-prose:laconic-prose`. The plugin installed from this repository is still `laconic@laconic`.
+- The manifests that carry a version move from 0.6.0 to 0.6.1, which publishes the plugin directory edition again. The skills on `main` change only in 1 sample value.
+
+### Plugin: fixed
+
+- The plugin directory edition pre-approves no tools: from an unverified organisation the directory accepts only Read, Grep, Glob and LS in `allowed-tools`. Claude Code now asks before it runs `laconic-check` there, and that edition's README says so. The build fails if a skill would ship any other entry, or if the files other than the icon pass 500 KiB together. The skills on `main` keep their `allowed-tools`.
+- The plugin directory edition ships each `NOTICE` as `NOTICE.txt`, because the directory accepts files by type and `NOTICE` has no extension. The build refuses any file without one except `LICENSE`. Nothing on `main` is renamed.
+- A regression case of the prose skill shows its sample key as `YOUR_API_KEY`. The made-up value there before could be taken for a real key.
 
 ## [plugin 0.6.0] - 2026-12-27
 

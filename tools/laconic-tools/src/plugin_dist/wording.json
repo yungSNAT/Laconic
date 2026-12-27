@@ -1,0 +1,302 @@
+{
+  "NOTICE.txt": [
+    [
+      "\nTest data: tools/laconic-check/tests/corpus/ holds text based on 3\nProductivity Commission reports, copyright Commonwealth of Australia,\nlicensed under the Creative Commons Attribution 3.0 Australia licence\n(https://creativecommons.org/licenses/by/3.0/au/). It is used only to test\nlaconic-check; its NOTICE gives the sources and the changes made. Neither\nApache-2.0 nor the MIT License applies to that material.\n",
+      ""
+    ],
+    [
+      "Copyright 2026 Ryan Duguid (https://github.com/ryanduguid)",
+      "Copyright 2026 Ryan Duguid"
+    ],
+    [
+      "Version 2.0; see LICENSE. Retained third-party material",
+      "Version 2.0. Retained third-party material"
+    ],
+    [
+      "i-have-adhd\n(https://github.com/ayghri/i-have-adhd) by Ayoub Ghriss",
+      "i-have-adhd\nby Ayoub Ghriss"
+    ],
+    [
+      "Australian Government Style Manual\n(https://www.stylemanual.gov.au/), copyright Commonwealth of Australia.",
+      "Australian Government Style Manual,\ncopyright Commonwealth of Australia."
+    ]
+  ],
+  "skills/laconic-prose/NOTICE.txt": [
+    [
+      "Copyright 2026 Ryan Duguid (https://github.com/ryanduguid)",
+      "Copyright 2026 Ryan Duguid"
+    ],
+    [
+      "Version 2.0; see LICENSE. Retained third-party material",
+      "Version 2.0. Retained third-party material"
+    ],
+    [
+      "i-have-adhd\n(https://github.com/ayghri/i-have-adhd) by Ayoub Ghriss",
+      "i-have-adhd\nby Ayoub Ghriss"
+    ],
+    [
+      "Australian Government Style Manual\n(https://www.stylemanual.gov.au/), copyright Commonwealth of Australia.",
+      "Australian Government Style Manual,\ncopyright Commonwealth of Australia."
+    ],
+    [
+      "This skill is part of Laconic (https://github.com/yungSNAT/laconic). Keep this\nfile and LICENSE with the skill.",
+      "This skill is part of Laconic. Keep this notice and the licence terms\nwith the skill."
+    ]
+  ],
+  "skills/laconic-prose/SKILL.md": [
+    [
+      "For a rule these references do not cover, look it up on [stylemanual.gov.au](https://www.stylemanual.gov.au/).",
+      "When these references do not cover a rule, say so and leave the choice to the user."
+    ],
+    [
+      "If the `laconic-check` command is available, also run `laconic-check lint --format json --warn -` (with `--profile <name>` when a register applies) to capture frozen findings with separate `severity` and `confidence` axes, and for an edit run `laconic-check preserve <original> <edited>`. In a repair pass, consume the frozen findings list directly without re-deriving new findings: fix each confirmed finding, leave legitimate uses or `[protect]` phrases in `laconic.toml` untouched, and note any skipped finding.",
+      "When an edit follows an audit, work from the audit's findings without adding new ones: fix each confirmed finding, leave legitimate uses and phrases the writer asked to keep, and note any skipped finding."
+    ],
+    [
+      "\nWhen changing this skill, read [references/regression-cases.md](references/regression-cases.md) and check that the revision preserves each case's required behaviour. Add a defective example and a legitimate counterexample for each new pattern rule.\n",
+      ""
+    ],
+    [
+      "[NOTICE](NOTICE)",
+      "[NOTICE.txt](NOTICE.txt)"
+    ],
+    [
+      "or another agent's output",
+      "or other AI output"
+    ],
+    [
+      "Preserve [LICENSE](LICENSE),",
+      "Preserve the licence terms,"
+    ],
+    [
+      "[humanizer](https://github.com/blader/humanizer)",
+      "humanizer"
+    ],
+    [
+      "[avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing)",
+      "avoid-ai-writing"
+    ],
+    [
+      "[Sepia](https://github.com/Nanako0129/sepia)",
+      "Sepia"
+    ],
+    [
+      "[Australian Government Style Manual](https://www.stylemanual.gov.au/)",
+      "Australian Government Style Manual"
+    ]
+  ],
+  "skills/laconic-prose/references/aglc4-citation.md": [
+    [
+      "For anything this page does not cover, check that PDF rather than guessing.",
+      "When this page does not cover a point, say so rather than guess, and leave the check to the user."
+    ],
+    [
+      "not the date you downloaded it.",
+      "not the date you read it."
+    ],
+    [
+      "The free PDF (336 pages) is available from law.unimelb.edu.au.",
+      "Melbourne Law School provides the free 336-page PDF."
+    ]
+  ],
+  "skills/laconic-prose/references/edit-and-audit.md": [
+    [
+      "When pairing `laconic-check` with an edit pass, separate detection from repair:\n\n1. Run `laconic-check lint --format json --warn [--profile <name>] <file>` to freeze the exact findings list (`file`, `line`, `column`, `rule`, `severity`, `confidence`, `message`).\n2. Pass that JSON payload into the repair pass as a fixed worklist. Consume the exact finding records without re-deriving or inventing additional findings during repair.\n3. Address high-confidence blocking findings first, then medium-confidence and low-confidence advisories where context confirms a real defect. Respect author idioms exempted under `[protect]` in `laconic.toml` or `.laconic-check`.\n4. Verify meaning survival with `laconic-check preserve <original> <edited>` and record any finding intentionally kept with its reason.",
+      "When an edit follows an audit, separate detection from repair:\n\n1. Finish the audit and freeze its list of findings: for each, the quoted span, the pattern, the reason and how sure you are.\n2. Work through that list alone. Do not add findings during the repair.\n3. Repair clear defects first, then the judgement calls that context confirms. Leave phrases the writer asked to keep.\n4. Compare the edited text with the original: every name, number, date, quotation, negation, condition and obligation must survive. Tell the user which findings you kept on purpose and why."
+    ],
+    [
+      "it is for the writer, not a changelog.",
+      "give the writer the key edits without listing every change."
+    ]
+  ],
+  "skills/laconic-prose/references/examples.md": [
+    [
+      "a separate agent grades the output. This",
+      "a separate reviewer grades the output. This"
+    ],
+    [
+      "because a separate agent grades the output.'",
+      "because a separate reviewer grades the output.'"
+    ]
+  ],
+  "skills/laconic-prose/references/github-prose.md": [
+    [
+      "Read the thread and the maintainer's earlier replies first and match that register.",
+      "When the user supplies the thread or the maintainer's earlier replies, match that register."
+    ],
+    [
+      "such as `src/lib.rs:12`.\n",
+      "such as the file name and line number. Keep any disclosure of AI use that the user or repository requires.\n"
+    ],
+    [
+      "Point claims about code at the code: `file.py:214`, the commit SHA",
+      "Point claims about code at the code: the file and line number, the commit SHA"
+    ],
+    [
+      "The reader is deciding whether to upgrade and what will break.",
+      "The reader is deciding whether to take the new version and what will break."
+    ],
+    [
+      "[Sepia](https://github.com/Nanako0129/sepia)",
+      "Sepia"
+    ],
+    [
+      "such as Keep a Changelog categories or the repository's own headings",
+      "such as standard release categories or the repository's own headings"
+    ]
+  ],
+  "skills/laconic-prose/references/patterns.md": [
+    [
+      "('## Installation' then 'This section explains how to install the tool')",
+      "('## Opening hours' then 'This section explains when the library is open')"
+    ],
+    [
+      "`utm_source=chatgpt.com` in links",
+      "`utm_source` tags that name an assistant in links"
+    ],
+    [
+      "The detail that makes it work: a separate agent grades it.'",
+      "The detail that makes it work: a separate reviewer grades it.'"
+    ],
+    [
+      "'A separate agent grades it.'",
+      "'A separate reviewer grades it.'"
+    ],
+    [
+      "[humanizer](https://github.com/blader/humanizer)",
+      "humanizer"
+    ],
+    [
+      "[avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing)",
+      "avoid-ai-writing"
+    ],
+    [
+      "[Sepia](https://github.com/Nanako0129/sepia)",
+      "Sepia"
+    ],
+    [
+      "- Changelog categories, issue and PR templates",
+      "- Release note categories, issue and PR templates"
+    ]
+  ],
+  "skills/laconic-prose/references/structured-documents.md": [
+    [
+      "Run `laconic-check lint --profile docs` when available to check links and heading anchors.",
+      "Check that each heading anchor matches a heading."
+    ],
+    [
+      "if none is given (`laconic-check lint --metrics` measures masked prose excluding code, URLs and front matter, so note that difference when counting mixed documents).",
+      "if none is given."
+    ],
+    [
+      "(dependency install, server start)",
+      "(the tools are ready, the first page loads)"
+    ],
+    [
+      "contributor guide, README,",
+      "contributor guide, project overview,"
+    ],
+    [
+      "- **README:**",
+      "- **Project overview:**"
+    ],
+    [
+      "`SECURITY.md` and `LICENSE`",
+      "`SECURITY.md` and the licence terms"
+    ]
+  ],
+  "skills/laconic-prose/references/style-manual-detail.md": [
+    [
+      "Look up a rule this page does not cover on stylemanual.gov.au. Where a page there cites evidence, its Evidence and References sections show the manual's authority for the rule.",
+      "When this page does not cover a rule, say so and leave the choice to the user."
+    ],
+    [
+      "Where dictionaries disagree, search stylemanual.gov.au and follow the manual's dominant spelling. Its text of 13 September 2026",
+      "Where dictionaries disagree, follow the manual's dominant spelling if this page gives it, and otherwise leave the choice to the user. The manual's text of 13 September 2026"
+    ],
+    [
+      "Check that your understanding is current before relying on any list.",
+      "Tell the user when a term may be out of date."
+    ],
+    [
+      "| implement | apply, install, do, start |",
+      "| implement | apply, put in place, do, start |"
+    ],
+    [
+      "en dash U+2013 `&ndash;`, minus U+2212 `&minus;`, hyphen U+2010 `&hyphen;`, em dash U+2014 `&mdash;`.",
+      "en dash U+2013, minus U+2212, hyphen U+2010, em dash U+2014."
+    ],
+    [
+      "Australian Government Style Manual at https://www.stylemanual.gov.au/",
+      "Australian Government Style Manual"
+    ],
+    [
+      "Deep-link to the page the user needs, not the homepage.",
+      "Link directly to the page the user needs."
+    ]
+  ],
+  "skills/laconic-prose/references/style-manual-rules.md": [
+    [
+      "For a rule neither reference covers, look it up on [stylemanual.gov.au](https://www.stylemanual.gov.au/), whose pages give their evidence and references where they cite any.",
+      "When neither reference covers a rule, say so and leave the choice to the user."
+    ],
+    [
+      "Resolve uncertain compounds from a dictionary or the Style Manual's website.",
+      "When these references do not settle a compound, say so and leave the choice to the user."
+    ],
+    [
+      "[Australian Government Style Manual](https://www.stylemanual.gov.au/)",
+      "Australian Government Style Manual"
+    ]
+  ],
+  "skills/laconic-prose/references/venues.md": [
+    [
+      "Before drafting for a repository or a recurring venue, read 2 or 3 recent examples (merged PR bodies, earlier release notes, the writer's last email to that recipient, when supplied) and match their length, format and register.",
+      "When the user supplies recent examples for a repository or a recurring venue (merged PR bodies, earlier release notes, their last email to that recipient), match their length, format and register."
+    ],
+    [
+      "Structured documents (README, brief, guide, repository docs)",
+      "Structured documents (project overview, brief, guide, repository docs)"
+    ]
+  ],
+  "skills/laconic/NOTICE.txt": [
+    [
+      "Copyright 2026 Ryan Duguid (https://github.com/ryanduguid)",
+      "Copyright 2026 Ryan Duguid"
+    ],
+    [
+      "Version 2.0; see LICENSE. Retained third-party material",
+      "Version 2.0. Retained third-party material"
+    ],
+    [
+      "i-have-adhd\n(https://github.com/ayghri/i-have-adhd) by Ayoub Ghriss",
+      "i-have-adhd\nby Ayoub Ghriss"
+    ],
+    [
+      "Australian Government Style Manual\n(https://www.stylemanual.gov.au/), copyright Commonwealth of Australia.",
+      "Australian Government Style Manual,\ncopyright Commonwealth of Australia."
+    ],
+    [
+      "This skill is part of Laconic (https://github.com/yungSNAT/laconic). Keep this\nfile and LICENSE with the skill.",
+      "This skill is part of Laconic. Keep this notice and the licence terms\nwith the skill."
+    ]
+  ],
+  "skills/laconic/SKILL.md": [
+    [
+      "stays on until you say ''stop laconic''.",
+      "stays on until the session ends or you say ''stop laconic''."
+    ],
+    [
+      "## Priority and persistence",
+      "## Priority and duration"
+    ],
+    [
+      "The rules apply to every response for the rest of the session, including after a change of topic. Turn them off only when the reader says 'stop laconic' or 'normal mode'; confirm in one line.",
+      "The user turns these rules on for the current session only. They apply to each response, including after a change of topic, and end with the session. When the reader says 'stop laconic' or 'normal mode', turn them off and confirm in one line."
+    ],
+    [
+      "if the `laconic-check` command is available, run `laconic-check lint --warn -` with its prose on standard input and fix each real finding.",
+      "reread its prose against these rules and fix each real defect."
+    ]
+  ]
+}

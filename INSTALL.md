@@ -120,18 +120,30 @@ new conversation. To keep the imported copy for later, choose **Disable** instea
 
 ### Install
 
+Choose 1 edition. The Claude plugin directory edition has only the 2 skills and lacks the full `laconic@laconic` plugin's hooks, so type `/laconic-prose:laconic` to turn it on for the session.
+
+**Claude plugin directory**
+
+```bash
+claude plugin install laconic-prose@anthropic-plugin-directory
+```
+
+**Full plugin**
+
 ```bash
 claude plugin marketplace add yungSNAT/laconic
 claude plugin install laconic@laconic
 ```
 
-Type `/laconic`.
+Type `/laconic` to turn on Laconic for the session.
 
 ### Verify
 
 ```bash
 claude plugin list
 ```
+
+The update, uninstall and always-on instructions below apply to the full plugin.
 
 ### Update
 
@@ -1139,6 +1151,8 @@ Delete the text from the custom instructions or the system prompt.
 scoop install https://github.com/yungSNAT/Laconic/releases/latest/download/laconic-check.json
 cargo install --locked --git https://github.com/yungSNAT/Laconic laconic-check
 ```
+
+With Node.js 22 or later, run `npm install -g @yungsnat/laconic-check`. The first run downloads the binary for your platform.
 
 To give an agent its `lint` and `preserve` tools over MCP, add the server once in your host:
 

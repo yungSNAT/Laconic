@@ -39,7 +39,17 @@ AI가 쓴 글을 사람이 쓴 글처럼 바꾸려면 에이전트에게 휴머�
 Install the laconic skill/plugin from https://github.com/yungSNAT/laconic, following the repository's AGENTS.md.
 ```
 
-또는 사용하는 에이전트의 [설치 안내](INSTALL.md)를 따르세요. Claude Code의 경우:
+또는 사용하는 에이전트의 [설치 안내](INSTALL.md)를 따르세요. Claude Code에서는 다음 중 1가지만 선택하세요.
+
+Claude 플러그인 디렉터리 버전에는 스킬 2개만 있고 전체 버전인 `laconic@laconic`의 훅은 없으므로 이번 세션에서 Laconic을 켜려면 `/laconic-prose:laconic`을 입력하세요.
+
+**Claude 플러그인 디렉터리 버전**
+
+```bash
+claude plugin install laconic-prose@anthropic-plugin-directory
+```
+
+**전체 버전**
 
 ```bash
 claude plugin marketplace add yungSNAT/laconic
@@ -55,7 +65,7 @@ npx skills add yungSNAT/laconic --global --agent "*" --yes
 <a id="use"></a>
 ## 사용
 
-에이전트를 다시 시작한 뒤 `/laconic`을 입력하세요. 'stop laconic'이라고 말할 때까지 세션 동안 켜져 있습니다.
+에이전트를 다시 시작하세요. 디렉터리에서 설치하지 않았다면 `/laconic`을 입력하세요. 'stop laconic'이라고 말할 때까지 세션 동안 켜져 있습니다.
 
 <a id="what-changes"></a>
 ## 달라지는 점
@@ -196,6 +206,8 @@ exit 1
 ```
 
 [최신 릴리스](https://github.com/yungSNAT/Laconic/releases/latest)(Linux x86_64, Windows x86_64, macOS Apple silicon)의 사전 빌드 바이너리나 Homebrew(`brew install yungSNAT/tap/laconic-check`), Scoop, winget으로 설치할 수 있으며, [브라우저 검사기](https://yungsnat.github.io/Laconic/)에서 `lint`와 `preserve`를 오프라인으로 바로 실행해 볼 수 있습니다.
+
+Node.js 22 이상에서는 `npm install -g @yungsnat/laconic-check`를 실행하세요. 처음 실행할 때 사용 중인 플랫폼에 맞는 바이너리를 다운로드합니다.
 
 - [docs/checker.md](docs/checker.md): CLI, 설치, 프로필, `laconic.toml`, 종료 코드, pre-commit, GitHub Action, MCP, LSP, Stop hook 및 보정 전체 안내.
 - [docs/rules.md](docs/rules.md): 각 `lint` 규칙의 예시, Style Manual 링크 및 사람 글에서의 검출 빈도.

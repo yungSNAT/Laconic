@@ -39,7 +39,17 @@ Pega esto en tu agente:
 Install the laconic skill/plugin from https://github.com/yungSNAT/laconic, following the repository's AGENTS.md.
 ```
 
-O sigue las [instrucciones de instalación](INSTALL.md) para tu agente. Para Claude Code:
+O sigue las [instrucciones de instalación](INSTALL.md) para tu agente. Para Claude Code, elige 1 sola edición.
+
+La edición del directorio de plugins de Claude solo incluye las 2 skills y no tiene los hooks del plugin completo `laconic@laconic`, así que escribe `/laconic-prose:laconic` para activar Laconic durante la sesión.
+
+**Directorio de plugins de Claude**
+
+```bash
+claude plugin install laconic-prose@anthropic-plugin-directory
+```
+
+**Plugin completo**
 
 ```bash
 claude plugin marketplace add yungSNAT/laconic
@@ -55,7 +65,7 @@ npx skills add yungSNAT/laconic --global --agent "*" --yes
 <a id="use"></a>
 ## Uso
 
-Reinicia el agente y escribe `/laconic`. Sigue activo durante la sesión hasta que digas 'stop laconic'.
+Reinicia el agente. Si instalaste Laconic fuera del directorio, escribe `/laconic`. Sigue activo durante la sesión hasta que digas 'stop laconic'.
 
 <a id="what-changes"></a>
 ## Qué cambia
@@ -196,6 +206,8 @@ exit 1
 ```
 
 Instala los binarios precompilados desde la [última versión](https://github.com/yungSNAT/Laconic/releases/latest) (Linux x86_64, Windows x86_64 y macOS Apple silicon), Homebrew (`brew install yungSNAT/tap/laconic-check`), Scoop o winget, o prueba `lint` y `preserve` sin conexión en el [comprobador web](https://yungsnat.github.io/Laconic/).
+
+Con Node.js 22 o posterior, ejecuta `npm install -g @yungsnat/laconic-check`. La primera vez que ejecutes el programa, se descargará el binario para tu plataforma.
 
 - [docs/checker.md](docs/checker.md): referencia completa de la CLI, instalación, perfiles, `laconic.toml`, códigos de salida, pre-commit, GitHub Action, MCP, LSP, Stop hook y calibración.
 - [docs/rules.md](docs/rules.md): cada regla de `lint` con ejemplos, enlaces al Style Manual y tasas en prosa humana.

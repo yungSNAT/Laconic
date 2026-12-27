@@ -39,7 +39,17 @@ AI が書いた文章を人が書いたように直すには、エージェン�
 Install the laconic skill/plugin from https://github.com/yungSNAT/laconic, following the repository's AGENTS.md.
 ```
 
-または、使っているエージェントの[インストール手順](INSTALL.md)に従ってください。Claude Code の場合:
+または、使っているエージェントの[インストール手順](INSTALL.md)に従ってください。Claude Code では次のどちらか 1 つを選んでください。
+
+Claude プラグインディレクトリ版には 2 つのスキルだけが含まれ、完全版 `laconic@laconic` のフックはないため、セッション中に Laconic を有効にするには `/laconic-prose:laconic` と入力します。
+
+**Claude プラグインディレクトリ版**
+
+```bash
+claude plugin install laconic-prose@anthropic-plugin-directory
+```
+
+**完全版**
 
 ```bash
 claude plugin marketplace add yungSNAT/laconic
@@ -55,7 +65,7 @@ npx skills add yungSNAT/laconic --global --agent "*" --yes
 <a id="use"></a>
 ## 使い方
 
-エージェントを再起動し、`/laconic` と入力します。'stop laconic' と言うまで、そのセッションの間有効です。
+エージェントを再起動します。ディレクトリ版以外では `/laconic` と入力します。'stop laconic' と言うまで、そのセッションの間有効です。
 
 <a id="what-changes"></a>
 ## 何が変わるか
@@ -196,6 +206,8 @@ exit 1
 ```
 
 [最新リリース](https://github.com/yungSNAT/Laconic/releases/latest)（Linux x86_64、Windows x86_64、macOS Apple silicon）のビルド済みバイナリ、Homebrew（`brew install yungSNAT/tap/laconic-check`）、Scoop、winget から導入できます。また、[ブラウザチェッカー](https://yungsnat.github.io/Laconic/)で `lint` と `preserve` をオフラインで試せます。
+
+Node.js 22 以降では、`npm install -g @yungsnat/laconic-check` を実行します。初回起動時に、お使いの環境に合ったバイナリがダウンロードされます。
 
 - [docs/checker.md](docs/checker.md): CLI、インストール、プロファイル、`laconic.toml`、終了コード、pre-commit、GitHub Action、MCP、LSP、Stop hook、キャリブレーションの完全リファレンス。
 - [docs/rules.md](docs/rules.md): 各 `lint` ルールの例、Style Manual へのリンク、人間の文章での検出率。

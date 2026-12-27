@@ -2,9 +2,20 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's declare plugin 0.6.2, so a build from `main` carries that version plus any Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1`, `laconic-check-v0.15.0`, `laconic-check-v0.15.1` and `laconic-check-v0.15.2` are tagged. No plugin version has a tag or release.
+The manifests other than Claude Code's declare plugin 0.6.3, so a build from `main` carries that version plus any Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1`, `laconic-check-v0.15.0`, `laconic-check-v0.15.1` and `laconic-check-v0.15.2` are tagged. No plugin version has a tag or release.
 
 ## [Unreleased]
+
+## [plugin 0.6.3] - 2026-12-27
+
+### Plugin: changed
+
+- The manifests that carry a version move from 0.6.2 to 0.6.3, which publishes the plugin directory edition again. The skills on `main` do not change.
+- The plugin directory edition no longer ships `regression-cases.md`, the test cases for the skill's authors.
+
+### Plugin: fixed
+
+- The plugin directory edition no longer has the words and code samples that the directory's policy check matches without reading their context, such as a harmless use of 'install', a package manager's name or a character code. The build now refuses them, with no exceptions.
 
 ## [plugin 0.6.2] - 2026-12-27
 

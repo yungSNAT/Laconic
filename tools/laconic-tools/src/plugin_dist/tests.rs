@@ -4,7 +4,7 @@
 //! Tests of the plugin directory build.
 
 use super::icon::tests::png;
-use super::wording::{INSTALL_MENTIONS, rows};
+use super::wording::rows;
 use super::*;
 use crate::pi_check::TempDir;
 
@@ -72,7 +72,13 @@ fn the_repository_builds_a_skills_only_plugin() {
         fs::read(out.join(ICON)).unwrap(),
         fs::read(crate::root().join(ICON)).unwrap()
     );
-    for path in ["hooks", "tools", ".cursor", "skills/laconic/agents"] {
+    for path in [
+        "hooks",
+        "tools",
+        ".cursor",
+        "skills/laconic/agents",
+        AUTHOR_CASES,
+    ] {
         assert!(!out.join(path).exists(), "{path}");
     }
     let json = |path: &Path| -> Value { serde_json::from_slice(&fs::read(path).unwrap()).unwrap() };
@@ -361,7 +367,7 @@ fn a_faulty_wording_table_is_refused() {
 }
 
 #[test]
-fn the_checker_install_steps_and_lookups_are_refused() {
+fn text_the_policy_check_matches_is_refused() {
     for (text, word) in [
         ("Run `laconic-check lint -`.", "laconic-check"),
         ("Use mcp__Laconic-Check__lint.", "laconic-check"),
@@ -370,24 +376,25 @@ fn the_checker_install_steps_and_lookups_are_refused() {
         ("Exempt it in `laconic.toml`.", "laconic.toml"),
         ("Install the full plugin.", "install"),
         ("See INSTALL.md.", "install"),
-        ("Nothing is installed. Install it.", "install"),
+        ("Nothing is installed.", "install"),
+        ("Keep the download link.", "download"),
         (
             "Run `claude plugin marketplace add a/b`.",
             "marketplace add",
         ),
+        ("Run `git clone a/b`.", "git clone"),
+        ("Edit CLAUDE.md first.", "claude.md"),
+        ("Add it to `.mcp.json`.", ".mcp.json"),
+        ("A SessionStart hook.", "sessionstart"),
         ("Run `npx skills add a/b`.", "npx"),
-        (
-            "Nothing is installed until you get the full plugin.",
-            "install",
-        ),
-        (
-            "Nothing is fetched and nothing is installed until you get the full plugin.",
-            "install",
-        ),
-        (
-            "Do the (dependency install, server start) of the full plugin.",
-            "install",
-        ),
+        ("List `npm test`.", "npm"),
+        ("The plugin has no MCP server.", "mcp"),
+        ("The harness runs `pytest -k rounding`.", "pytest"),
+        ("Keep `--dry-run` as it is.", "--dry-run"),
+        ("Set `$TOKEN` first.", "$TOKEN"),
+        ("Pass ${user_config.name} on.", "${user_config.name}"),
+        ("Write `&ndash;` for it.", "&ndash;"),
+        ("It&#39;s fine.", "&#39;s"),
         ("Look it up on stylemanual.gov.au.", "look it up"),
         ("Look up a rule this page lacks.", "look up a rule"),
         ("Search stylemanual.gov.au.", "search stylemanual"),
@@ -398,8 +405,9 @@ fn the_checker_install_steps_and_lookups_are_refused() {
             assert!(error.contains(&format!("{path} has {word:?}")), "{error}");
         }
     }
-    let fine = INSTALL_MENTIONS.join("\n");
-    assert!(check(&plugin(&[("skills/laconic/more.md", &fine)])).is_ok());
+    let fine =
+        "| a | b |\n| --- | :--- |\nIt cost US$1,200 & $45.10; R&D rose. A pipe -- or a uvula.\n";
+    assert!(check(&plugin(&[("skills/laconic/more.md", fine)])).is_ok());
 }
 
 #[test]

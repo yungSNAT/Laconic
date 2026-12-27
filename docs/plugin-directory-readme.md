@@ -31,11 +31,11 @@ Audit a draft. You get each weak phrase quoted, with the reason and a suggested 
 
 ## What it runs
 
-Nothing runs, nothing is fetched and nothing is installed. The skills are plain text instructions: the plugin has no hooks, scripts, MCP server or network access, collects no data and sends none. The mode you turn on lasts for that session only.
+Nothing. The plugin is plain text: 2 sets of writing instructions and their reference pages. It has no program to run, does not use the network, collects no data and sends none. The mode you turn on lasts for that session only.
 
 ## Help
 
-- **A command is not found:** type its full form, `/laconic-prose:laconic` or `/laconic-prose:laconic-prose`. If that fails, run `/reload-plugins` or restart Claude Code.
+- **A command is not found:** type its full form, `/laconic-prose:laconic` or `/laconic-prose:laconic-prose`. If that fails, close Claude Code and open it again.
 - **You want the mode off:** say 'stop laconic' or 'normal mode', or start a new session.
 - **An edit or audit has nothing to work on:** paste the draft into your message or attach it.
 - **Something else is wrong:** open an issue on the [issues page](https://github.com/yungSNAT/Laconic/issues). Report security problems as [SECURITY.md](https://github.com/yungSNAT/Laconic/blob/main/SECURITY.md) describes, not in an issue.

@@ -63,6 +63,9 @@ const MANIFEST_KEYS: [&str; 8] = [
 /// The folder in a skill for other hosts' metadata (Codex's `openai.yaml`,
 /// Gemini's `gemini.toml`), which Claude Code does not read.
 const OTHER_HOSTS: &str = "agents";
+/// The test cases for the skill's authors. Using the skill does not need them,
+/// and their sample commands fail the directory's policy check.
+const AUTHOR_CASES: &str = "skills/laconic-prose/references/regression-cases.md";
 /// The directory holds a plugin with more than 512 files. Its validator
 /// counted folders too on 13 November 2026, so this limit counts both.
 const MAX_ENTRIES: usize = 512;
@@ -100,9 +103,13 @@ fn git(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     Ok(output.stdout)
 }
 
-/// Where a committed file ships, or `None` for a skill file Claude Code does
-/// not read: other hosts' metadata, or a file beside the skill folders.
+/// Where a committed file ships, or `None` for `AUTHOR_CASES` and for a skill
+/// file Claude Code does not read: other hosts' metadata, or a file beside the
+/// skill folders.
 fn shipped_path(path: &str) -> Option<String> {
+    if path == AUTHOR_CASES {
+        return None;
+    }
     if let Some(rest) = path.strip_prefix("skills/") {
         let mut parts = rest.split('/').skip(1);
         return match (parts.next(), parts.next()) {
@@ -339,7 +346,7 @@ fn accept(path: &str, bytes: &[u8]) -> Result<bool, String> {
     }
     if let Some(word) = refused_word(text) {
         return Err(format!(
-            "{path} has {word:?}; the directory edition names no checker, has no install step and sends nobody to look up a rule"
+            "{path} has {word:?}, which the directory's policy check refuses; give the sentence directory wording in wording.json"
         ));
     }
     Ok(kind == "md")

@@ -7,7 +7,9 @@
 //! rewords those sentences of the skills and refuses the phrases in `REFUSED`.
 
 use super::Files;
-use std::collections::BTreeMap;
+use serde::de::{Deserializer, Error as _, MapAccess, Visitor};
+use std::collections::{BTreeMap, btree_map::Entry};
+use std::fmt;
 
 /// For each shipped file, the sentences `main` has in it, each with the
 /// directory's wording. The first in `NOTICE.txt` credits a corpus that is not
@@ -53,9 +55,40 @@ const REFUSED_WORDS: [&str; 24] = [
     "mcp",
 ];
 
-/// The rows of a table in the form of `WORDING`, keyed by file.
-pub(super) fn rows(table: &str) -> Result<BTreeMap<String, Vec<(String, String)>>, String> {
-    serde_json::from_str(table).map_err(|e| format!("wording.json: {e}"))
+type Rows = BTreeMap<String, Vec<(String, String)>>;
+
+/// Reading straight into a map would discard the first set of changes for a repeated path.
+struct Wording;
+
+impl<'de> Visitor<'de> for Wording {
+    type Value = Rows;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a map of plugin paths to wording changes")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Rows, A::Error> {
+        let mut rows = Rows::new();
+        while let Some(path) = map.next_key::<String>()? {
+            match rows.entry(path) {
+                Entry::Vacant(entry) => {
+                    entry.insert(map.next_value()?);
+                }
+                Entry::Occupied(entry) => {
+                    return Err(A::Error::custom(format!("duplicate path {}", entry.key())));
+                }
+            }
+        }
+        Ok(rows)
+    }
+}
+
+pub(super) fn rows(table: &str) -> Result<Rows, String> {
+    let mut decoder = serde_json::Deserializer::from_str(table);
+    decoder
+        .deserialize_map(Wording)
+        .and_then(|rows| decoder.end().map(|()| rows))
+        .map_err(|e| format!("wording.json: {e}"))
 }
 
 /// Give each file in `table` its directory wording. A sentence that is not

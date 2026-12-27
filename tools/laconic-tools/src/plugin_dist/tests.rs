@@ -347,6 +347,16 @@ fn every_reworded_sentence_must_be_there_once() {
 #[test]
 fn a_faulty_wording_table_is_refused() {
     for (table, reason) in [
+        (
+            r#"{"README.md": [], "README.md": []}"#,
+            "wording.json: duplicate path README.md",
+        ),
+        (
+            r#"{"README.md": [], "READ\u004dE.md": []}"#,
+            "wording.json: duplicate path README.md",
+        ),
+        ("{} {}", "wording.json: trailing characters"),
+        ("[]", "expected a map of plugin paths to wording changes"),
         (r#"{"gone.md": [["a", "b"]]}"#, "names gone.md, which"),
         (
             r#"{"README.md": [["a"]]}"#,
@@ -360,8 +370,7 @@ fn a_faulty_wording_table_is_refused() {
         let error = reword(&mut plugin(&[]), table).unwrap_err();
         assert!(error.contains(reason), "{table}: {error}");
     }
-    // JSON keeps only the last of 2 entries for a file, so the table must read
-    // back as it was written.
+    // Keep the table sorted by path and consistently formatted.
     let written = serde_json::to_string_pretty(&rows(WORDING).unwrap()).unwrap() + "\n";
     assert_eq!(written, WORDING.replace("\r\n", "\n"));
 }

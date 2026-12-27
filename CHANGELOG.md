@@ -11,6 +11,7 @@ The manifests other than Claude Code's declare plugin 0.6.2, so a build from `ma
 ### Plugin: changed
 
 - The manifests that carry a version move from 0.6.1 to 0.6.2, which publishes the plugin directory edition again. The skills on `main` do not change.
+- The README of the plugin directory edition has 3 example prompts and a help section, which gives fixes for common problems and links to the issues page and `SECURITY.md`.
 
 ### Plugin: fixed
 

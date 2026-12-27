@@ -86,6 +86,19 @@ fn the_repository_builds_a_skills_only_plugin() {
         let command = format!("`/{PLUGIN_NAME}:{skill}`");
         assert!(read("README.md").contains(&command), "{command}");
     }
+    // The directory's policy asks for 3 working examples and a support channel.
+    let readme = read("README.md");
+    let section = |heading: &str| -> String {
+        let (_, rest) = readme.split_once(heading).expect(heading);
+        rest.split("\n## ").next().unwrap().to_owned()
+    };
+    let examples = section("\n## Examples\n");
+    let prompt = format!("\n/{PLUGIN_NAME}:");
+    assert!(examples.matches(&prompt).count() >= 3, "{examples}");
+    let help = section("\n## Help\n");
+    for link in ["Laconic/issues)", "/SECURITY.md)"] {
+        assert!(help.contains(link), "Help lacks {link}");
+    }
     let shipped = committed(&crate::root()).unwrap();
     for path in shipped.keys() {
         let name = path.rsplit('/').next().unwrap();

@@ -307,18 +307,22 @@ fn directory_skill(text: &str) -> String {
             let trimmed = item.trim_start();
             if trimmed.starts_with('#') {
                 out.push_str(item);
-            } else if !trimmed.is_empty()
-                && tool_item(trimmed).is_none_or(|value| {
-                    // Leave unsupported collections for the policy check.
-                    let value = before_comment(value).trim_start();
-                    value.starts_with(['[', '{', '-', '?'])
-                        || value
-                            .split_ascii_whitespace()
-                            .any(|word| word.ends_with(':'))
-                        || DIRECTORY_TOOLS.contains(&unquote(value))
-                })
-            {
-                kept.push_str(item);
+            } else if !trimmed.is_empty() {
+                // An empty item can introduce a nested list. Leave the original
+                // declaration for the policy check instead of flattening it.
+                let Some(value) = tool_item(before_comment(trimmed)) else {
+                    return text.to_owned();
+                };
+                let value = unquote(value.trim_start());
+                if DIRECTORY_TOOLS.contains(&value) {
+                    kept.push_str(item);
+                } else if !value.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
+                    || value
+                        .split_ascii_whitespace()
+                        .any(|word| word.ends_with(':'))
+                {
+                    return text.to_owned();
+                }
             }
         }
         if !kept.is_empty() {

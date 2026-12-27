@@ -332,11 +332,22 @@ fn unsupported_lists_reach_the_policy_check() {
         "  - - Read",
         "  -\t-\tRead",
         "  - ? Read",
+        "  - # group\n    - Read",
+        "  -\t# group\n    - LS",
+        "  -   \n    - Glob",
+        "- # group\n  - Grep",
+        "  -\n    - Read",
+        "  - # group\n    - Write",
+        "  - &group\n    - Read",
+        "  - !group\n    - Glob",
+        "  - 'key': Read",
     ] {
-        let input = format!("---\nallowed-tools:\n{list}\nname: x\n---\n");
-        let output = directory_skill(&input);
-        assert_eq!(output, input);
-        assert!(refused_tool(&output).is_some(), "{list}");
+        for end in ["\n", "\r\n"] {
+            let input = format!("---\nallowed-tools:\n{list}\nname: x\n---\n").replace('\n', end);
+            let output = directory_skill(&input);
+            assert_eq!(output, input, "{list}");
+            assert!(refused_tool(&output).is_some(), "{list}");
+        }
     }
 }
 

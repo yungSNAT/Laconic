@@ -54,7 +54,7 @@ try {
     assert.ok(!exited(), `the browser exited before it started: ${browser.exitCode ?? browser.signalCode}`);
     return fs.existsSync(portFile) && fs.readFileSync(portFile, "utf8").split("\n");
   }, 1800);
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(60_000) })).json();
   const socket = new WebSocket(targets.find((target) => target.type === "page").webSocketDebuggerUrl);
   await once(socket, "open", { signal: AbortSignal.timeout(60_000) });
   const waiting = new Map();

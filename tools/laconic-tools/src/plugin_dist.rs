@@ -13,7 +13,7 @@
 //! `.github/workflows/plugin-dist.yml` publishes this build to the
 //! `claude-plugin` branch when the version in `package.json` rises.
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
@@ -205,8 +205,9 @@ fn package_version(bytes: &[u8]) -> Result<String, String> {
 /// it declares anything beyond `MANIFEST_KEYS`.
 /// `version` is the one the build stamps, which `main`'s manifest leaves out.
 fn manifest(bytes: &[u8], version: &str) -> Result<Vec<u8>, String> {
-    let mut manifest: Map<String, Value> =
-        serde_json::from_slice(bytes).map_err(|e| format!("{MANIFEST}: {e}"))?;
+    let (Value::Object(mut manifest), _) = links::parse_json(MANIFEST, bytes)? else {
+        return Err(format!("{MANIFEST} must be an object"));
+    };
     if let Some(key) = manifest
         .keys()
         .find(|key| !MANIFEST_KEYS.contains(&key.as_str()))

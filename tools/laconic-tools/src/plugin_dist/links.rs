@@ -40,6 +40,16 @@ fn members(json: &[u8]) -> usize {
     count
 }
 
+// Check the source manifest before stamping it and every JSON file before shipping.
+pub(super) fn parse_json(path: &str, bytes: &[u8]) -> Result<(Value, String), String> {
+    let data: Value = serde_json::from_slice(bytes).map_err(|e| format!("{path}: {e}"))?;
+    let rendered = data.to_string();
+    if members(bytes) != members(rendered.as_bytes()) {
+        return Err(format!("{path} contains duplicate JSON keys"));
+    }
+    Ok((data, rendered))
+}
+
 pub(super) fn check(path: &str, text: &str) -> Result<(), String> {
     if matches!(path, "README.md" | LICENCE) {
         return Ok(());
@@ -47,11 +57,7 @@ pub(super) fn check(path: &str, text: &str) -> Result<(), String> {
     // Inspect decoded strings too, so an escaped slash or dot cannot hide a link.
     let decoded;
     let text = if super::extension(path) == "json" {
-        let mut data: Value = serde_json::from_str(text).map_err(|e| format!("{path}: {e}"))?;
-        let rendered = data.to_string();
-        if members(text.as_bytes()) != members(rendered.as_bytes()) {
-            return Err(format!("{path} contains duplicate JSON keys"));
-        }
+        let (mut data, rendered) = parse_json(path, text.as_bytes())?;
         if path == MANIFEST {
             let Value::Object(fields) = &mut data else {
                 return Err(format!("{path} must be an object"));

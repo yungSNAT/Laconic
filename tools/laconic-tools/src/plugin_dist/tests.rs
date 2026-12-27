@@ -567,6 +567,8 @@ fn repeated_json_keys_cannot_conceal_addresses() {
         for path in [MANIFEST, "skills/a/data.json"] {
             assert!(refused(path, json).contains("duplicate"), "{path} {json}");
         }
+        let error = manifest(json.as_bytes(), "1.2.3").expect_err("duplicate source field");
+        assert!(error.contains("duplicate"), "{error}");
     }
     let literal =
         r#"{"quote":"a \"key\": value","time":"12:34","path":"a\\b","list":[{"a":1},{"a":2}]}"#;
@@ -615,6 +617,11 @@ fn the_version_must_be_plain() {
 
 #[test]
 fn the_manifest_ships_only_descriptive_keys() {
+    assert!(
+        manifest(b"[]", "1.2.3")
+            .unwrap_err()
+            .contains("must be an object")
+    );
     let shipped = manifest(
         br#"{"name": "laconic", "author": {"name": "yungSNAT"}}"#,
         "1.2.3",

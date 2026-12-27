@@ -40,13 +40,15 @@ scoop install https://github.com/yungSNAT/Laconic/releases/latest/download/lacon
 
 Install from the [Homebrew tap](https://github.com/yungSNAT/homebrew-tap) with `brew install yungSNAT/tap/laconic-check`. Each release also includes the winget manifests.
 
-`lint` and `preserve` also run in a browser, compiled to WebAssembly, at [yungsnat.github.io/Laconic](https://yungsnat.github.io/Laconic/), built from `main`. The page is one HTML file whose content security policy blocks every network request, so text pasted into it stays on the machine; `web/index.html` is its source and `tools/laconic-web` the WebAssembly crate. Build it with:
+`lint` and `preserve` also run in a browser, compiled to WebAssembly, at [yungsnat.github.io/Laconic](https://yungsnat.github.io/Laconic/), built from `main`. The page's script never sends pasted text anywhere, so that text stays on the machine. After the first visit it opens without a network, and a browser that installs web apps can install it. `web/` holds its source and `tools/laconic-web` the WebAssembly crate. Build it with:
 
 ```bash
 rustup target add wasm32-unknown-unknown
 cargo build --release --target wasm32-unknown-unknown --manifest-path tools/laconic-web/Cargo.toml
 cargo run --manifest-path tools/laconic-tools/Cargo.toml -- web-page tools/laconic-web/target/wasm32-unknown-unknown/release/laconic_web.wasm laconic.html
 ```
+
+`laconic.html` checks text on its own. To serve a copy that can be installed, name it `index.html` and put `manifest.webmanifest`, `sw.js` and the icons from `web/` beside it.
 
 For a project that already runs [Vale](https://vale.sh), `vale/Laconic` is a Vale style generated from `lint`'s rule table and attached to each release as the package `Laconic.zip` (from 0.6.0). It covers the rules a regular expression can express; [vale/README.md](../vale/README.md) lists the 16 it cannot and how the rest differ from `lint`.
 
@@ -162,7 +164,7 @@ In GitHub Actions, the composite Action downloads a laconic-check release for th
 - uses: actions/checkout@v7
 - uses: yungSNAT/Laconic@<commit>
   with:
-    version: 0.15.1    # the laconic-check release; 0.15.1 by default
+    version: 0.15.2    # the laconic-check release; 0.15.2 by default
     files: README.md   # one path a line; default: every .md and .markdown file Git tracks
     args: --warn       # further lint options
 ```

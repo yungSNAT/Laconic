@@ -2,13 +2,44 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's still declare plugin 0.5.0, so a build from `main` carries that version plus the Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1` and `laconic-check-v0.15.0` are tagged. This change prepares `laconic-check-v0.15.1` for tagging after merge. No plugin version has a tag or release.
+The manifests other than Claude Code's declare plugin 0.6.2, so a build from `main` carries that version plus any Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1`, `laconic-check-v0.15.0`, `laconic-check-v0.15.1` and `laconic-check-v0.15.2` are tagged. No plugin version has a tag or release.
 
 ## [Unreleased]
 
+### `laconic-check`: changed
+
+- `preserve` indexes sentences when matching edits and checking for reversals. The linter also narrows the project phrases it checks at each position.
+
+## [plugin 0.6.2] - 2026-12-27
+
+### Plugin: changed
+
+- The manifests that carry a version move from 0.6.1 to 0.6.2, which publishes the plugin directory edition again. The skills on `main` do not change.
+- The README of the plugin directory edition has 3 example prompts and a help section, which gives fixes for common problems and links to the issues page and `SECURITY.md`.
+
+### Plugin: fixed
+
+- The plugin directory edition no longer has text that the directory's policy check can read as running another package, fetching rules from a website, installing another plugin or changing Claude beyond the session. Its skills do not mention `laconic-check`, and the repair pass after an audit is a procedure Claude follows by hand. Where a reference does not cover a rule, Claude says so and leaves the choice to the user. For a GitHub reply, Claude matches the thread the user supplies and keeps any disclosure of AI use that the user or repository requires. The mode lasts for the session only, and the README says that nothing runs, is fetched or is installed. `laconic-tools build-plugin-dist` makes these changes from a table of exact sentences and fails if a sentence on `main` is not there exactly once. It also fails if a shipped text file names the checker or its settings file, or has one of a short list of phrases for installing software or looking up a rule.
+
+## [plugin 0.6.1] - 2026-12-27
+
+### Plugin: changed
+
+- The plugin directory edition is named `laconic-prose`, because a listed plugin already uses the name `laconic`. Its commands are `/laconic-prose:laconic` and `/laconic-prose:laconic-prose`. The plugin installed from this repository is still `laconic@laconic`.
+- The manifests that carry a version move from 0.6.0 to 0.6.1, which publishes the plugin directory edition again. The skills on `main` change only in 1 sample value.
+
+### Plugin: fixed
+
+- The plugin directory edition pre-approves no tools: from an unverified organisation the directory accepts only Read, Grep, Glob and LS in `allowed-tools`. Claude Code now asks before it runs `laconic-check` there, and that edition's README says so. The build fails if a skill would ship any other entry, or if the files other than the icon pass 500 KiB together. The skills on `main` keep their `allowed-tools`.
+- The plugin directory edition ships each `NOTICE` as `NOTICE.txt`, because the directory accepts files by type and `NOTICE` has no extension. The build refuses any file without one except `LICENSE`. Nothing on `main` is renamed.
+- A regression case of the prose skill shows its sample key as `YOUR_API_KEY`. The made-up value there before could be taken for a real key.
+
+## [plugin 0.6.0] - 2026-12-27
+
 ### Plugin: added
 
-- The browser page has a main landmark, a description, an icon and a picture for shared links. Its content security policy now allows images written in the page, which the icon needs, and still blocks every network request.
+- The browser page can be installed as an app and opens without a network after the first visit. Its content security policy now also allows the page's own manifest, icons and service worker, and text typed into the page still never leaves it.
+- The browser page has a main landmark, a description, an icon and a picture for shared links. Its content security policy now allows images written in the page, which the icon needs.
 - The browser page selects a finding's words in the text when a reader chooses the finding, by mouse or keyboard, and scrolls the page and the text to them. It allows for edits all before or all after those words since the lint, and lints the text again after any other edit.
 - `skills/laconic-prose` clarifies voice-sample precedence over house style defaults, adds operational-verb, denominator, vivid-elaboration, caveat-gloss, drop-or-ground, embedded-instruction and starved-minimum rules, adds an on-demand `references/structured-documents.md` guide for briefs, guides and repository documentation, consolidates patterns and regression cases, adds 6 validated cases to `evals/cases.jsonl` (62 valid, 18 with regex checks), and adds `[drafting note`, `[note to assistant` and `[note to the assistant` to `laconic-check`'s opt-in `ai-placeholder` rule (#279).
 - `INSTALL.md` documents the `.laconic-always` opt-in marker requirement (bash and PowerShell commands), an `exec` + `args` example and `command` fallback quoting limits for the standalone Copilot CLI `sessionStart` hook, and hook contract tests cover both marker-absent and marker-present Copilot states plus a shell-level smoke test in a spaced profile directory.
@@ -28,12 +59,13 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 - A README badge row, CodeQL, `CITATION.cff` and `llms.txt` (#37).
 - Calibrate the eval judge with `judge.py --calibrate` against 10 hand-labelled responses; add a social post venue and 10 frozen holdout cases (#55).
 - Report each response's length as a share of its case's `target_words` in `run_evals.py checks`, with 2 drafting cases that ask for about 400 and 150 words.
-- `allowed-tools` in both skills pre-approves the `laconic-check` checks that read only the prose they are given: `laconic-check lint --warn -` on standard input and the MCP `lint` tool, plus the MCP `preserve` tool for `laconic-prose`. A `laconic-check` command that names files still asks. Claude Code clears the grant at the next message; tools not listed keep their usual permissions.
+- `allowed-tools` in both skills pre-approves the `laconic-check` checks that read only the prose they are given: `laconic-check lint --warn -` on standard input and the MCP `lint` tool, plus the MCP `preserve` tool and `laconic-check lint --format json --warn -`, which its final scan runs, for `laconic-prose`. A `laconic-check` command that names files still asks. Claude Code clears the grant at the next message; tools not listed keep their usual permissions.
 - Add `--setups` to `laconic-evals fact-survival report` so runs can verify custom setup lists instead of only the built-in 8.
 - A Cursor plugin manifest, `.cursor-plugin/plugin.json` with a marketplace manifest, that packages both skills and the compact rules as an always-applied Cursor rule; `laconic-tools sync-rules` writes the rule from `rules/laconic.md` and `--check` fails when it is out of step.
 
 ### Plugin: changed
 
+- The manifests that carry a version move from 0.5.0 to 0.6.0, which publishes the plugin directory edition again. That edition was last built on 15 November 2026, so it gains the changes to the skills, licence and icon made since then.
 - Port `scripts/check_context_compat.ts` to `laconic-tools check-context-compat` (running `extensions/context-compat.ts` through Node's native TypeScript loader) and remove the standalone TypeScript script and Bun CI step.
 - The plugin directory icon and the browser page draw platinum (`#E5E4E2`) where they drew ivory (`#FFFFF0`), which the house palette retired.
 - The pattern coverage page moved from `docs/humanizer-coverage.md` to `docs/pattern-coverage.md`.
@@ -56,6 +88,7 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 ### Plugin: fixed
 
+- The browser page and `docs/checker.md` say that the page's script never sends the reader's text anywhere. They said that it sends no requests, but it registers `sw.js`, which the browser then fetches.
 - On a narrow or enlarged screen, the browser page's boxes and long findings stay inside the page.
 - When a browser blocks WebAssembly or JavaScript, the page says that the checker did not load, and its buttons stay off. With no `WebAssembly` at all it said nothing.
 - The browser page says when there is no text to lint or no original to check. It showed 'No findings.' and 'Passes.' for empty inputs.
@@ -77,6 +110,18 @@ The manifests other than Claude Code's still declare plugin 0.5.0, so a build fr
 
 - Pin CI agent installs and disable lifecycle scripts (#28).
 - Keep scenario prompts out of Claude CLI arguments and reject model values that could become options (#30).
+
+## [laconic-check 0.15.2] - 2026-12-27
+
+### `laconic-check`: added
+
+- The release carries the first npm package file, `yungsnat-laconic-check-0.15.2.tgz`, built from the installer in `tools/laconic-check/npm`. The package holds no binary: on first use it downloads the release archive for Linux (x86_64), Windows (x86_64) or macOS (Apple silicon), checks it against the SHA-256 digest pinned in the package and keeps the binary in the user cache. Later runs check the cached binary against its own pinned digest and download it again if it differs. It needs Node.js 22 or later (#368).
+
+### `laconic-check`: changed
+
+- When a document has consecutive links to headings in the same Markdown file, `lint` reuses the checked path and still checks each heading (#363).
+- Simplify how the checker stores protected phrases, with no change in behaviour (#369).
+- The composite Action defaults to 0.15.2.
 
 ## [laconic-check 0.15.1] - 2026-12-25
 

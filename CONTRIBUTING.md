@@ -4,7 +4,9 @@ Thanks for improving **laconic**. Contributions from humans and coding agents ar
 
 ## Authorship and provenance
 
-Every pull request must select exactly one category:
+This section, and every other mention of authorship categories, provenance or agent disclosure in this guide, applies only to outside contributors. It does not apply to the maintainer's own commits and pull requests.
+
+Every pull request from an outside contributor must select exactly one category:
 
 - **Human-authored:** a human made the substantive implementation and text. Autocomplete, formatting, search and minor suggestions do not make a contribution hybrid.
 - **Autonomous agent-authored:** an agent made most substantive decisions and changes, with a human primarily providing the task and reviewing the result.
@@ -103,7 +105,15 @@ For behaviour changes, add or update representative eval cases when needed, run 
    cargo run --locked --manifest-path tools/laconic-tools/Cargo.toml -- vale-style --check
    ```
 
-3. Check that the PR's [laconic-check release workflow](.github/workflows/laconic-check-release.yml) built the Linux, Windows and macOS archives and packaged the Vale style. After the preparation PR merges, the maintainer can tag the verified commit as `laconic-check-v<version>`.
+3. Check that the PR's [laconic-check release workflow](.github/workflows/laconic-check-release.yml) built the Linux, Windows and macOS archives and packaged the Vale style.
+4. Before tagging, check that the repository has an `npm` environment limited to tags matching `laconic-check-v*`. The publish job runs in it, and GitHub creates a missing environment without limits.
+5. After the preparation PR merges, the maintainer can tag the verified commit as `laconic-check-v<version>`.
+6. npm holds no version yet. The first is 0.15.2, the next release, which the maintainer publishes by hand, because the workflow publishes only to a package npm already holds. Publish the `yungsnat-laconic-check-0.15.2.tgz` attached to that release, which the workflow packed on Linux. Do not pack it on Windows, where `bin/laconic-check.mjs` loses its execute permission in the tarball.
+7. After that first publish, make the workflow the package's trusted publisher. It then publishes each later release.
+
+   ```sh
+   npm trust github '@yungsnat/laconic-check' --file laconic-check-release.yml --repository yungSNAT/Laconic --environment npm --allow-publish
+   ```
 
 ## Documentation and checklist
 
@@ -113,7 +123,7 @@ The README has translations beside it (`README.<language>.md`). A change to `REA
 
 A PR is ready when:
 
-- one authorship category is selected and agent involvement is disclosed accurately;
+- for an outside contributor, one authorship category is selected and agent involvement is disclosed accurately;
 - the full diff has been reviewed by a human contributor;
 - the change is focused and free of unrelated generated edits;
 - side effects, compatibility, costs and verification are documented.

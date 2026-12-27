@@ -1,12 +1,55 @@
 // Copyright 2026 Ryan Duguid
 // SPDX-License-Identifier: Apache-2.0
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { EventEmitter, once } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
+import { text } from 'node:stream/consumers';
+import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-import { DEFAULT_MANIFEST_PATH, loadManifest, resolveAsset } from '../lib/installer.mjs';
+import { DEFAULT_MANIFEST_PATH, loadManifest, resolveAsset, sha256Hex } from '../lib/installer.mjs';
+
+export const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url));
+
+// Runs main() in its own process. With installer options it installs and runs that binary;
+// without them the program it runs is Node.js, which every host has.
+const LAUNCHER = `
+  import { installBinary, main } from ${JSON.stringify(new URL('../lib/installer.mjs', import.meta.url))};
+  const [options, ...argv] = process.argv.slice(1);
+  const install = async () => (options ? installBinary(JSON.parse(options)) : process.execPath);
+  process.exitCode = await main(argv, { install });
+`;
+
+export async function launch(argv, { options = '', input = '', onOutput = () => {} } = {}) {
+  const child = spawn(process.execPath, ['--input-type=module', '-e', LAUNCHER, '--', options, ...argv]);
+  const stderr = text(child.stderr);
+  let stdout = '';
+  child.stdout.on('data', (chunk) => {
+    stdout += chunk;
+    onOutput(child, stdout);
+  });
+  child.stdin.end(input);
+  const [status, signal] = await once(child, 'close');
+  return { status, signal, stdout, stderr: await stderr };
+}
+
+export function exitingChild(status, signal = null) {
+  const child = new EventEmitter();
+  setImmediate(() => child.emit('exit', status, signal));
+  return child;
+}
+
+// A copy of the package pinned to a fixture, so its bin entry runs without the network.
+export function copyPackage(dir, manifest) {
+  for (const part of ['bin', 'lib']) {
+    fs.cpSync(path.join(PACKAGE_DIR, part), path.join(dir, part), { recursive: true });
+  }
+  fs.writeFileSync(path.join(dir, 'checksums.json'), JSON.stringify(manifest));
+  return path.join(dir, 'bin', 'laconic-check.mjs');
+}
 
 function crc32(buffer) {
   let crc = 0xffffffff;
@@ -120,7 +163,7 @@ export function hostFixtureAsset(sentinelPath, platform = process.platform, arch
     platform === 'win32'
       ? Buffer.from('MZ-synthetic-fixture-binary', 'utf8')
       : Buffer.from(
-          `#!/bin/sh\nprintf 'ran' > '${sentinelPath}'\nprintf 'laconic-check 0.14.0\\n'\n`,
+          `#!/bin/sh\nprintf 'ran' > '${sentinelPath}'\nprintf 'laconic-check ${shipped.version}\\n'\n`,
           'utf8',
         );
   return { ...base, data, isShippedHost };
@@ -148,7 +191,7 @@ export async function verifyInstalledExecution(
     let seen = null;
     const code = await runMain(['--version'], {
       install: async () => binPath,
-      spawn: (p) => ((seen = p), { status: 0 }),
+      spawn: (p) => ((seen = p), exitingChild(0)),
     });
     return { code, seen, ranSentinel: false, cli: null };
   }
@@ -159,7 +202,7 @@ export async function verifyInstalledExecution(
 
 export function makeFixtureManifest(asset, sha256, platform = process.platform, arch = process.arch) {
   return {
-    version: '0.14.0',
+    version: loadManifest(DEFAULT_MANIFEST_PATH).version,
     repository: 'yungSNAT/Laconic',
     tagPrefix: 'laconic-check-v',
     assets: {
@@ -169,6 +212,7 @@ export function makeFixtureManifest(asset, sha256, platform = process.platform, 
         format: asset.format,
         exe: asset.exe,
         sha256,
+        binarySha256: sha256Hex(asset.data),
       },
     },
   };

@@ -14,6 +14,12 @@ check() {
 }
 
 check true "$edit" README.md "$edit" README.zh-CN.md "$edit" docs/rules.md
+check true "$edit" LICENSE "$edit" NOTICE "$edit" AGENTS.md "$edit" GEMINI.md "$edit" llms.txt \
+  "$edit" .codacy.yaml "$edit" .coderabbit.yaml "$edit" .pr_agent.toml \
+  "$edit" .github/assets/banner.svg "$edit" .github/assets/banner-light.svg \
+  "$edit" .github/assets/banner-phone.svg "$edit" .github/assets/banner-phone-light.svg \
+  "$edit" .github/assets/badges/licence.svg "$edit" .github/assets/badges/slsa.svg \
+  "$edit" .github/assets/badges/virustotal.svg
 for path in tools/laconic-check/src/main.rs skills/laconic/SKILL.md rules/laconic.md \
   .github/workflows/tests.yml .github/scripts/docs-only.sh docs/other.md $'README.md\nINSTALL.md'; do
   check false "$edit" README.md "$edit" "$path"

@@ -7,7 +7,8 @@
 //! scripts or MCP server. So this build takes from the commit at HEAD only the
 //! manifest, the listing icon, the skills, the licence files and a README for
 //! the listing, stamps the directory's plugin name, drops the pre-approved
-//! tools the directory refuses, and refuses anything else it would refuse. The full
+//! tools the directory refuses, rewords the sentences its policy refuses
+//! (`wording.json`), and refuses anything else it would refuse. The full
 //! plugin stays on `main`; `.github/workflows/plugin-dist.yml` publishes this
 //! build to the `claude-plugin` branch when the version
 //! in `package.json` rises.
@@ -19,6 +20,9 @@ use std::path::Path;
 use std::process::Command;
 
 mod icon;
+mod wording;
+
+use wording::{WORDING, refused_word, reword};
 
 const MANIFEST: &str = ".claude-plugin/plugin.json";
 /// The plugin's name in the directory, where a listed plugin already uses the
@@ -209,8 +213,7 @@ fn front_matter(text: &str) -> &str {
 }
 
 /// A skill's text with only `DIRECTORY_TOOLS` left in a front matter list of
-/// pre-approved tools, and without the key when none is left. Its link to
-/// `NOTICE` follows that file to its shipped name. It reads the
+/// pre-approved tools, and without the key when none is left. It reads the
 /// form the skills use, one `- tool` a line; `refused_tool` catches any other.
 fn directory_skill(text: &str) -> String {
     let Some(end) = text.find("\n---") else {
@@ -235,7 +238,7 @@ fn directory_skill(text: &str) -> String {
             out.push_str(&kept);
         }
     }
-    (out + body).replace("[NOTICE](NOTICE)", "[NOTICE.txt](NOTICE.txt)")
+    out + body
 }
 
 /// The first word under a pre-approved tools key that is not one of
@@ -333,6 +336,11 @@ fn accept(path: &str, bytes: &[u8]) -> Result<bool, String> {
     }
     if bytes.starts_with(b"#!") {
         return Err(format!("{path} starts with #!, so it reads as a script"));
+    }
+    if let Some(word) = refused_word(text) {
+        return Err(format!(
+            "{path} has {word:?}; the directory edition names no checker, has no install step and sends nobody to look up a rule"
+        ));
     }
     Ok(kind == "md")
 }
@@ -445,6 +453,7 @@ pub fn build(root: &Path, destination: &Path) -> Result<String, String> {
             *bytes = directory_skill(text).into_bytes();
         }
     }
+    reword(&mut files, WORDING)?;
     let entries = check(&files)?;
     fs::create_dir(destination)
         .map_err(|e| format!("cannot create {}: {e}", destination.display()))?;

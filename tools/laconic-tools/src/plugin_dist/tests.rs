@@ -4,6 +4,7 @@
 //! Tests of the plugin directory build.
 
 use super::icon::tests::png;
+use super::wording::{INSTALL_MENTIONS, rows};
 use super::*;
 use crate::pi_check::TempDir;
 
@@ -85,6 +86,19 @@ fn the_repository_builds_a_skills_only_plugin() {
         let command = format!("`/{PLUGIN_NAME}:{skill}`");
         assert!(read("README.md").contains(&command), "{command}");
     }
+    // The directory's policy asks for 3 working examples and a support channel.
+    let readme = read("README.md");
+    let section = |heading: &str| -> String {
+        let (_, rest) = readme.split_once(heading).expect(heading);
+        rest.split("\n## ").next().unwrap().to_owned()
+    };
+    let examples = section("\n## Examples\n");
+    let prompt = format!("\n/{PLUGIN_NAME}:");
+    assert!(examples.matches(&prompt).count() >= 3, "{examples}");
+    let help = section("\n## Help\n");
+    for link in ["Laconic/issues)", "/SECURITY.md)"] {
+        assert!(help.contains(link), "Help lacks {link}");
+    }
     let shipped = committed(&crate::root()).unwrap();
     for path in shipped.keys() {
         let name = path.rsplit('/').next().unwrap();
@@ -96,6 +110,13 @@ fn the_repository_builds_a_skills_only_plugin() {
         }
     }
     assert!(read("skills/laconic-prose/SKILL.md").contains("[NOTICE.txt](NOTICE.txt)"));
+    for (path, sentences) in rows(WORDING).unwrap() {
+        let text = read(&path);
+        for (source, directory) in sentences {
+            assert!(text.contains(&directory), "{path} lacks {directory}");
+            assert!(!text.contains(&source), "{path} has {source}");
+        }
+    }
     // `main`'s plugin name and its commands do not work in this edition.
     for (path, bytes) in shipped {
         let text = String::from_utf8_lossy(&bytes);
@@ -286,6 +307,99 @@ fn only_regular_files_from_every_source_are_listed() {
     let without_icon = sources.replace(&record("100644", ICON), "");
     let error = listed(&without_icon).unwrap_err();
     assert!(error.contains("icon.png is not committed"), "{error}");
+}
+
+#[test]
+fn every_reworded_sentence_must_be_there_once() {
+    let table = rows(WORDING).unwrap();
+    let mut sources = Files::new();
+    for (path, sentences) in &table {
+        let text: String = sentences
+            .iter()
+            .map(|(from, _)| format!("{from}\n"))
+            .collect();
+        sources.insert(path.clone(), text.into_bytes());
+    }
+    let mut files = sources.clone();
+    reword(&mut files, WORDING).unwrap();
+    for (path, sentences) in &table {
+        let text = std::str::from_utf8(&files[path]).unwrap();
+        for (source, directory) in sentences {
+            assert!(text.contains(directory), "{path}: {text}");
+            for (copies, change) in [(0, ""), (2, &*source.repeat(2))] {
+                let was = String::from_utf8(sources[path].clone()).unwrap();
+                let mut files = sources.clone();
+                files.insert(path.clone(), was.replace(source, change).into_bytes());
+                let error = reword(&mut files, WORDING).unwrap_err();
+                let count = format!("{path} has {copies} copies");
+                assert!(error.contains(&count), "{error}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_faulty_wording_table_is_refused() {
+    for (table, reason) in [
+        (r#"{"gone.md": [["a", "b"]]}"#, "names gone.md, which"),
+        (
+            r#"{"README.md": [["a"]]}"#,
+            "wording.json: invalid length 1",
+        ),
+        (r#"{"README.md": [["a", "b", "c"]]}"#, "wording.json: "),
+        (r#"{"README.md": [["a", 1]]}"#, "wording.json: invalid type"),
+        (r#"{"README.md": "a"}"#, "wording.json: invalid type"),
+        ("[", "wording.json: "),
+    ] {
+        let error = reword(&mut plugin(&[]), table).unwrap_err();
+        assert!(error.contains(reason), "{table}: {error}");
+    }
+    // JSON keeps only the last of 2 entries for a file, so the table must read
+    // back as it was written.
+    let written = serde_json::to_string_pretty(&rows(WORDING).unwrap()).unwrap() + "\n";
+    assert_eq!(written, WORDING.replace("\r\n", "\n"));
+}
+
+#[test]
+fn the_checker_install_steps_and_lookups_are_refused() {
+    for (text, word) in [
+        ("Run `laconic-check lint -`.", "laconic-check"),
+        ("Use mcp__Laconic-Check__lint.", "laconic-check"),
+        ("Exempt it in `.laconic-check`.", "laconic-check"),
+        ("Call laconic_check.", "laconic_check"),
+        ("Exempt it in `laconic.toml`.", "laconic.toml"),
+        ("Install the full plugin.", "install"),
+        ("See INSTALL.md.", "install"),
+        ("Nothing is installed. Install it.", "install"),
+        (
+            "Run `claude plugin marketplace add a/b`.",
+            "marketplace add",
+        ),
+        ("Run `npx skills add a/b`.", "npx"),
+        (
+            "Nothing is installed until you get the full plugin.",
+            "install",
+        ),
+        (
+            "Nothing is fetched and nothing is installed until you get the full plugin.",
+            "install",
+        ),
+        (
+            "Do the (dependency install, server start) of the full plugin.",
+            "install",
+        ),
+        ("Look it up on stylemanual.gov.au.", "look it up"),
+        ("Look up a rule this page lacks.", "look up a rule"),
+        ("Search stylemanual.gov.au.", "search stylemanual"),
+        ("Check that PDF.", "check that pdf"),
+    ] {
+        for path in ["README.md", "skills/laconic/more.md", "NOTICE.txt"] {
+            let error = refused(path, text);
+            assert!(error.contains(&format!("{path} has {word:?}")), "{error}");
+        }
+    }
+    let fine = INSTALL_MENTIONS.join("\n");
+    assert!(check(&plugin(&[("skills/laconic/more.md", &fine)])).is_ok());
 }
 
 #[test]

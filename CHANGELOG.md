@@ -2,9 +2,20 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's declare plugin 0.6.1, so a build from `main` carries that version plus any Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1`, `laconic-check-v0.15.0`, `laconic-check-v0.15.1` and `laconic-check-v0.15.2` are tagged. No plugin version has a tag or release.
+The manifests other than Claude Code's declare plugin 0.6.2, so a build from `main` carries that version plus any Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1`, `laconic-check-v0.15.0`, `laconic-check-v0.15.1` and `laconic-check-v0.15.2` are tagged. No plugin version has a tag or release.
 
 ## [Unreleased]
+
+## [plugin 0.6.2] - 2026-12-27
+
+### Plugin: changed
+
+- The manifests that carry a version move from 0.6.1 to 0.6.2, which publishes the plugin directory edition again. The skills on `main` do not change.
+- The README of the plugin directory edition has 3 example prompts and a help section, which gives fixes for common problems and links to the issues page and `SECURITY.md`.
+
+### Plugin: fixed
+
+- The plugin directory edition no longer has text that the directory's policy check can read as running another package, fetching rules from a website, installing another plugin or changing Claude beyond the session. Its skills do not mention `laconic-check`, and the repair pass after an audit is a procedure Claude follows by hand. Where a reference does not cover a rule, Claude says so and leaves the choice to the user. For a GitHub reply, Claude matches the thread the user supplies and keeps any disclosure of AI use that the user or repository requires. The mode lasts for the session only, and the README says that nothing runs, is fetched or is installed. `laconic-tools build-plugin-dist` makes these changes from a table of exact sentences and fails if a sentence on `main` is not there exactly once. It also fails if a shipped text file names the checker or its settings file, or has one of a short list of phrases for installing software or looking up a rule.
 
 ## [plugin 0.6.1] - 2026-12-27
 

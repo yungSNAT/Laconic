@@ -193,6 +193,15 @@ mod tests {
     }
 
     #[test]
+    fn half_the_original_content_is_enough_to_report_a_reversal() {
+        let original = "The pump is not loud today.";
+        assert_eq!(
+            reversals(original, "Loud. The pump is loud."),
+            ["'loud' is no longer negated in \"The pump is loud.\""]
+        );
+    }
+
+    #[test]
     fn a_reversal_repeated_across_sentences_is_reported_once() {
         assert_eq!(
             reversals(

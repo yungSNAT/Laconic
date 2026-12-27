@@ -321,7 +321,18 @@ fn quoted_tools_and_comments_survive_filtering() {
 
 #[test]
 fn unsupported_lists_reach_the_policy_check() {
-    for list in ["  [Read, Bash]", "  - [Read, Bash]", "  {tool: Bash}"] {
+    for list in [
+        "  [Read, Bash]",
+        "  - [Read, Bash]",
+        "  {tool: Bash}",
+        "  - tool: Bash",
+        "  - tool:\tRead",
+        "  - Read:",
+        "  - - Bash",
+        "  - - Read",
+        "  -\t-\tRead",
+        "  - ? Read",
+    ] {
         let input = format!("---\nallowed-tools:\n{list}\nname: x\n---\n");
         let output = directory_skill(&input);
         assert_eq!(output, input);

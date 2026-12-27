@@ -311,7 +311,11 @@ fn directory_skill(text: &str) -> String {
                 && tool_item(trimmed).is_none_or(|value| {
                     // Leave unsupported collections for the policy check.
                     let value = before_comment(value).trim_start();
-                    value.starts_with(['[', '{']) || DIRECTORY_TOOLS.contains(&unquote(value))
+                    value.starts_with(['[', '{', '-', '?'])
+                        || value
+                            .split_ascii_whitespace()
+                            .any(|word| word.ends_with(':'))
+                        || DIRECTORY_TOOLS.contains(&unquote(value))
                 })
             {
                 kept.push_str(item);
@@ -364,9 +368,15 @@ fn refused_tool(text: &str) -> Option<&str> {
                 .into_iter()
                 .chain(lines.take_while(move |line| tool_line(line, level)))
         })
-        .flat_map(|line| before_comment(line).split(|c: char| c.is_whitespace() || c == ','))
+        .flat_map(|line| {
+            let line = before_comment(line).trim_start();
+            // Only the first dash is a list marker. A second starts a nested list.
+            tool_item(line)
+                .unwrap_or(line)
+                .split(|c: char| c.is_whitespace() || c == ',')
+        })
         .map(unquote)
-        .find(|word| !["", "-"].contains(word) && !DIRECTORY_TOOLS.contains(word))
+        .find(|word| !word.is_empty() && !DIRECTORY_TOOLS.contains(word))
 }
 
 fn extension(name: &str) -> String {

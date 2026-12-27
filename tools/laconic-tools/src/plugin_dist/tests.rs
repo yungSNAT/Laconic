@@ -350,6 +350,20 @@ fn tool_examples_in_the_body_are_not_declarations() {
 }
 
 #[test]
+fn filtering_the_last_field_keeps_body_examples_out_of_policy() {
+    for comment in ["", "  # example\n"] {
+        for end in ["\n", "\r\n"] {
+            let input =
+                format!("---\nallowed-tools:\n{comment}  - Write\n---\nAllowedTools: Bash\n");
+            let body = format!("---\n{}---\nAllowedTools: Bash\n", comment.trim_start());
+            let output = directory_skill(&input.replace('\n', end));
+            assert_eq!(output, body.replace('\n', end));
+            assert_eq!(refused_tool(&output), None);
+        }
+    }
+}
+
+#[test]
 fn quoted_tools_and_comments_survive_filtering() {
     for list in [
         "allowed-tools:\n  - 'Read'\n  - \"LS\"\n  - Grep # search\n",

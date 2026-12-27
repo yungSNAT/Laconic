@@ -312,7 +312,9 @@ fn skill_mapping(text: &str) -> Option<(&str, &str, usize)> {
     let first = matter
         .lines()
         .skip(1)
-        .find(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'))?;
+        .find(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'))
+        // The filter can remove the last field. The closing fence still counts.
+        .unwrap_or_default();
     (!first.trim_start().starts_with('{')).then_some((matter, body, indent(first)))
 }
 

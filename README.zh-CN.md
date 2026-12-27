@@ -39,7 +39,17 @@ Laconic 是面向编程智能体和聊天助手的 AI“去 AI 味”（humanize
 Install the laconic skill/plugin from https://github.com/yungSNAT/laconic, following the repository's AGENTS.md.
 ```
 
-或者按照你所用智能体的[安装说明](INSTALL.md)操作。Claude Code：
+或者按照你所用智能体的[安装说明](INSTALL.md)操作。使用 Claude Code 时，请只选 1 个版本。
+
+Claude 插件目录版只有 2 项技能，不含完整版 `laconic@laconic` 提供的钩子。
+
+**Claude 插件目录版**
+
+```bash
+claude plugin install laconic-prose@anthropic-plugin-directory
+```
+
+**完整版**
 
 ```bash
 claude plugin marketplace add yungSNAT/laconic
@@ -55,7 +65,7 @@ npx skills add yungSNAT/laconic --global --agent "*" --yes
 <a id="use"></a>
 ## 使用
 
-重启智能体，然后输入 `/laconic`。它会在本次会话中一直生效，直到你说 'stop laconic'。
+重启智能体。要在本次会话中启用 Laconic，目录版请输入 `/laconic-prose:laconic`，其他版本请输入 `/laconic`。说 'stop laconic' 即可关闭。
 
 <a id="what-changes"></a>
 ## 变化

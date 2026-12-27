@@ -39,7 +39,17 @@ AI が書いた文章を人が書いたように直すには、エージェン�
 Install the laconic skill/plugin from https://github.com/yungSNAT/laconic, following the repository's AGENTS.md.
 ```
 
-または、使っているエージェントの[インストール手順](INSTALL.md)に従ってください。Claude Code の場合:
+または、使っているエージェントの[インストール手順](INSTALL.md)に従ってください。Claude Code では次のどちらか 1 つを選んでください。
+
+Claude プラグインディレクトリ版には 2 つのスキルだけが含まれ、完全版 `laconic@laconic` にあるフックはありません。
+
+**Claude プラグインディレクトリ版**
+
+```bash
+claude plugin install laconic-prose@anthropic-plugin-directory
+```
+
+**完全版**
 
 ```bash
 claude plugin marketplace add yungSNAT/laconic
@@ -55,7 +65,7 @@ npx skills add yungSNAT/laconic --global --agent "*" --yes
 <a id="use"></a>
 ## 使い方
 
-エージェントを再起動し、`/laconic` と入力します。'stop laconic' と言うまで、そのセッションの間有効です。
+エージェントを再起動します。セッション中に Laconic を有効にするには、ディレクトリ版では `/laconic-prose:laconic`、それ以外では `/laconic` と入力します。'stop laconic' と入力すると無効になります。
 
 <a id="what-changes"></a>
 ## 何が変わるか

@@ -120,18 +120,32 @@ new conversation. To keep the imported copy for later, choose **Disable** instea
 
 ### Install
 
+Choose 1 edition. The Claude plugin directory edition includes only the 2 skills, without the hooks in the full `laconic@laconic` plugin.
+
+**Claude plugin directory**
+
+```bash
+claude plugin install laconic-prose@anthropic-plugin-directory
+```
+
+Type `/laconic-prose:laconic` to turn on Laconic for the session.
+
+**Full plugin**
+
 ```bash
 claude plugin marketplace add yungSNAT/laconic
 claude plugin install laconic@laconic
 ```
 
-Type `/laconic`.
+Type `/laconic` to turn on Laconic for the session.
 
 ### Verify
 
 ```bash
 claude plugin list
 ```
+
+The update, uninstall and always-on instructions below apply to the full plugin.
 
 ### Update
 

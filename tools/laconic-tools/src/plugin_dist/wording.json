@@ -21,6 +21,10 @@
     [
       "[NOTICE](NOTICE)",
       "[NOTICE.txt](NOTICE.txt)"
+    ],
+    [
+      "or another agent's output",
+      "or other AI output"
     ]
   ],
   "skills/laconic-prose/references/aglc4-citation.md": [
@@ -37,6 +41,16 @@
     [
       "When pairing `laconic-check` with an edit pass, separate detection from repair:\n\n1. Run `laconic-check lint --format json --warn [--profile <name>] <file>` to freeze the exact findings list (`file`, `line`, `column`, `rule`, `severity`, `confidence`, `message`).\n2. Pass that JSON payload into the repair pass as a fixed worklist. Consume the exact finding records without re-deriving or inventing additional findings during repair.\n3. Address high-confidence blocking findings first, then medium-confidence and low-confidence advisories where context confirms a real defect. Respect author idioms exempted under `[protect]` in `laconic.toml` or `.laconic-check`.\n4. Verify meaning survival with `laconic-check preserve <original> <edited>` and record any finding intentionally kept with its reason.",
       "When an edit follows an audit, separate detection from repair:\n\n1. Finish the audit and freeze its list of findings: for each, the quoted span, the pattern, the reason and how sure you are.\n2. Work through that list alone. Do not add findings during the repair.\n3. Repair clear defects first, then the judgement calls that context confirms. Leave phrases the writer asked to keep.\n4. Compare the edited text with the original: every name, number, date, quotation, negation, condition and obligation must survive. Tell the user which findings you kept on purpose and why."
+    ]
+  ],
+  "skills/laconic-prose/references/examples.md": [
+    [
+      "a separate agent grades the output. This",
+      "a separate reviewer grades the output. This"
+    ],
+    [
+      "because a separate agent grades the output.'",
+      "because a separate reviewer grades the output.'"
     ]
   ],
   "skills/laconic-prose/references/github-prose.md": [
@@ -65,6 +79,14 @@
     [
       "`utm_source=chatgpt.com` in links",
       "`utm_source` tags that name an assistant in links"
+    ],
+    [
+      "The detail that makes it work: a separate agent grades it.'",
+      "The detail that makes it work: a separate reviewer grades it.'"
+    ],
+    [
+      "'A separate agent grades it.'",
+      "'A separate reviewer grades it.'"
     ]
   ],
   "skills/laconic-prose/references/structured-documents.md": [

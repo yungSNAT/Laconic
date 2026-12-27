@@ -303,6 +303,8 @@ fn quoted_tools_and_comments_survive_filtering() {
     for list in [
         "allowed-tools:\n  - 'Read'\n  - \"LS\"\n  - Grep # search\n",
         "allowedTools: # safe tools\n  - Glob\n",
+        "allowed-tools: # AllowedTools: Bash\n  - Read\n",
+        "# allowed-tools: Write\nallowedTools:\n- LS # example allowed-tools: Bash\n",
     ] {
         for end in ["\n", "\r\n"] {
             let input =
@@ -355,6 +357,7 @@ fn a_tool_the_directory_refuses_fails_the_build() {
         ("'allowed-tools' : Task", "Task"),
         ("\"allowedTools\": [Read]", "[Read]"),
         ("metadata: {allowed-tools: Read}", "Read}"),
+        ("{note: 'part # one', allowedTools: Write}", "Write}"),
         ("{\n  allowed-tools: Write\n}", "Write"),
         ("allowed-tools: Read\nallowedTools: Bash", "Bash"),
     ] {

@@ -342,6 +342,14 @@ fn refused_tool(text: &str) -> Option<&str> {
                 .trim_start()
                 .strip_prefix(':')?;
             let prefix = text[..i].rsplit('\n').next().unwrap_or_default();
+            // Ignore examples in comments. A hash inside a flow collection can
+            // belong to a quoted value, so keep checking the rest of that line.
+            let code = before_comment(prefix);
+            if prefix.trim_start().starts_with('#')
+                || (code != prefix.trim_end() && !code.contains(['{', '[']))
+            {
+                return None;
+            }
             let depth = indent(prefix);
             // A key in a nested mapping or a multiline description is not a permission.
             if mapping.is_some_and(|(matter, _, level)| i < matter.len() && depth > level) {

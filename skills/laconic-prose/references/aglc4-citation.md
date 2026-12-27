@@ -2,7 +2,7 @@
 
 The Australian Guide to Legal Citation, 4th edition (Melbourne University Law Review and Melbourne Journal of International Law, 2018) is the standard Australian legal citation system. This page is an original summary of the rules that come up in tax and accounting content, not a copy of the guide. AGLC4 is copyright and published free as a view-only PDF, so it is not reproduced here.
 
-The free PDF (336 pages) is available from law.unimelb.edu.au. It omits the appendices, so the full abbreviation tables for report series and pinpoints are not in it. For anything this page does not cover, check that PDF rather than guessing.
+The free PDF (336 pages) is available from law.unimelb.edu.au. It omits the appendices, so the full abbreviation tables for report series and pinpoints are not in it. When this page does not cover a point, say so rather than guess, and leave the check to the user.
 
 ## When AGLC applies, and what beats it
 

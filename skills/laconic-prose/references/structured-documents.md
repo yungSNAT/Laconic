@@ -20,14 +20,14 @@ Prefer direct evidence to convention:
 - **Verification provenance:** distinguish inspected, inferred, tested, passed and not tested. Do not call a command or workflow supported, official, recommended or tested without direct evidence. Do not claim a command passed unless it actually ran.
 - **Command context:** keep commands, flags, argument order, working directories, shell assumptions, environment variables, paths, filenames, versions and URLs exact.
 - **Intentional placeholders:** explain template variables clearly without presenting incomplete commands as ready to run.
-- **Relative links:** verify that every relative link target exists and matches exact letter case. Run `laconic-check lint --profile docs` when available to check links and heading anchors.
+- **Relative links:** verify that every relative link target exists and matches exact letter case. Check that each heading anchor matches a heading.
 
 ## Length ranges and starved minimums
 
 When the user specifies a word range or limit, treat it as a delivery gate:
 
 1. Write the complete fact-grounded draft.
-2. Count words consistently using the user's specified convention, or whitespace-delimited words if none is given (`laconic-check lint --metrics` measures masked prose excluding code, URLs and front matter, so note that difference when counting mixed documents).
+2. Count words consistently using the user's specified convention, or whitespace-delimited words if none is given.
 3. If the draft falls outside the range, revise supported explanation, navigation or verified limits and recount. Never expose the count unless asked.
 4. If available substance cannot meet a requested minimum without repetition or invention, ask for more source material in a live conversation instead of padding. In an unattended run, deliver the complete draft at its honest supportable length. Never narrate the shortfall inside the deliverable itself ('the supplied facts do not support further detail').
 

@@ -6,7 +6,7 @@ Adapted from the dev-replies and release-notes references in [Sepia](https://git
 
 ## Replies and review comments
 
-Maintainers answer the point in the first sentence, quote the exact code or error, disagree plainly and say 'I don't know' or 'won't fix' when that is true. Terseness is the norm in these venues, not rudeness. Read the thread and the maintainer's earlier replies first and match that register.
+Maintainers answer the point in the first sentence, quote the exact code or error, disagree plainly and say 'I don't know' or 'won't fix' when that is true. Terseness is the norm in these venues, not rudeness. When the user supplies the thread or the maintainer's earlier replies, match that register.
 
 | Pattern | Repair |
 | --- | --- |
@@ -51,4 +51,4 @@ Rules:
 
 ## Anything posted
 
-Keep the writer's working context out of text others will read on GitHub: agent session IDs and links, local paths such as `/home/<user>/...` or `C:\Users\<user>\...`, private host names, internal ticket or ledger IDs and the names of private tools. The reader cannot open them, and they can reveal a private setup. Give the public artefact instead: the commit, PR, issue, workflow run or log line. In a quoted error, keep the part of a path the reader can use, such as `src/lib.rs:12`.
+Keep the writer's working context out of text others will read on GitHub: agent session IDs and links, local paths such as `/home/<user>/...` or `C:\Users\<user>\...`, private host names, internal ticket or ledger IDs and the names of private tools. The reader cannot open them, and they can reveal a private setup. Give the public artefact instead: the commit, PR, issue, workflow run or log line. In a quoted error, keep the part of a path the reader can use, such as `src/lib.rs:12`. Keep any disclosure of AI use that the user or repository requires.

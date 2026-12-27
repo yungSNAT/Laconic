@@ -6,9 +6,9 @@ Read this in full before editing a supplied draft or auditing prose. Apply the s
 
 **Detect.** For an audit, scan or review, quote each weak span, name the pattern, explain the problem in context and suggest a local fix. Order findings by severity: unsupported, misleading or contradictory claims first (weasel attribution, guesses stated as fact, a status the content contradicts), then quick pass tells, then judgement calls. Leave the draft and files unchanged. Score only when explicitly requested, using [scoring.md](scoring.md). Never infer authorship from style: a style or substance match is evidence of a defect to inspect, never evidence about who or what wrote the text. If no material problem appears, say so.
 
-**Frozen-findings repair.** When pairing `laconic-check` with an edit pass, separate detection from repair:
+**Frozen-findings repair.** When an edit follows an audit, separate detection from repair:
 
-1. Run `laconic-check lint --format json --warn [--profile <name>] <file>` to freeze the exact findings list (`file`, `line`, `column`, `rule`, `severity`, `confidence`, `message`).
-2. Pass that JSON payload into the repair pass as a fixed worklist. Consume the exact finding records without re-deriving or inventing additional findings during repair.
-3. Address high-confidence blocking findings first, then medium-confidence and low-confidence advisories where context confirms a real defect. Respect author idioms exempted under `[protect]` in `laconic.toml` or `.laconic-check`.
-4. Verify meaning survival with `laconic-check preserve <original> <edited>` and record any finding intentionally kept with its reason.
+1. Finish the audit and freeze its list of findings: for each, the quoted span, the pattern, the reason and how sure you are.
+2. Work through that list alone. Do not add findings during the repair.
+3. Repair clear defects first, then the judgement calls that context confirms. Leave phrases the writer asked to keep.
+4. Compare the edited text with the original: every name, number, date, quotation, negation, condition and obligation must survive. Tell the user which findings you kept on purpose and why.

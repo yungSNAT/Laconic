@@ -2,7 +2,7 @@
 
 Read this when drafting. Each venue has a reader with a different next step. For PR and issue replies, review comments, release notes and changelogs, read [github-prose.md](github-prose.md) instead.
 
-Before drafting for a repository or a recurring venue, read 2 or 3 recent examples (merged PR bodies, earlier release notes, the writer's last email to that recipient, when supplied) and match their length, format and register. Repository templates and the user's required sections win over this guide.
+When the user supplies recent examples for a repository or a recurring venue (merged PR bodies, earlier release notes, their last email to that recipient), match their length, format and register. Repository templates and the user's required sections win over this guide.
 
 ## Client email
 

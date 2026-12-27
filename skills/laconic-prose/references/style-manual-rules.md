@@ -10,7 +10,7 @@ Apply the mechanics below to all Australian English prose. Read and apply [style
 
 For other prose, preserve the writer's register. Read the relevant detailed section whenever a rule, exception, grammatical role or wording choice needs clarification, or the task specifically concerns that topic. The user's requirements, factual fidelity, reader comprehension and a human writer's voice take priority over stylistic preference.
 
-For legislation, cases, ATO rulings and explanatory memoranda, read [aglc4-citation.md](aglc4-citation.md). It governs inside citations. For a rule neither reference covers, look it up on [stylemanual.gov.au](https://www.stylemanual.gov.au/), whose pages give their evidence and references where they cite any.
+For legislation, cases, ATO rulings and explanatory memoranda, read [aglc4-citation.md](aglc4-citation.md). It governs inside citations. When neither reference covers a rule, say so and leave the choice to the user.
 
 ## Australian English mechanics
 
@@ -40,7 +40,7 @@ Prefer words for spans: from 57 to 65, between 1970 and 1980. Never combine from
 
 ### Hyphens
 
-Use a hyphen only when needed for meaning, grammar or an established form. A phrase before a noun does not automatically need one: write code review findings and test coverage report. Remove a hyphen when the phrase reads the same without it. Keep set phrases open: open source, plain language, public sector. Close established compounds: email, online, website, codebase, dataset, timeframe, roadmap, coordinate. Resolve uncertain compounds from a dictionary or the Style Manual's website.
+Use a hyphen only when needed for meaning, grammar or an established form. A phrase before a noun does not automatically need one: write code review findings and test coverage report. Remove a hyphen when the phrase reads the same without it. Keep set phrases open: open source, plain language, public sector. Close established compounds: email, online, website, codebase, dataset, timeframe, roadmap, coordinate. When these references do not settle a compound, say so and leave the choice to the user.
 
 Temporary compound modifiers take a hyphen before a noun only when needed, and stay open after it: up-to-date accounts; accounts are up to date. Compounds with 2 adjectives or a noun plus an adjective keep it in both positions. Never hyphenate compounds modified by very, particularly, least or most. Preserve meaningful participle, numeral and fixed compounds: well-known, 4-part, forty-five, go-ahead, mother-in-law. An adverb ending in -ly takes no hyphen; fully-fashioned and fully-fledged are exceptions.
 

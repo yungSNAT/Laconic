@@ -1,6 +1,6 @@
 # Australian Government Style Manual: editing rules
 
-Restated in Laconic's own words from the seventh edition of the Australian Government Style Manual at https://www.stylemanual.gov.au/ (copyright Commonwealth of Australia), as it stood on 13 September 2026. The manual is not published under an open licence, and Laconic includes no copy of it. Look up a rule this page does not cover on stylemanual.gov.au. Where a page there cites evidence, its Evidence and References sections show the manual's authority for the rule.
+Restated in Laconic's own words from the seventh edition of the Australian Government Style Manual at https://www.stylemanual.gov.au/ (copyright Commonwealth of Australia), as it stood on 13 September 2026. The manual is not published under an open licence, and Laconic includes no copy of it. When this page does not cover a rule, say so and leave the choice to the user.
 
 For citing Australian legislation, cases, ATO rulings and explanatory memoranda, read [aglc4-citation.md](aglc4-citation.md) instead. AGLC governs inside a citation; this page governs the prose around it.
 
@@ -243,7 +243,7 @@ The manual sets few firm rules and defers to the dictionary. Remove a hyphen whe
 - Preserve a hyphen that changes the action: re-sign means sign again; resign means leave a position. If the intended action is unclear, query it before editing.
 - Fixed compound nouns keep their established form regardless of position: go-ahead and mother-in-law. The before-noun test applies to temporary modifiers, not every compound.
 - Hyphenate two-word numbers from twenty-one to ninety-nine when written as words, including that part of a larger number: one hundred and forty-five. Preserve numerals where the format calls for them.
-- Settle an established compound from a source, not by ear. Where dictionaries disagree, search stylemanual.gov.au and follow the manual's dominant spelling. Its text of 13 September 2026 preferred plain language (98 uses to 6), lower case (94 to 4), stand-alone (33 to 1) and high-level (3 to 1).
+- Settle an established compound from a source, not by ear. Where dictionaries disagree, follow the manual's dominant spelling if this page gives it, and otherwise leave the choice to the user. The manual's text of 13 September 2026 preferred plain language (98 uses to 6), lower case (94 to 4), stand-alone (33 to 1) and high-level (3 to 1).
 - Hanging hyphens are hard to follow. Repeat the word: 'full-time and part-time positions', not 'full- and part-time positions'.
 - **Protected literals keep every hyphen:** paths, identifiers, code, URLs, citation pinpoints such as `s 8-1`, quoted text and the word lists in the pattern catalogue.
 
@@ -291,7 +291,7 @@ Mention age, disability, cultural background or gender only when it is relevant.
 - **Cultural and linguistic diversity.** 'Multicultural communities'; avoid 'ethnic Australians' or 'ethnic groups', which imply migrant heritage is unusual. Avoid the acronym CALD outside specialist audiences. Ask for 'given name' and 'family name', never 'Christian name', 'first name' or 'surname'. Drop 'migrant' and 'new arrival' once people have settled. Join a dual identity used as an adjective with an en dash: 'the Japanese–Australian community', but 'Japanese Australians' as a noun phrase.
 - **Aboriginal and Torres Strait Islander peoples.** Authority sits with the relevant community; consult rather than assume. Be specific: name the nation, island or community before reaching for a broad term. Use plurals for collectives (peoples, nations, cultures, languages), present tense and strengths-based language. Never use 'Aborigines', 'Islanders', 'ATSI', blood-quantum terms such as 'half-caste', possessives such as 'our Aboriginal peoples' or 'myth', 'legend' and 'folklore' for First Nations beliefs. Don't italicise words from First Nations languages; they are Australian languages. Describe a language no longer spoken as 'sleeping', never 'extinct'. Capitalise Welcome to Country and Acknowledgement of Country, which are distinct things. Follow the community's own spellings and capitalisation, including Elders, Country and Traditional Custodians where they prefer it.
 
-Language changes. Check that your understanding is current before relying on any list.
+Language changes. Tell the user when a term may be out of date.
 
 ## Accessibility
 

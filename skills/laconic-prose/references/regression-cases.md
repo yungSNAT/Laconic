@@ -1,6 +1,6 @@
 # Regression cases for skill maintenance
 
-Use these cases when changing the skill; they are not a benchmark of general writing quality. Judge meaning and decisions, not exact preferred wording. A future behavioural evaluation should use fresh inputs as well as these known cases.
+These cases are for the skill's authors; they are not a benchmark of general writing quality. Judge meaning and decisions, not exact preferred wording. A future behavioural evaluation should use fresh inputs as well as these known cases.
 
 | Input or request | Required behaviour |
 | --- | --- |

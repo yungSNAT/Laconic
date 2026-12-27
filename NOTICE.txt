@@ -54,10 +54,3 @@ Laconic's own words from the Australian Government Style Manual
 (https://www.stylemanual.gov.au/), copyright Commonwealth of Australia. The
 Style Manual is not published under an open licence, and Laconic includes no
 copy of it.
-
-Test data: tools/laconic-check/tests/corpus/ holds text based on 3
-Productivity Commission reports, copyright Commonwealth of Australia,
-licensed under the Creative Commons Attribution 3.0 Australia licence
-(https://creativecommons.org/licenses/by/3.0/au/). It is used only to test
-laconic-check; its NOTICE gives the sources and the changes made. Neither
-Apache-2.0 nor the MIT License applies to that material.

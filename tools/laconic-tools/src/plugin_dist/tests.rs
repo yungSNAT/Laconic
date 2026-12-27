@@ -4,6 +4,7 @@
 //! Tests of the plugin directory build.
 
 use super::icon::tests::png;
+use super::wording::{INSTALL_MENTIONS, WORDING};
 use super::*;
 use crate::pi_check::TempDir;
 
@@ -96,6 +97,25 @@ fn the_repository_builds_a_skills_only_plugin() {
         }
     }
     assert!(read("skills/laconic-prose/SKILL.md").contains("[NOTICE.txt](NOTICE.txt)"));
+    // Nothing shipped sends Claude to the checker or to a website for a rule.
+    for path in shipped.keys().filter(|path| *path != ICON) {
+        let text = read(path).to_lowercase();
+        for old in [
+            "laconic-check",
+            "laconic.toml",
+            "look it up",
+            "look up a rule",
+            "search stylemanual",
+            "check that pdf",
+        ] {
+            assert!(!text.contains(old), "{path} has {old}");
+        }
+    }
+    for (path, source, directory) in WORDING {
+        let text = read(path);
+        assert!(text.contains(directory), "{path} lacks {directory}");
+        assert!(!text.contains(source), "{path} has {source}");
+    }
     // `main`'s plugin name and its commands do not work in this edition.
     for (path, bytes) in shipped {
         let text = String::from_utf8_lossy(&bytes);
@@ -286,6 +306,61 @@ fn only_regular_files_from_every_source_are_listed() {
     let without_icon = sources.replace(&record("100644", ICON), "");
     let error = listed(&without_icon).unwrap_err();
     assert!(error.contains("icon.png is not committed"), "{error}");
+}
+
+#[test]
+fn every_reworded_sentence_must_be_there_once() {
+    let mut sources = Files::new();
+    for (path, source, _) in WORDING {
+        let text = sources.entry(path.to_owned()).or_default();
+        text.extend_from_slice(source.as_bytes());
+        text.push(b'\n');
+    }
+    let mut files = sources.clone();
+    reword(&mut files).unwrap();
+    for (path, source, directory) in WORDING {
+        let text = std::str::from_utf8(&files[path]).unwrap();
+        assert!(text.contains(directory), "{path}: {text}");
+
+        let mut none = sources.clone();
+        none.remove(path);
+        let error = reword(&mut none).unwrap_err();
+        assert!(error.contains(&format!("{path} has 0 copies")), "{error}");
+
+        let mut twice = sources.clone();
+        twice
+            .get_mut(path)
+            .unwrap()
+            .extend_from_slice(source.as_bytes());
+        let error = reword(&mut twice).unwrap_err();
+        assert!(error.contains(&format!("{path} has 2 copies")), "{error}");
+    }
+}
+
+#[test]
+fn the_checker_and_install_steps_are_refused() {
+    for (text, word) in [
+        ("Run `laconic-check lint -`.", "laconic-check"),
+        ("Use mcp__Laconic-Check__lint.", "laconic-check"),
+        ("Exempt it in `.laconic-check`.", "laconic-check"),
+        ("Call laconic_check.", "laconic_check"),
+        ("Exempt it in `laconic.toml`.", "laconic.toml"),
+        ("Install the full plugin.", "install"),
+        ("See INSTALL.md.", "install"),
+        ("Nothing is installed. Install it.", "install"),
+        (
+            "Run `claude plugin marketplace add a/b`.",
+            "marketplace add",
+        ),
+        ("Run `npx skills add a/b`.", "npx"),
+    ] {
+        for path in ["README.md", "skills/laconic/more.md", "NOTICE.txt"] {
+            let error = refused(path, text);
+            assert!(error.contains(&format!("{path} has {word:?}")), "{error}");
+        }
+    }
+    let fine = INSTALL_MENTIONS.join("\n");
+    assert!(check(&plugin(&[("skills/laconic/more.md", &fine)])).is_ok());
 }
 
 #[test]

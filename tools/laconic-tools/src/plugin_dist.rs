@@ -235,6 +235,23 @@ fn indent(line: &str) -> usize {
     line.len() - line.trim_start().len()
 }
 
+// YAML requires separation before an inline comment.
+fn before_comment(line: &str) -> &str {
+    line.split_once('#')
+        .filter(|(prefix, _)| prefix.ends_with([' ', '\t']))
+        .map_or(line, |(prefix, _)| prefix)
+        .trim_end()
+}
+
+fn unquote(word: &str) -> &str {
+    for quote in ['\'', '"'] {
+        if let Some(inner) = word.strip_prefix(quote).and_then(|s| s.strip_suffix(quote)) {
+            return inner;
+        }
+    }
+    word
+}
+
 fn tool_item(item: &str) -> Option<&str> {
     item.strip_prefix('-')?.strip_prefix([' ', '\t'])
 }
@@ -277,8 +294,8 @@ fn directory_skill(text: &str) -> String {
     let mut lines = matter.split_inclusive('\n').peekable();
     while let Some(line) = lines.next() {
         if indent(line) != level
-            || !line.trim_end().strip_suffix(':').is_some_and(|key| {
-                let key = key.trim().trim_matches(['"', '\'']);
+            || !before_comment(line).strip_suffix(':').is_some_and(|key| {
+                let key = unquote(key.trim());
                 TOOL_KEYS.iter().any(|name| name.eq_ignore_ascii_case(key))
             })
         {
@@ -290,8 +307,12 @@ fn directory_skill(text: &str) -> String {
             let trimmed = item.trim_start();
             if trimmed.starts_with('#') {
                 out.push_str(item);
-            } else if let Some(tool) = tool_item(trimmed)
-                && DIRECTORY_TOOLS.contains(&tool.trim())
+            } else if !trimmed.is_empty()
+                && tool_item(trimmed).is_none_or(|value| {
+                    // Leave unsupported collections for the policy check.
+                    let value = before_comment(value).trim_start();
+                    value.starts_with(['[', '{']) || DIRECTORY_TOOLS.contains(&unquote(value))
+                })
             {
                 kept.push_str(item);
             }
@@ -335,7 +356,8 @@ fn refused_tool(text: &str) -> Option<&str> {
                 .into_iter()
                 .chain(lines.take_while(move |line| tool_line(line, level)))
         })
-        .flat_map(|line| line.split(|c: char| c.is_whitespace() || c == ','))
+        .flat_map(|line| before_comment(line).split(|c: char| c.is_whitespace() || c == ','))
+        .map(unquote)
         .find(|word| !["", "-"].contains(word) && !DIRECTORY_TOOLS.contains(word))
 }
 

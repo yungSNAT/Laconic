@@ -299,6 +299,35 @@ fn tool_lists_leave_descriptions_and_sibling_fields_unchanged() {
 }
 
 #[test]
+fn quoted_tools_and_comments_survive_filtering() {
+    for list in [
+        "allowed-tools:\n  - 'Read'\n  - \"LS\"\n  - Grep # search\n",
+        "allowedTools: # safe tools\n  - Glob\n",
+    ] {
+        for end in ["\n", "\r\n"] {
+            let input =
+                format!("---\n{list}  - Write # forbidden\nname: x\n---\n").replace('\n', end);
+            let safe = directory_skill(&input);
+            assert_eq!(
+                safe,
+                format!("---\n{list}name: x\n---\n").replace('\n', end)
+            );
+            assert_eq!(refused_tool(&safe), None);
+        }
+    }
+}
+
+#[test]
+fn unsupported_lists_reach_the_policy_check() {
+    for list in ["  [Read, Bash]", "  - [Read, Bash]", "  {tool: Bash}"] {
+        let input = format!("---\nallowed-tools:\n{list}\nname: x\n---\n");
+        let output = directory_skill(&input);
+        assert_eq!(output, input);
+        assert!(refused_tool(&output).is_some(), "{list}");
+    }
+}
+
+#[test]
 fn a_tool_the_directory_refuses_fails_the_build() {
     for (list, tool) in [
         (

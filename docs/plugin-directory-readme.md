@@ -4,12 +4,14 @@ Concise, answer-first output in correct Australian English for Claude. Laconic m
 
 This is the directory edition of [Laconic](https://github.com/yungSNAT/Laconic). It holds 2 skills and nothing else:
 
-- `/laconic` turns on the concise answer-first mode for the session. Say 'stop laconic' to turn it off.
-- `laconic-prose` writes, edits, humanises and audits prose. Claude uses it when you ask for that work, or you can invoke it with `/laconic-prose`.
+- `/laconic-prose:laconic` turns on the concise answer-first mode for the session. Say 'stop laconic' to turn it off.
+- `laconic-prose` writes, edits, humanises and audits prose. Claude uses it when you ask for that work, or you can invoke it with `/laconic-prose:laconic-prose`.
+
+The short forms `/laconic` and `/laconic-prose` also work, unless another command already uses the name.
 
 ## What it runs
 
-Nothing. The plugin has no hooks, scripts, MCP server or network access, and it reads and sends no data. Both skills tell Claude to run the `laconic-check` command only if you have installed it yourself, and pre-approve `laconic-check lint --warn -` and the `laconic-check` MCP tools so that those checks run without a permission prompt whilst a skill is active (`laconic-prose` also pre-approves `laconic-check lint --format json --warn -`, the same check with JSON output); this plugin does not install `laconic-check`.
+Nothing. The plugin has no hooks, scripts, MCP server or network access, and it reads and sends no data. Both skills tell Claude to run the `laconic-check` command only if you have installed it yourself; this plugin does not install it. Neither skill approves any tool in advance, so Claude Code asks for your permission before it runs a `laconic-check` command or uses the `laconic-check` MCP tools, unless your own permission settings already allow them.
 
 The full plugin on GitHub adds the `laconic-check` checker and an always-on mode that a session-start hook loads. Install it from the repository to use those: see [INSTALL.md](https://github.com/yungSNAT/Laconic/blob/main/INSTALL.md).
 

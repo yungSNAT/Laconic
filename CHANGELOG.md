@@ -2,9 +2,20 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's declare plugin 0.6.0, so a build from `main` carries that version plus any Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1`, `laconic-check-v0.15.0`, `laconic-check-v0.15.1` and `laconic-check-v0.15.2` are tagged. No plugin version has a tag or release.
+The manifests other than Claude Code's declare plugin 0.6.1, so a build from `main` carries that version plus any Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1`, `laconic-check-v0.15.0`, `laconic-check-v0.15.1` and `laconic-check-v0.15.2` are tagged. No plugin version has a tag or release.
 
 ## [Unreleased]
+
+## [plugin 0.6.1] - 2026-12-27
+
+### Plugin: changed
+
+- The plugin directory edition is named `laconic-prose`, because a listed plugin already uses the name `laconic`. Its commands are `/laconic-prose:laconic` and `/laconic-prose:laconic-prose`. The plugin installed from this repository is still `laconic@laconic`.
+- The manifests that carry a version move from 0.6.0 to 0.6.1, which publishes the plugin directory edition again. The skills on `main` are the same as in 0.6.0.
+
+### Plugin: fixed
+
+- The plugin directory edition pre-approves no tools: from an unverified organisation the directory accepts only Read, Grep, Glob and LS in `allowed-tools`. Claude Code now asks before it runs `laconic-check` there, and that edition's README says so. The build fails if a skill would ship any other entry, or if the files other than the icon pass 500 KiB together. The skills on `main` keep their `allowed-tools`.
 
 ## [plugin 0.6.0] - 2026-12-27
 

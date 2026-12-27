@@ -124,33 +124,34 @@ fn the_repository_builds_a_skills_only_plugin() {
         }
     }
     // `main`'s plugin name and its commands do not work in this edition.
-    for (path, bytes) in shipped {
-        let text = String::from_utf8_lossy(&bytes);
+    for (path, bytes) in &shipped {
+        let text = String::from_utf8_lossy(bytes);
         for old in ["/laconic:", "laconic@laconic"] {
             assert!(!text.contains(old), "{path} has {old}");
         }
     }
     assert_eq!(json(&out.join(MANIFEST))["name"], PLUGIN_NAME);
     assert_eq!(json(&crate::root().join(MANIFEST))["name"], "laconic");
-    let root = crate::root();
-    assert_eq!(
-        fs::read(out.join(LICENCE)).unwrap(),
-        fs::read(root.join(LICENCE)).unwrap()
-    );
+    // The build reads Git blobs. A Windows checkout can have different line endings.
+    assert_eq!(fs::read(out.join(LICENCE)).unwrap(), shipped[LICENCE]);
     for skill in ["laconic", "laconic-prose"] {
         assert!(!out.join(format!("skills/{skill}/LICENSE")).exists());
-        let notice = read(&format!("skills/{skill}/NOTICE.txt"));
-        let original = fs::read_to_string(root.join(format!("skills/{skill}/NOTICE"))).unwrap();
-        let terms = |s: &str| {
-            s.split_once("MIT License\n\n")
-                .unwrap()
-                .1
-                .split_once("\n\nAustralian Government Style Manual:")
-                .unwrap()
-                .0
-                .to_owned()
-        };
-        assert_eq!(terms(&notice), terms(&original));
+    }
+    fn mit_terms(text: &str) -> &str {
+        text.split_once("MIT License\n\n")
+            .unwrap()
+            .1
+            .split_once("\n\nAustralian Government Style Manual:")
+            .unwrap()
+            .0
+    }
+    for path in [
+        NOTICE_TEXT,
+        "skills/laconic/NOTICE.txt",
+        "skills/laconic-prose/NOTICE.txt",
+    ] {
+        let original = std::str::from_utf8(&shipped[path]).unwrap();
+        assert_eq!(mit_terms(&read(path)), mit_terms(original), "{path}");
     }
     for source in [
         "github.com/ryanduguid",

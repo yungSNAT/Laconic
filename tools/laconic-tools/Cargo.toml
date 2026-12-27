@@ -9,6 +9,7 @@ publish = false
 
 [dependencies]
 laconic-check = { path = "../laconic-check" }
+serde = "1"
 serde_json = "1"
 
 # The contract tests use the Python suite's regular expressions unchanged.

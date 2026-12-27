@@ -2,8 +2,8 @@ name: Pull request mutation
 
 # Mutation tests the lines a pull request changes in tools/laconic-check/src/.
 # The plan job counts discovered candidate mutants and shards large diffs
-# round-robin across up to 4 parallel 45-minute jobs (1 job for 25 or fewer
-# mutants). A missed or timed-out mutant fails the run, as does a failing
+# round-robin across up to 4 parallel 45-minute jobs. For 25 or fewer mutants
+# the planner runs the tests itself. Misses and timeouts fail the run, as does a failing
 # baseline, a tool error or a run cut off before every mutant was tested.
 # Unviable mutants (ones that do not build) pass. Plain pull_request with
 # read-only contents and no secrets, so pull requests from forks are safe.
@@ -25,11 +25,16 @@ concurrency:
 env:
   RUSTUP_TOOLCHAIN: '1.100.0'
   CARGO_TERM_COLOR: never
+  CARGO_PROFILE_TEST_DEBUG: '0'
+  CARGO_PROFILE_TEST_OPT_LEVEL: '1'
 
 jobs:
   plan:
+    name: Plan and test small changes
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
+    env:
+      SHARD_INDEX: '0'
     defaults:
       run:
         shell: bash
@@ -91,72 +96,33 @@ jobs:
             exit 0
           fi
           shards=$(( (n + 24) / 25 ))
+          if [ "$shards" -eq 1 ]; then
+            echo "single=true" >> "$GITHUB_OUTPUT"
+            echo "entries=[]" >> "$GITHUB_OUTPUT"
+            echo "Testing $n candidate mutant(s) on this runner." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if [ "$shards" -gt 4 ]; then
             shards=4
           fi
           entries='[]'
           for (( s = 0; s < shards; s++ )); do
-            if [ "$shards" -eq 1 ]; then
-              label="mutants"
-            else
-              label="mutants ($s/$shards)"
-            fi
+            label="mutants ($s/$shards)"
             entries=$(jq -c --argjson s "$s" --argjson shards "$shards" --arg label "$label" \
               '. + [{shard: $s, shards: $shards, label: $label}]' <<< "$entries")
           done
           echo "Planned $n candidate mutant(s) across $shards shard(s)." >> "$GITHUB_STEP_SUMMARY"
           echo "entries=$entries" >> "$GITHUB_OUTPUT"
-
-  mutants:
-    needs: plan
-    if: needs.plan.outputs.entries != '[]'
-    name: ${{ matrix.entry.label }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        entry: ${{ fromJSON(needs.plan.outputs.entries) }}
-    timeout-minutes: 45
-    defaults:
-      run:
-        shell: bash
-    # The toolchain and test profile of mutation-score.yml. Tests run on every
-    # thread, as in CI, unlike its one-file score. No rust-cache: laconic-check
-    # has no dependencies, so a cache would hold nothing to reuse.
-    env:
-      CARGO_PROFILE_TEST_DEBUG: '0'
-      CARGO_PROFILE_TEST_OPT_LEVEL: '1'
-    steps:
-      # The head commit, so the tree matches the new side of the diff.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Collect the Rust diff
-        env:
-          BASE: ${{ needs.plan.outputs.base }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          git diff --relative=tools/laconic-check "$BASE" "$HEAD_SHA" \
-            -- 'tools/laconic-check/src/*.rs' > "$RUNNER_TEMP/pr.diff"
-          [ -s "$RUNNER_TEMP/pr.diff" ]
-      - name: Install the Rust toolchain
-        run: rustup toolchain install 1.100.0 --profile minimal
-      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
-        with:
-          tool: cargo-mutants@27.1.0
-          fallback: none
       # --in-place reuses one target directory for every mutant in this
       # disposable checkout. Exit codes: 0 every viable mutant caught, 2 missed,
       # 3 timeout, 4 failing baseline, 124 stopped at the soft limit.
       - name: Mutate the changed lines
+        id: mutate
+        if: steps.plan.outputs.single == 'true'
         working-directory: tools/laconic-check
         env:
-          SHARD: ${{ matrix.entry.shard }}/${{ matrix.entry.shards }}
-          SHARDS: ${{ matrix.entry.shards }}
-        run: |
+          SHARDS: '1'
+        run: &mutate |
           set -euo pipefail
           [[ $(cargo mutants --version) == "cargo-mutants 27.1.0" ]] || exit 1
           shard_args=()
@@ -187,11 +153,61 @@ jobs:
             done
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
-      - name: Keep the mutants output
-        if: always()
+      - &keep_results
+        name: Keep the mutants output
+        if: always() && steps.mutate.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutants-out-${{ github.event.pull_request.number }}-${{ github.run_attempt }}-${{ matrix.entry.shard }}
+          name: mutants-out-${{ github.event.pull_request.number }}-${{ github.run_attempt }}-${{ env.SHARD_INDEX }}
           path: tools/laconic-check/mutants.out
           if-no-files-found: ignore
           retention-days: 7
+
+  mutants:
+    needs: plan
+    if: needs.plan.outputs.entries != '[]'
+    name: ${{ matrix.entry.label }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        entry: ${{ fromJSON(needs.plan.outputs.entries) }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    # The toolchain and test profile of mutation-score.yml. Tests run on every
+    # thread, as in CI, unlike its one-file score. No rust-cache: laconic-check
+    # has no dependencies, so a cache would hold nothing to reuse.
+    env:
+      SHARD_INDEX: ${{ matrix.entry.shard }}
+    steps:
+      # The head commit, so the tree matches the new side of the diff.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Collect the Rust diff
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git diff --relative=tools/laconic-check "$BASE" "$HEAD_SHA" \
+            -- 'tools/laconic-check/src/*.rs' > "$RUNNER_TEMP/pr.diff"
+          [ -s "$RUNNER_TEMP/pr.diff" ]
+      - name: Install the Rust toolchain
+        run: rustup toolchain install 1.100.0 --profile minimal
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
+        with:
+          tool: cargo-mutants@27.1.0
+          fallback: none
+      - name: Mutate the changed lines
+        id: mutate
+        working-directory: tools/laconic-check
+        env:
+          SHARD: ${{ matrix.entry.shard }}/${{ matrix.entry.shards }}
+          SHARDS: ${{ matrix.entry.shards }}
+        run: *mutate
+      - *keep_results

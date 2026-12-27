@@ -45,13 +45,18 @@ const browser = spawn(
   ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"],
   { stdio: "ignore" },
 );
+const closed = once(browser, "exit");
+const exited = () => browser.exitCode !== null || browser.signalCode !== null;
 try {
   const portFile = path.join(profile, "DevToolsActivePort");
   // A first start on a fresh runner has taken nearly a minute.
-  const [port] = await until("the browser starts", () => fs.existsSync(portFile) && fs.readFileSync(portFile, "utf8").split("\n"), 1800);
+  const [port] = await until("the browser starts", () => {
+    assert.ok(!exited(), `the browser exited before it started: ${browser.exitCode ?? browser.signalCode}`);
+    return fs.existsSync(portFile) && fs.readFileSync(portFile, "utf8").split("\n");
+  }, 1800);
   const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const socket = new WebSocket(targets.find((target) => target.type === "page").webSocketDebuggerUrl);
-  await once(socket, "open");
+  await once(socket, "open", { signal: AbortSignal.timeout(60_000) });
   const waiting = new Map();
   const blocked = [];
   let id = 0;
@@ -64,7 +69,8 @@ try {
   const send = async (method, params = {}) => {
     const answer = new Promise((resolve) => waiting.set(++id, resolve));
     socket.send(JSON.stringify({ id, method, params }));
-    const { result, error } = await answer;
+    // A browser that has died or stopped never answers.
+    const { result, error } = await Promise.race([answer, sleep(60_000, { error: "no answer within 60 seconds" })]);
     assert.equal(error, undefined, `${method}: ${JSON.stringify(error)}`);
     return result;
   };
@@ -123,14 +129,18 @@ try {
   // A request the page never makes: the policy blocks it, and the check above would have seen it.
   await evaluate('fetch("sw.js").catch(() => {})');
   await until("the policy blocks a request", () => blocked.length);
+  // Closed this way, the browser ends its child processes before it exits. A killed one leaves
+  // its network process still writing to the profile while the profile is deleted. It may exit
+  // before it answers.
+  await Promise.race([send("Browser.close"), closed]);
+  await until("the browser closes", exited);
   console.log("The page can be installed, sends nothing when it checks a text and opens offline.");
 } finally {
-  if (browser.exitCode === null && browser.signalCode === null) {
-    const closed = once(browser, "exit");
-    browser.kill();
-    await closed;
-  }
+  // Does nothing to a browser that has closed. A stopped one ignores a gentler signal.
+  browser.kill("SIGKILL");
+  await closed;
   server.close();
-  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  // A folder left behind is reported and does not fail the test or hide a failed check.
+  await fs.promises.rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(console.warn);
 }
 process.exit(0);

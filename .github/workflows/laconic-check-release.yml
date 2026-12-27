@@ -165,13 +165,13 @@ jobs:
           mv pinned.json checksums.json
           npm version --no-git-tag-version --allow-same-version "$version"
           node --test tests/installer.test.mjs
-          node --input-type=module -e '
+          node --input-type=module <<'JS'
             import fs from "node:fs";
             import { installBinary } from "./lib/installer.mjs";
             const { GITHUB_WORKSPACE, RUNNER_TEMP } = process.env;
             const fetchImpl = async (url) => new Response(fs.readFileSync(`${GITHUB_WORKSPACE}/dist/${url.split("/").pop()}`));
             await installBinary({ cacheDir: `${RUNNER_TEMP}/npm-cache`, fetchImpl });
-          '
+          JS
           npm pack --pack-destination "$RUNNER_TEMP/packages"
       - name: Generate the SPDX SBOM for laconic-check
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
@@ -211,6 +211,7 @@ jobs:
         with:
           subject-path: |
             dist/*.tar.gz
+            dist/*.tgz
             dist/*.zip
             dist/*.mcpb
       - name: Attest the SPDX SBOM for laconic-check
@@ -304,5 +305,9 @@ jobs:
           if [ "$status" = 404 ]; then
             echo "::notice::npm has no @yungsnat/laconic-check yet, so the installer was not published."
             exit 0
+          fi
+          if [ "$status" != 200 ]; then
+            echo "::error::npm registry returned HTTP $status. Skipping publication."
+            exit 1
           fi
           npm publish "./packages/yungsnat-laconic-check-${GITHUB_REF_NAME#laconic-check-v}.tgz" --access public

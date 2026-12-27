@@ -186,6 +186,15 @@ fn the_description_lists_each_phrase() {
 }
 
 #[test]
+fn phrase_index_groups_case_variants_but_separates_unrelated_initials() {
+    // A constant key preserves the findings but makes every word scan every phrase.
+    assert_eq!(first_key('A'), first_key('a'));
+    assert_eq!(first_key('É'), first_key('é'));
+    assert_ne!(first_key('a'), first_key('b'));
+    assert_ne!(first_key('e'), first_key('é'));
+}
+
+#[test]
 fn multi_rule_shared_first_char_unicode_and_empty_inputs_preserve_order() {
     let rules = [
         rule("empty", &[("", Some("nope"))]),

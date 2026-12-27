@@ -669,8 +669,8 @@ impl<'a> Extracted<'a> {
         }
     }
 
-    pub(crate) fn contains_item(&self, kind: &'static str, item: &str) -> bool {
-        self.kind_items(kind).iter().any(|x| x == item)
+    pub(crate) fn item_position(&self, kind: &'static str, item: &str) -> Option<usize> {
+        self.kind_items(kind).iter().position(|x| x == item)
     }
 
     fn kind_items(&self, kind: &'static str) -> &[String] {

@@ -528,7 +528,7 @@ fn try_local_hunk(ctx: &LocalContext<'_, '_>, ((a0, a1), (b0, b1)): Hunk) -> Opt
     let fixed_pounds = Some(ctx.orig_pounds);
     let local_orig = Extracted::new_with_pounds(&local_orig_text, fixed_pounds);
     let local_edit = Extracted::new_with_pounds(&local_edit_text, fixed_pounds);
-    Some(local_hunk_entries(ctx, &local_orig, &local_edit))
+    local_hunk_entries(ctx, &local_orig, &local_edit)
 }
 
 fn code_span_hunk_entries(
@@ -647,7 +647,8 @@ fn local_hunk_entries(
     ctx: &LocalContext<'_, '_>,
     local_orig: &Extracted<'_>,
     local_edit: &Extracted<'_>,
-) -> Vec<Entry> {
+) -> Option<Vec<Entry>> {
+    let mut last_added = None;
     let mut local_orig_keys: HashMap<&'static str, HashMap<String, usize>> = HashMap::new();
     let mut local_edit_keys: HashMap<&'static str, HashMap<String, usize>> = HashMap::new();
     let mut local_orig_unsigned: Option<HashMap<String, usize>> = None;
@@ -708,11 +709,21 @@ fn local_hunk_entries(
             if ctx.orig_counts[kind].get(&key) == Some(&lo_c) && le_c == 0 && qty_ok(true) {
                 out.push((*verb, *kind, item.clone()));
             }
-        } else if local_edit.contains_item(kind, item) && qty_ok(false) {
+        } else if let Some(at) = local_edit.item_position(kind, item)
+            && qty_ok(false)
+        {
+            // A clipped unit can look new at a window edge. Repeated values can also
+            // appear in a different order when this hunk is applied on its own.
+            if local_orig.item_position(kind, item).is_some()
+                || last_added.is_some_and(|(k, pos)| k == *kind && pos > at)
+            {
+                return None;
+            }
+            last_added = Some((*kind, at));
             out.push((*verb, *kind, item.clone()));
         }
     }
-    out
+    Some(out)
 }
 
 /// Index pairs of equal lines in a shortest edit script (Myers), ascending, or none when the
@@ -1036,6 +1047,17 @@ mod tests {
             "orig={original:?}\nedit={edited:?}"
         );
         assert_eq!(got.lines, want.lines, "orig={original:?}\nedit={edited:?}");
+    }
+
+    #[test]
+    fn an_added_value_belongs_to_the_hunk_that_changes_its_unit() {
+        let line = "The original paragraph finishes with the ordinary word that represents thirty\n";
+        assert_matches_full_doc(&format!("{line}per cent\n"), &format!("Start.\n{line}done\n"));
+    }
+
+    #[test]
+    fn repeated_additions_follow_the_order_in_each_hunk() {
+        assert_matches_full_doc("Anchor.\n", "5 days.\nAnchor.\n12 hours and 5 days.\n");
     }
 
     #[test]

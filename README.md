@@ -189,6 +189,8 @@ exit 1
 
 Install prebuilt binaries from the [latest release](https://github.com/yungSNAT/Laconic/releases/latest) (Linux x86_64, Windows x86_64 and macOS Apple silicon), Homebrew (`brew install yungSNAT/tap/laconic-check`), Scoop or winget, or try `lint` and `preserve` offline in the [browser checker](https://yungsnat.github.io/Laconic/).
 
+With Node.js 22 or later, run `npm install -g @yungsnat/laconic-check`. The first run downloads the binary for your platform.
+
 - [docs/checker.md](docs/checker.md): full CLI, install, profile, `laconic.toml`, exit status, pre-commit, GitHub Action, MCP, LSP, Stop hook and calibration reference.
 - [docs/rules.md](docs/rules.md): every `lint` rule with examples, Style Manual links and human-prose rates.
 - [docs/pattern-coverage.md](docs/pattern-coverage.md): mapping of 26 common AI writing patterns to skills and `lint` rules.

@@ -1760,9 +1760,9 @@ mod tests {
             let (normalised, removed) = without_list_markers(&text);
             assert_eq!(normalised, "At 3 pm\ncheck 20 items.");
             assert!(!removed);
-            let list = format!("one{ending}\n**2.** per cent");
+            let list = format!("five{ending}\n**2.** per cent");
             assert!(without_list_markers(&list).1);
-            assert_eq!(numbers(&list, &HashSet::new()), ["1%"]);
+            assert_eq!(numbers(&list, &HashSet::new()), ["5%"]);
         }
     }
 

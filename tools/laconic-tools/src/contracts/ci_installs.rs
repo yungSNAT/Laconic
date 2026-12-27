@@ -325,12 +325,21 @@ fn the_changelog_check_lists_what_ships_and_not_the_maintainer_cli() {
     for path in [
         "tools/laconic-tools/src/packages.rs",
         "tools/laconic-tools/src/plugin_dist.rs",
+        "tools/laconic-tools/src/plugin_dist/wording.json",
         "tools/laconic-tools/src/web_page.rs",
         "rules/laconic.md",
         ".cursor-plugin/rules/laconic.mdc",
     ] {
         assert!(pattern.is_match(path), "{path} should count as shipped");
     }
-    // The maintainer CLI ships nothing itself (`publish = false`).
-    assert!(!pattern.is_match("tools/laconic-tools/src/main.rs"));
+    for path in [
+        "tools/laconic-tools/src/main.rs",
+        "tools/laconic-tools/src/plugin_dist/tests.rs",
+        "tools/laconic-tools/src/plugin_dist/wording.json.bak",
+    ] {
+        assert!(
+            !pattern.is_match(path),
+            "{path} should not count as shipped"
+        );
+    }
 }

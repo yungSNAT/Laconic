@@ -6,6 +6,10 @@ The manifests other than Claude Code's declare plugin 0.6.3, so a build from `ma
 
 ## [Unreleased]
 
+### Plugin: fixed
+
+- The directory build rejects duplicate paths in `wording.json`. Changes to that file now need a changelog entry.
+
 ## [plugin 0.6.3] - 2026-12-27
 
 ### Plugin: changed

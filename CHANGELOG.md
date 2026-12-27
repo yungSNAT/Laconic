@@ -10,6 +10,7 @@ The manifests other than Claude Code's declare plugin 0.6.3, so a build from `ma
 
 - The directory build rejects duplicate paths in `wording.json`. Changes to that file now need a changelog entry.
 - The directory edition gathers source links in the listing and shares one Apache licence across both skills. The build rejects web addresses outside the allowed locations.
+- The directory build checks tool permissions regardless of the case of the key and reads the whole list across blank lines and comments.
 
 ### `laconic-check`: changed
 

@@ -244,6 +244,14 @@ fn only_the_tools_the_directory_accepts_stay_pre_approved() {
             "",
         ),
         ("allowedTools:\n- Write\n", ""),
+        ("allowed-tools:\n  - Write\n\n  - Edit\n", ""),
+        ("ALLOWED-TOOLS:\n  - Bash\n", ""),
+        ("allowedTools:\n- Bash\n# note\n- Edit\n", "# note\n"),
+        ("'AllowedTools' :\n  - Bash\n  \n  - Edit\n", ""),
+        (
+            "aLLoWeD-tOOls:\n  - Read\n\n  - Bash\n  - Grep\n",
+            "aLLoWeD-tOOls:\n  - Read\n  - Grep\n",
+        ),
         (
             "allowed-tools:\n  - Read\n  - Bash(ls)\n  - Grep\n",
             "allowed-tools:\n  - Read\n  - Grep\n",
@@ -257,8 +265,12 @@ fn only_the_tools_the_directory_accepts_stay_pre_approved() {
     }
     let last = "---\nname: x\nallowed-tools:\n  - Bash\n---\nBody\n";
     assert_eq!(directory_skill(last), "---\nname: x\n---\nBody\n");
-    let plain = "allowed-tools:\n  - Bash\n";
-    assert_eq!(directory_skill(plain), plain, "no front matter");
+    for plain in [
+        "allowed-tools:\n  - Bash\n",
+        "Text\nallowed-tools:\n  - Bash\n---\nMore text\n",
+    ] {
+        assert_eq!(directory_skill(plain), plain, "no front matter");
+    }
 }
 
 #[test]
@@ -269,11 +281,16 @@ fn a_tool_the_directory_refuses_fails_the_build() {
             "Bash(laconic-check",
         ),
         ("allowedTools: Read, Write", "Write"),
+        ("ALLOWED-TOOLS: Write", "Write"),
+        ("'AllowedTools' :\n  - Read\n\n  - Edit", "Edit"),
+        ("Å: {aLlOwEdToOlS: Bash}", "Bash}"),
+        ("allowed-tools: Read\nALLOWED-TOOLS: Task", "Task"),
         (
             "allowed-tools:\n  - Read\n  - mcp__laconic-check__lint",
             "mcp__laconic-check__lint",
         ),
         ("allowed-tools:\n- Edit", "Edit"),
+        ("allowed-tools:\n-Write", "-Write"),
         ("allowed-tools:\n\n# note\n  - Read", "#"),
         ("allowed-tools:\n\tWebFetch", "WebFetch"),
         ("'allowed-tools' : Task", "Task"),

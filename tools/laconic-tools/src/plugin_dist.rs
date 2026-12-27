@@ -77,7 +77,7 @@ const MAX_TEXT_BYTES: usize = 500 * 1024;
 /// The tools an unverified organisation's skill may pre-approve.
 const DIRECTORY_TOOLS: [&str; 4] = ["Read", "Grep", "Glob", "LS"];
 /// The front matter keys that pre-approve tools.
-const TOOL_KEYS: [&str; 2] = ["allowed-tools", "allowedTools"];
+const TOOL_KEYS: [&str; 2] = ["allowed-tools", "allowedtools"];
 const TEXT: [&str; 5] = ["md", "txt", "json", "yaml", "yml"];
 /// The only file that ships without an extension.
 const LICENCE: &str = "LICENSE";
@@ -231,10 +231,20 @@ fn front_matter(text: &str) -> &str {
         .map_or("", |(matter, _)| matter)
 }
 
+// Both removal and validation must reach the same end of a block list.
+fn tool_line(line: &str) -> bool {
+    line.trim().is_empty()
+        || line.starts_with([' ', '\t', '#'])
+        || (line.starts_with('-') && !line.starts_with("---"))
+}
+
 /// A skill's text with only `DIRECTORY_TOOLS` left in a front matter list of
 /// pre-approved tools, and without the key when none is left. It reads the
 /// form the skills use, one `- tool` a line; `refused_tool` catches any other.
 fn directory_skill(text: &str) -> String {
+    if !text.starts_with("---\n") && !text.starts_with("---\r\n") {
+        return text.to_owned();
+    }
     let Some(end) = text.find("\n---") else {
         return text.to_owned();
     };
@@ -242,13 +252,21 @@ fn directory_skill(text: &str) -> String {
     let mut out = String::new();
     let mut lines = matter.split_inclusive('\n').peekable();
     while let Some(line) = lines.next() {
-        if !TOOL_KEYS.contains(&line.trim_end().trim_end_matches(':')) {
+        if !line.trim_end().strip_suffix(':').is_some_and(|key| {
+            let key = key.trim().trim_matches(['"', '\'']);
+            TOOL_KEYS.iter().any(|name| name.eq_ignore_ascii_case(key))
+        }) {
             out.push_str(line);
             continue;
         }
         let mut kept = String::new();
-        while let Some(item) = lines.next_if(|item| item.trim_start().starts_with("- ")) {
-            if DIRECTORY_TOOLS.contains(&item.trim_start_matches([' ', '-']).trim_end()) {
+        while let Some(item) = lines.next_if(|item| tool_line(item)) {
+            let trimmed = item.trim_start();
+            if trimmed.starts_with('#') {
+                out.push_str(item);
+            } else if let Some(tool) = trimmed.strip_prefix("- ")
+                && DIRECTORY_TOOLS.contains(&tool.trim())
+            {
                 kept.push_str(item);
             }
         }
@@ -265,9 +283,12 @@ fn directory_skill(text: &str) -> String {
 /// `- tool` lines or a comma-separated line, as refused, so it needs no YAML
 /// parser and errs towards refusing.
 fn refused_tool(text: &str) -> Option<&str> {
+    // ASCII case folding preserves byte offsets and the original tool names.
+    let lower = text.to_ascii_lowercase();
     TOOL_KEYS
         .iter()
-        .flat_map(|key| text.split(key).skip(1))
+        .flat_map(|key| lower.match_indices(*key))
+        .map(|(i, key)| &text[i + key.len()..])
         .filter_map(|rest| {
             rest.trim_start_matches(['"', '\''])
                 .trim_start()
@@ -276,11 +297,9 @@ fn refused_tool(text: &str) -> Option<&str> {
         .flat_map(|value| {
             let mut lines = value.lines();
             let first = lines.next();
-            first.into_iter().chain(lines.take_while(|line| {
-                line.is_empty()
-                    || line.starts_with([' ', '\t', '#'])
-                    || (line.starts_with('-') && !line.starts_with("---"))
-            }))
+            first
+                .into_iter()
+                .chain(lines.take_while(|line| tool_line(line)))
         })
         .flat_map(|line| line.split(|c: char| c.is_whitespace() || c == ','))
         .find(|word| !["", "-"].contains(word) && !DIRECTORY_TOOLS.contains(word))

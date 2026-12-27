@@ -197,6 +197,8 @@ exit 1
 
 [最新リリース](https://github.com/yungSNAT/Laconic/releases/latest)（Linux x86_64、Windows x86_64、macOS Apple silicon）のビルド済みバイナリ、Homebrew（`brew install yungSNAT/tap/laconic-check`）、Scoop、winget から導入できます。また、[ブラウザチェッカー](https://yungsnat.github.io/Laconic/)で `lint` と `preserve` をオフラインで試せます。
 
+Node.js 22 以降では、`npm install -g @yungsnat/laconic-check` を実行します。初回起動時に、お使いの環境に合ったバイナリがダウンロードされます。
+
 - [docs/checker.md](docs/checker.md): CLI、インストール、プロファイル、`laconic.toml`、終了コード、pre-commit、GitHub Action、MCP、LSP、Stop hook、キャリブレーションの完全リファレンス。
 - [docs/rules.md](docs/rules.md): 各 `lint` ルールの例、Style Manual へのリンク、人間の文章での検出率。
 - [docs/pattern-coverage.md](docs/pattern-coverage.md): よくある AI 文章パターン 26 件とスキル・`lint` ルールの対応表。

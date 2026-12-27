@@ -254,9 +254,9 @@ fn a_tool_the_directory_refuses_fails_the_build() {
         }
     }
     for fine in [
-        "---\nallowed-tools: Read, Grep Glob,LS\nname: Bash\n---\n",
-        "---\nallowed-tools:\n  - Read\n  - LS\n---\nBash\n",
-        "Set allowed-tools with care: Bash is refused.\n",
+        "---\nallowed-tools: Read, Grep Glob,LS\nname: Write\n---\n",
+        "---\nallowed-tools:\n  - Read\n  - LS\n---\nWrite\n",
+        "Set allowed-tools with care: Write is refused.\n",
     ] {
         assert!(
             check(&plugin(&[("skills/laconic/more.md", fine)])).is_ok(),

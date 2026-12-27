@@ -394,6 +394,18 @@ fn text_the_policy_check_matches_is_refused() {
         ("Set `$TOKEN` first.", "$TOKEN"),
         ("Pass ${user_config.name} on.", "${user_config.name}"),
         ("Write `&ndash;` for it.", "&ndash;"),
+        ("Run `$(date)`.", "$(date)"),
+        ("Read `window.top` first.", "window.top"),
+        ("Read `document.title` first.", "document.title"),
+        (
+            "See [x](https://example.com/a b).",
+            "](https://example.com/a",
+        ),
+        (
+            "See [x](<https://example.com>).",
+            "](<https://example.com>).",
+        ),
+        ("See [x][y].", "][y]."),
         ("It&#39;s fine.", "&#39;s"),
         ("Look it up on stylemanual.gov.au.", "look it up"),
         ("Look up a rule this page lacks.", "look up a rule"),
@@ -405,8 +417,16 @@ fn text_the_policy_check_matches_is_refused() {
             assert!(error.contains(&format!("{path} has {word:?}")), "{error}");
         }
     }
-    let fine =
-        "| a | b |\n| --- | :--- |\nIt cost US$1,200 & $45.10; R&D rose. A pipe -- or a uvula.\n";
+    for word in "npx pnpm yarn pip pip3 pipx uv uvx cargo brew homebrew winget apt docker bun deno \
+        curl wget bash sudo chmod claude.md claude.local.md agents.md gemini.md settings.json \
+        settings.local.json sessionend subagentstop precompact pretooluse posttooluse \
+        userpromptsubmit"
+        .split_whitespace()
+    {
+        let error = refused("README.md", &format!("Uses {word} here."));
+        assert!(error.contains(&format!("has {word:?}")), "{error}");
+    }
+    let fine = "| a | b |\n| --- | :--- |\nIt cost US$1,200 & $45.10; R&D rose. A pipe -- or a uvula. Close the window. Read the document. See [a](#use).\n";
     assert!(check(&plugin(&[("skills/laconic/more.md", fine)])).is_ok());
 }
 

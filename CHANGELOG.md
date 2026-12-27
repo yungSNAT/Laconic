@@ -15,7 +15,7 @@ The manifests other than Claude Code's declare plugin 0.6.3, so a build from `ma
 
 ### Plugin: fixed
 
-- The plugin directory edition no longer has the words and code samples that the directory's policy check matches without reading their context, such as a harmless use of 'install', a package manager's name or a character code. The build now refuses them, with no exceptions.
+- The plugin directory edition no longer has the words and code samples that the directory named when it refused 0.6.2, such as a harmless use of 'install', a package manager's name or a character code. Its check matches words without reading their context, so the build now refuses the same words and code samples wherever they appear.
 
 ## [plugin 0.6.2] - 2026-12-27
 

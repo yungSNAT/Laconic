@@ -6,12 +6,12 @@
 //! `skills/` and only Markdown, text, JSON, YAML and image files: no hooks,
 //! scripts or MCP server. So this build takes from the commit at HEAD only the
 //! manifest, the listing icon, the skills, the licence files and a README for
-//! the listing, stamps the directory's plugin name, drops the pre-approved
-//! tools the directory refuses, rewords the sentences its policy refuses
-//! (`wording.json`), and refuses anything else it would refuse. The full
-//! plugin stays on `main`; `.github/workflows/plugin-dist.yml` publishes this
-//! build to the `claude-plugin` branch when the version
-//! in `package.json` rises.
+//! the listing, leaves out the test cases for the skill's authors, stamps the
+//! directory's plugin name, drops the pre-approved tools the directory refuses,
+//! rewords the sentences its policy refuses (`wording.json`), and refuses
+//! anything else known to fail there. The full plugin stays on `main`;
+//! `.github/workflows/plugin-dist.yml` publishes this build to the
+//! `claude-plugin` branch when the version in `package.json` rises.
 
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};

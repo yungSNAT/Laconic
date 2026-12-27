@@ -235,6 +235,10 @@ fn indent(line: &str) -> usize {
     line.len() - line.trim_start().len()
 }
 
+fn tool_item(item: &str) -> Option<&str> {
+    item.strip_prefix('-')?.strip_prefix([' ', '\t'])
+}
+
 // A list can start at the key's own indentation. Stop at the next field.
 fn tool_line(line: &str, level: usize) -> bool {
     let depth = indent(line);
@@ -246,26 +250,29 @@ fn tool_line(line: &str, level: usize) -> bool {
     depth == level
         && item.starts_with('-')
         && !item.starts_with("---")
-        && (item.starts_with("- ") || !item.contains(':'))
+        && (tool_item(item).is_some() || !item.contains(':'))
+}
+
+// Only a block mapping has a field indentation. Check other forms in full.
+fn skill_mapping(text: &str) -> Option<(&str, &str, usize)> {
+    if !text.starts_with("---\n") && !text.starts_with("---\r\n") {
+        return None;
+    }
+    let (matter, body) = text.split_at(text.find("\n---")? + 1);
+    let first = matter
+        .lines()
+        .skip(1)
+        .find(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'))?;
+    (!first.trim_start().starts_with('{')).then_some((matter, body, indent(first)))
 }
 
 /// A skill's text with only `DIRECTORY_TOOLS` left in a front matter list of
 /// pre-approved tools, and without the key when none is left. It reads the
 /// form the skills use, one `- tool` a line; `refused_tool` catches any other.
 fn directory_skill(text: &str) -> String {
-    if !text.starts_with("---\n") && !text.starts_with("---\r\n") {
-        return text.to_owned();
-    }
-    let Some(end) = text.find("\n---") else {
+    let Some((matter, body, level)) = skill_mapping(text) else {
         return text.to_owned();
     };
-    let (matter, body) = text.split_at(end + 1);
-    // A key in a nested mapping or a multiline description is not a permission.
-    let level = matter
-        .lines()
-        .skip(1)
-        .find(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'))
-        .map_or(0, indent);
     let mut out = String::with_capacity(text.len());
     let mut lines = matter.split_inclusive('\n').peekable();
     while let Some(line) = lines.next() {
@@ -283,7 +290,7 @@ fn directory_skill(text: &str) -> String {
             let trimmed = item.trim_start();
             if trimmed.starts_with('#') {
                 out.push_str(item);
-            } else if let Some(tool) = trimmed.strip_prefix("- ")
+            } else if let Some(tool) = tool_item(trimmed)
                 && DIRECTORY_TOOLS.contains(&tool.trim())
             {
                 kept.push_str(item);
@@ -302,6 +309,7 @@ fn directory_skill(text: &str) -> String {
 /// `- tool` lines or a comma-separated line, as refused, so it needs no YAML
 /// parser and errs towards refusing.
 fn refused_tool(text: &str) -> Option<&str> {
+    let mapping = skill_mapping(text);
     // ASCII case folding preserves byte offsets and the original tool names.
     let lower = text.to_ascii_lowercase();
     TOOL_KEYS
@@ -313,7 +321,12 @@ fn refused_tool(text: &str) -> Option<&str> {
                 .trim_start()
                 .strip_prefix(':')?;
             let prefix = text[..i].rsplit('\n').next().unwrap_or_default();
-            Some((value, indent(prefix)))
+            let depth = indent(prefix);
+            // A key in a nested mapping or a multiline description is not a permission.
+            if mapping.is_some_and(|(matter, _, level)| i < matter.len() && depth > level) {
+                return None;
+            }
+            Some((value, depth))
         })
         .flat_map(|(value, level)| {
             let mut lines = value.lines();

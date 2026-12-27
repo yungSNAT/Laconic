@@ -248,6 +248,10 @@ fn only_the_tools_the_directory_accepts_stay_pre_approved() {
             "allowed-tools:\n- Bash(git:*)\n-note: kept\n",
             "-note: kept\n",
         ),
+        (
+            "allowed-tools:\n-\tBash(git:*)\n-\tRead\n",
+            "allowed-tools:\n-\tRead\n",
+        ),
         ("allowed-tools:\n  - Write\n\n  - Edit\n", ""),
         ("ALLOWED-TOOLS:\n  - Bash\n", ""),
         ("allowedTools:\n- Bash\n# note\n- Edit\n", "# note\n"),
@@ -280,10 +284,10 @@ fn only_the_tools_the_directory_accepts_stay_pre_approved() {
 
 #[test]
 fn tool_lists_leave_descriptions_and_sibling_fields_unchanged() {
-    let prose = "---\ndescription: |\n  AllowedTools:\n  This is an example.\nname: demo\n---\n";
+    let prose = "---\ndescription: |\n  AllowedTools:\n  This is an example.\n  AllowedTools: Write\nname: demo\n---\n";
     let indented = "---\n# note\n\n  'allowedTools':\n    - Read\n    - Bash\n  name: demo\n---\n";
     let nested =
-        "---\nname: x\nmetadata:\n  allowed-tools:\n    - Read\n  description: sample\n---\n";
+        "---\nname: x\nmetadata:\n  allowed-tools:\n    - Write\n  description: sample\n---\n";
     let safe = indented.replace("    - Bash\n", "");
     for (text, wanted) in [(prose, prose), (indented, safe.as_str()), (nested, nested)] {
         for end in ["\n", "\r\n"] {
@@ -311,6 +315,7 @@ fn a_tool_the_directory_refuses_fails_the_build() {
             "mcp__laconic-check__lint",
         ),
         ("allowed-tools:\n- Edit", "Edit"),
+        ("allowed-tools:\n-\tBash(git:*)", "Bash(git:*)"),
         (
             "  \"Allowed-Tools\":\n  - Read\n  - Edit\n  name: x",
             "Edit",
@@ -321,6 +326,7 @@ fn a_tool_the_directory_refuses_fails_the_build() {
         ("'allowed-tools' : Task", "Task"),
         ("\"allowedTools\": [Read]", "[Read]"),
         ("metadata: {allowed-tools: Read}", "Read}"),
+        ("{\n  allowed-tools: Write\n}", "Write"),
         ("allowed-tools: Read\nallowedTools: Bash", "Bash"),
     ] {
         for end in ["\n", "\r\n"] {

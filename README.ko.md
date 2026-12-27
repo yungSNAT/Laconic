@@ -197,6 +197,8 @@ exit 1
 
 [최신 릴리스](https://github.com/yungSNAT/Laconic/releases/latest)(Linux x86_64, Windows x86_64, macOS Apple silicon)의 사전 빌드 바이너리나 Homebrew(`brew install yungSNAT/tap/laconic-check`), Scoop, winget으로 설치할 수 있으며, [브라우저 검사기](https://yungsnat.github.io/Laconic/)에서 `lint`와 `preserve`를 오프라인으로 바로 실행해 볼 수 있습니다.
 
+Node.js 22 이상에서는 `npm install -g @yungsnat/laconic-check`를 실행하세요. 처음 실행할 때 사용 중인 플랫폼에 맞는 바이너리를 다운로드합니다.
+
 - [docs/checker.md](docs/checker.md): CLI, 설치, 프로필, `laconic.toml`, 종료 코드, pre-commit, GitHub Action, MCP, LSP, Stop hook 및 보정 전체 안내.
 - [docs/rules.md](docs/rules.md): 각 `lint` 규칙의 예시, Style Manual 링크 및 사람 글에서의 검출 빈도.
 - [docs/pattern-coverage.md](docs/pattern-coverage.md): 흔한 AI 글쓰기 패턴 26가지와 스킬·`lint` 규칙 대응표.

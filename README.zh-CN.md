@@ -197,6 +197,8 @@ exit 1
 
 可从[最新版本](https://github.com/yungSNAT/Laconic/releases/latest)下载预编译二进制文件（Linux x86_64、Windows x86_64 和 macOS Apple silicon），或通过 Homebrew（`brew install yungSNAT/tap/laconic-check`）、Scoop、winget 安装，也可以在[浏览器检查器](https://yungsnat.github.io/Laconic/)中离线试用 `lint` 和 `preserve`。
 
+如果使用 Node.js 22 或更高版本，请运行 `npm install -g @yungsnat/laconic-check`。首次运行时会下载适用于当前平台的二进制文件。
+
 - [docs/checker.md](docs/checker.md)：完整的 CLI、安装、配置文件、`laconic.toml`、退出码、pre-commit、GitHub Action、MCP、LSP、Stop hook 与校准说明。
 - [docs/rules.md](docs/rules.md)：每条 `lint` 规则的示例、Style Manual 链接及人工文本触发率。
 - [docs/pattern-coverage.md](docs/pattern-coverage.md)：26 种常见 AI 写作模式与技能及 `lint` 规则的对应关系。

@@ -1140,6 +1140,8 @@ scoop install https://github.com/yungSNAT/Laconic/releases/latest/download/lacon
 cargo install --locked --git https://github.com/yungSNAT/Laconic laconic-check
 ```
 
+With Node.js 22 or later, run `npm install -g @yungsnat/laconic-check`. The first run downloads the binary for your platform.
+
 To give an agent its `lint` and `preserve` tools over MCP, add the server once in your host:
 
 ```bash

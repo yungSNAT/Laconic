@@ -40,9 +40,6 @@ fn first_word(block_start: usize) -> &'static [u8] {
 /// True when `word` is in the pre-expanded `en_AU` dictionary.
 fn contains(word: &str) -> bool {
     let target = word.as_bytes();
-    if target.is_empty() || target.len() > MAX_WORD_LEN {
-        return false;
-    }
     let (offsets, _) = OFFSETS.as_chunks::<4>();
     match offsets.binary_search_by(|entry| first_word(block_offset(entry)).cmp(target)) {
         Ok(_) => true,
@@ -150,7 +147,11 @@ fn neighbours(word: &str) -> impl Iterator<Item = String> + '_ {
 /// The one dictionary word that `word`, a lower-case ASCII word used once, is a slip for, if
 /// it is not itself a word, a US form, a derived form or a listed misspelling.
 pub(super) fn correction(word: &str) -> Option<String> {
-    if word.len() < MIN_LEN || !word.bytes().all(|b| b.is_ascii_lowercase()) {
+    // Restoring or swapping a letter can never shorten a word. Bound the search
+    // before trying every possible insertion in a long token.
+    if !(MIN_LEN..=MAX_WORD_LEN).contains(&word.len())
+        || !word.bytes().all(|b| b.is_ascii_lowercase())
+    {
         return None;
     }
     if contains(word)

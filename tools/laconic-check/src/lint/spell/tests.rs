@@ -22,6 +22,7 @@ fn decode_all() -> Vec<String> {
     for (block, entry) in offsets.iter().enumerate() {
         let start = block_offset(entry);
         let end = offsets.get(block + 1).map_or(WORDS.len(), block_offset);
+        assert!(start < end && end <= WORDS.len(), "invalid block {block}");
         let mut pos = start;
         while pos < end {
             let prefix = usize::from(WORDS[pos]);
@@ -103,7 +104,18 @@ fn conditions_follow_hunspell() {
 }
 
 #[test]
+fn suffixes_preserve_the_stem_boundary() {
+    // Check the derivation directly. A whole word in the dictionary skips this step.
+    for word in ["dropped", "swimming", "valuable", "easier"] {
+        assert!(derived(word), "{word}");
+    }
+    // A doubled final letter must leave a stem of at least 3 letters.
+    assert!(!derived("abbing"));
+}
+
+#[test]
 fn one_restored_or_swapped_letter_is_a_slip() {
+    assert_eq!(correction(&"a".repeat(MAX_WORD_LEN + 1)), None);
     assert_eq!(correction("ledgrs").as_deref(), Some("ledgers"));
     assert_eq!(correction("amphibius").as_deref(), Some("amphibious"));
     assert_eq!(correction("liabilites").as_deref(), Some("liabilities"));

@@ -2959,6 +2959,16 @@ fn check_clause_dashes(
     }
 }
 
+/// Report byte offsets for slicing and character offsets for fixes in one pass.
+fn phrase_positions(text: &str, phrase: &str) -> impl Iterator<Item = (usize, usize)> {
+    let (mut counted, mut column) = (0, 0);
+    text.match_indices(phrase).map(move |(at, _)| {
+        column += text[counted..at].chars().count();
+        counted = at;
+        (at, column)
+    })
+}
+
 fn check_ai_vocabulary(
     masked: &[char],
     plain: &str,
@@ -2967,14 +2977,11 @@ fn check_ai_vocabulary(
     findings: &mut Vec<Finding>,
 ) {
     for &(phrase, next, literal) in AI_VOCABULARY {
-        let (mut counted, mut column) = (0, 0);
         let mut sent_idx = 0;
         let mut cached_sent = usize::MAX;
         let mut cached_literal: Option<bool> = None;
-        for (at, _) in plain.match_indices(phrase) {
+        for (at, column) in phrase_positions(plain, phrase) {
             let end = at + phrase.len();
-            column += plain[counted..at].chars().count();
-            counted = at;
             let whole = !plain[..at].ends_with(|c: char| c.is_alphanumeric())
                 && !plain[end..].starts_with(|c: char| c.is_alphanumeric());
             if !whole {
@@ -3053,11 +3060,7 @@ fn check_line(masked: &[char], line: usize, heading: bool, findings: &mut Vec<Fi
     let lower = lower_exact(&text);
     let lower_chars: Vec<char> = lower.chars().collect();
     for phrase in CLOSERS {
-        let (mut from, mut counted, mut col) = (0, 0, 0);
-        while let Some(pos) = lower[from..].find(phrase) {
-            let at = from + pos;
-            col += lower[counted..at].chars().count();
-            counted = at;
+        for (_, col) in phrase_positions(&lower, phrase) {
             findings.push(Finding {
                 line,
                 column: col + 1,
@@ -3065,16 +3068,11 @@ fn check_line(masked: &[char], line: usize, heading: bool, findings: &mut Vec<Fi
                 message: format!("chatbot phrase '{phrase}'"),
                 fix: None,
             });
-            from = at + phrase.len();
         }
     }
     for phrase in STOCK_PHRASES {
-        let (mut from, mut counted, mut col) = (0, 0, 0);
-        while let Some(pos) = plain[from..].find(phrase) {
-            let at = from + pos;
+        for (at, col) in phrase_positions(&plain, phrase) {
             let end = at + phrase.len();
-            col += plain[counted..at].chars().count();
-            counted = at;
             let bounded = !plain[..at].ends_with(|c: char| c.is_alphanumeric())
                 && (phrase.ends_with(':')
                     || !plain[end..].starts_with(|c: char| c.is_alphanumeric()));
@@ -3087,16 +3085,11 @@ fn check_line(masked: &[char], line: usize, heading: bool, findings: &mut Vec<Fi
                     fix: None,
                 });
             }
-            from = end;
         }
     }
     for phrase in STACKED_HEDGES {
-        let (mut from, mut counted, mut col) = (0, 0, 0);
-        while let Some(pos) = plain[from..].find(phrase) {
-            let at = from + pos;
+        for (at, col) in phrase_positions(&plain, phrase) {
             let end = at + phrase.len();
-            col += plain[counted..at].chars().count();
-            counted = at;
             if !plain[..at].ends_with(|c: char| c.is_alphanumeric())
                 && !plain[end..].starts_with(|c: char| c.is_alphanumeric())
             {
@@ -3108,21 +3101,15 @@ fn check_line(masked: &[char], line: usize, heading: bool, findings: &mut Vec<Fi
                     fix: None,
                 });
             }
-            from = end;
         }
     }
     check_ai_vocabulary(masked, &plain, &ends, line, findings);
     for (hyphenated, house, suffixes) in HYPHENATED_FORMS {
-        let (mut from, mut counted, mut column) = (0, 0, 0);
-        while let Some(pos) = plain[from..].find(hyphenated) {
-            let at = from + pos;
-            from = at + hyphenated.len();
-            column += plain[counted..at].chars().count();
-            counted = at;
+        for (at, column) in phrase_positions(&plain, hyphenated) {
             if plain[..at].ends_with(|c: char| c.is_alphanumeric() || c == '-') {
                 continue;
             }
-            let rest = &plain[from..];
+            let rest = &plain[at + hyphenated.len()..];
             let Some(suffix) = suffixes.iter().find(|s| {
                 rest.starts_with(**s) && !rest[s.len()..].starts_with(char::is_alphanumeric)
             }) else {
@@ -5203,6 +5190,11 @@ mod tests {
             })
         };
         assert_eq!(fix("ok\n  The color."), wanted(7, "color", "colour"));
+        assert_eq!(fix("Café E-MAILED."), wanted(6, "E-MAILED", "EMAILED"));
+        assert_eq!(
+            fix("Co-ordinators."),
+            wanted(1, "Co-ordinators", "Coordinators")
+        );
         // Columns on a wrapped line count from that line's start.
         assert_eq!(fix("The road\n   is five."), wanted(7, "five", "5"));
         assert_eq!(fix("No `color` here."), None);

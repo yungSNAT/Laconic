@@ -38,7 +38,6 @@ impl AsRef<Path> for TestDir {
 impl Drop for TestDir {
     fn drop(&mut self) {
         if let Err(e) = std::fs::remove_dir_all(&self.0) {
-            // Some tests remove the directory themselves.
             if e.kind() == std::io::ErrorKind::NotFound {
                 return;
             }
@@ -55,7 +54,7 @@ impl Drop for TestDir {
 
 /// Never reuse or remove a directory left by another test or process.
 pub fn folder(name: &str, files: &[(&str, &str)]) -> TestDir {
-    // A guard can outlive its directory. Give every attempt a fresh name.
+    // Give each attempt a fresh name, even after an earlier test has finished.
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     let pid = std::process::id();
     let dir = loop {

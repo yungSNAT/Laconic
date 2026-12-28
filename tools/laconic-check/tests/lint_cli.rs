@@ -779,7 +779,8 @@ fn prints_findings_before_waiting_for_standard_input() {
     let status = child.wait().unwrap();
     reader.join().unwrap();
     std::fs::remove_file(dir.join("note.md")).unwrap();
-    std::fs::remove_dir(dir).unwrap();
+    assert!(dir.read_dir().unwrap().next().is_none());
+    drop(dir);
     let line = first
         .expect("no finding before stdin closed")
         .unwrap()

@@ -11,11 +11,17 @@ use std::process::Command;
 use common::{files, folder};
 
 #[test]
-fn a_late_drop_leaves_the_new_pair_intact() {
-    let first = folder("early", &[]);
-    std::fs::remove_dir(&first).unwrap();
+fn closing_a_folder_leaves_a_replacement_at_the_same_path_alone() {
+    let path = {
+        let first = folder("early", &[]);
+        let path = first.to_path_buf();
+        drop(first);
+        std::fs::create_dir(&path).unwrap();
+        path
+    };
+    std::fs::remove_dir(&path).unwrap();
     let second = files("early", "second", "edited");
-    drop(first);
+    assert_ne!(second.0.parent(), Some(path.as_path()));
     assert_eq!(std::fs::read_to_string(&second.0).unwrap(), "second");
 }
 

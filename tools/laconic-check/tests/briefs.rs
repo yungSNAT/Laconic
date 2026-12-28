@@ -7,6 +7,8 @@
 //! `docs/brief-factcheck.md` shows it, so the published figures cannot drift from what the
 //! checker does.
 
+mod common;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
@@ -73,8 +75,7 @@ fn every_held_out_pair_gives_its_recorded_outcome_and_the_docs_show_its_table() 
 /// Runs every pair of one set, checks each outcome and gap note, and checks that the docs page
 /// shows the set's class table.
 fn check_set(name: &str, text: &str, count: usize) {
-    let dir = std::env::temp_dir().join(format!("laconic-check-{name}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = common::folder(name, &[]);
     let briefs = briefs(text);
     assert_eq!(briefs.len(), count);
     // Per class: briefs, then catches and unwanted flags for `preserve`, `preserve --strict` and `diff`.

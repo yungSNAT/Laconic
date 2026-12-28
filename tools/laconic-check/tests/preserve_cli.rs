@@ -5,14 +5,11 @@
 
 mod common;
 
-use std::path::PathBuf;
 use std::process::Command;
 
-fn files(name: &str, original: &str, edited: &str) -> (PathBuf, PathBuf) {
-    common::files("laconic-check", name, original, edited)
-}
+use common::{FilePair, files};
 
-fn preserve(args: &[&str], (o, e): &(PathBuf, PathBuf)) -> (i32, String) {
+fn preserve(args: &[&str], (o, e, _): &FilePair) -> (i32, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
         .arg("preserve")
         .args(args)
@@ -24,6 +21,21 @@ fn preserve(args: &[&str], (o, e): &(PathBuf, PathBuf)) -> (i32, String) {
         out.status.code().unwrap(),
         String::from_utf8(out.stdout).unwrap(),
     )
+}
+
+#[test]
+fn repeated_names_keep_separate_files_until_each_pair_is_dropped() {
+    let first = files("lifetime", "first", "edited");
+    let first_dir = first.0.parent().unwrap().to_owned();
+    let second = files("lifetime", "second", "edited");
+    let second_dir = second.0.parent().unwrap().to_owned();
+    assert_ne!(first_dir, second_dir);
+    assert_eq!(std::fs::read_to_string(&second.0).unwrap(), "second");
+    drop(second);
+    assert!(!second_dir.exists());
+    assert_eq!(std::fs::read_to_string(&first.0).unwrap(), "first");
+    drop(first);
+    assert!(!first_dir.exists());
 }
 
 #[test]
@@ -189,7 +201,7 @@ fn a_missing_file_argument_is_a_usage_error() {
 
 #[test]
 fn strict_may_come_before_between_or_after_the_files() {
-    let (o, e) = files("positions", "Refund the fee.", "Refund the $1,200 fee.");
+    let (o, e, _dir) = files("positions", "Refund the fee.", "Refund the $1,200 fee.");
     let bin = env!("CARGO_BIN_EXE_laconic-check");
     for args in [
         vec![
@@ -231,10 +243,13 @@ fn strict_may_come_before_between_or_after_the_files() {
 
 #[test]
 fn a_file_named_strict_is_read_after_the_option_terminator() {
-    let dir = std::env::temp_dir().join(format!("laconic-check-{}-terminator", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("--strict"), "Refund the fee.").unwrap();
-    std::fs::write(dir.join("edited.md"), "Refund the $1,200 fee.").unwrap();
+    let dir = common::folder(
+        "terminator",
+        &[
+            ("--strict", "Refund the fee."),
+            ("edited.md", "Refund the $1,200 fee."),
+        ],
+    );
     let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
         .current_dir(&dir)
         .args(["preserve", "--", "--strict", "edited.md"])
@@ -281,7 +296,7 @@ fn a_repeated_value_is_not_new_but_a_repeated_meaning_word_is() {
 #[test]
 fn standard_input_serves_one_side_only() {
     use std::io::Write;
-    let (o, _) = files("stdin", "Refund the fee.", "");
+    let (o, _, _dir) = files("stdin", "Refund the fee.", "");
     let bin = env!("CARGO_BIN_EXE_laconic-check");
     let mut child = Command::new(bin)
         .args(["preserve", o.to_str().unwrap(), "-"])
@@ -432,7 +447,7 @@ The company has never paid his invoice. => The company has not ever paid an invo
 
 /// `command` with default options on a pair in its own folder: its exit code and output.
 fn run(command: &str, name: &str, original: &str, edited: &str) -> (i32, String) {
-    let (o, e) = files(&format!("{command}-{name}"), original, edited);
+    let (o, e, _dir) = files(&format!("{command}-{name}"), original, edited);
     let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
         .args([command, o.to_str().unwrap(), e.to_str().unwrap()])
         .output()

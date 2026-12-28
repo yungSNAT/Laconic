@@ -10,8 +10,10 @@ use std::collections::BTreeSet;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+use common::files;
+
 fn run(command: &str, name: &str, original: &str, edited: &str) -> (i32, String) {
-    let (o, e) = common::files("laconic-check-diff", name, original, edited);
+    let (o, e, _dir) = files(name, original, edited);
     let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
         .arg(command)
         .arg(o)
@@ -285,7 +287,7 @@ fn a_file_changed_beyond_the_edit_limit_is_one_hunk() {
 
 #[test]
 fn a_dash_reads_one_text_from_standard_input() {
-    let (_, e) = common::files("laconic-check-diff", "stdin", "", "It is safe.\n");
+    let (_, e, _dir) = files("stdin", "", "It is safe.\n");
     let mut child = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
         .args(["diff", "-"])
         .arg(e)
@@ -349,7 +351,7 @@ fn a_changed_party_marks_its_hunk() {
 }
 
 fn diff_with(extra: &[&str], name: &str, original: &str, edited: &str) -> (i32, String, String) {
-    let (o, e) = common::files("laconic-check-diff-rcpt", name, original, edited);
+    let (o, e, _dir) = files(name, original, edited);
     let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
         .arg("diff")
         .args(extra)

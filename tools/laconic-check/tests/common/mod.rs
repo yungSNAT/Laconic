@@ -11,19 +11,53 @@ use std::process::Command;
 use laconic_check::mcp::Json;
 
 /// A fresh directory for one test holding `original.md` and `edited.md`.
-pub fn files(prefix: &str, name: &str, original: &str, edited: &str) -> (PathBuf, PathBuf) {
-    let dir = std::env::temp_dir().join(format!("{prefix}-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let (o, e) = (dir.join("original.md"), dir.join("edited.md"));
-    std::fs::write(&o, original).unwrap();
-    std::fs::write(&e, edited).unwrap();
-    (o, e)
+pub type FilePair = (PathBuf, PathBuf, TestDir);
+
+pub fn files(name: &str, original: &str, edited: &str) -> FilePair {
+    let dir = folder(name, &[("original.md", original), ("edited.md", edited)]);
+    (dir.join("original.md"), dir.join("edited.md"), dir)
 }
 
-/// A fresh directory for one test, holding the given files.
-pub fn folder(name: &str, files: &[(&str, &str)]) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("laconic-check-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+pub struct TestDir(PathBuf);
+
+impl std::ops::Deref for TestDir {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl AsRef<Path> for TestDir {
+    fn as_ref(&self) -> &Path {
+        self
+    }
+}
+
+impl Drop for TestDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Never reuse or remove a directory left by another test or process.
+pub fn folder(name: &str, files: &[(&str, &str)]) -> TestDir {
+    let pid = std::process::id();
+    let mut index = 0;
+    let dir = loop {
+        let path = std::env::temp_dir().join(format!("laconic-check-{pid}-{name}-{index}"));
+        #[cfg(unix)]
+        let created =
+            std::os::unix::fs::DirBuilderExt::mode(&mut std::fs::DirBuilder::new(), 0o700)
+                .create(&path);
+        #[cfg(not(unix))]
+        let created = std::fs::create_dir(&path);
+        match created {
+            Ok(()) => break TestDir(path),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => index += 1,
+            Err(e) => panic!("cannot create {}: {e}", path.display()),
+        }
+    };
     for (file, text) in files {
         std::fs::write(dir.join(file), text).unwrap();
     }

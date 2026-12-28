@@ -4,7 +4,8 @@
 //! 6 informal-prose no-over-edit fixtures across `lint` and `preserve`: light edits keeping the
 //! writer's casual voice and details pass, whilst corporate over-edits flag findings or drops.
 
-use std::path::PathBuf;
+mod common;
+
 use std::process::Command;
 
 struct Fixture {
@@ -60,26 +61,16 @@ const FIXTURES: &[Fixture] = &[
     },
 ];
 
-fn dir(name: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "laconic-check-informal-{}-{name}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
-    path
-}
-
 fn lint(name: &str, text: &str) -> (i32, String) {
-    let folder = dir(&format!("lint-{name}"));
-    let file = folder.join("note.md");
-    std::fs::write(&file, format!("{text}\n")).unwrap();
+    let folder = common::folder(
+        &format!("lint-{name}"),
+        &[("note.md", &format!("{text}\n"))],
+    );
     let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
         .current_dir(&folder)
         .args(["lint", "--warn", "note.md"])
         .output()
         .unwrap();
-    let _ = std::fs::remove_dir_all(&folder);
     (
         out.status.code().unwrap(),
         String::from_utf8(out.stdout).unwrap(),
@@ -87,16 +78,18 @@ fn lint(name: &str, text: &str) -> (i32, String) {
 }
 
 fn preserve(name: &str, original: &str, edited: &str) -> (i32, String) {
-    let folder = dir(&format!("preserve-{name}"));
-    let (orig, edit) = (folder.join("orig.md"), folder.join("edit.md"));
-    std::fs::write(&orig, format!("{original}\n")).unwrap();
-    std::fs::write(&edit, format!("{edited}\n")).unwrap();
+    let folder = common::folder(
+        &format!("preserve-{name}"),
+        &[
+            ("orig.md", &format!("{original}\n")),
+            ("edit.md", &format!("{edited}\n")),
+        ],
+    );
     let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
         .current_dir(&folder)
         .args(["preserve", "--strict", "orig.md", "edit.md"])
         .output()
         .unwrap();
-    let _ = std::fs::remove_dir_all(&folder);
     (
         out.status.code().unwrap(),
         String::from_utf8(out.stdout).unwrap(),

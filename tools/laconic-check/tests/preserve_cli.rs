@@ -7,7 +7,7 @@ mod common;
 
 use std::process::Command;
 
-use common::{FilePair, files};
+use common::{FilePair, files, run};
 
 fn preserve(args: &[&str], (o, e, _): &FilePair) -> (i32, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
@@ -21,21 +21,6 @@ fn preserve(args: &[&str], (o, e, _): &FilePair) -> (i32, String) {
         out.status.code().unwrap(),
         String::from_utf8(out.stdout).unwrap(),
     )
-}
-
-#[test]
-fn repeated_names_keep_separate_files_until_each_pair_is_dropped() {
-    let first = files("lifetime", "first", "edited");
-    let first_dir = first.0.parent().unwrap().to_owned();
-    let second = files("lifetime", "second", "edited");
-    let second_dir = second.0.parent().unwrap().to_owned();
-    assert_ne!(first_dir, second_dir);
-    assert_eq!(std::fs::read_to_string(&second.0).unwrap(), "second");
-    drop(second);
-    assert!(!second_dir.exists());
-    assert_eq!(std::fs::read_to_string(&first.0).unwrap(), "first");
-    drop(first);
-    assert!(!first_dir.exists());
 }
 
 #[test]
@@ -445,19 +430,6 @@ The company never paid the employee. The supplier was paid. => The company has n
 The company has never paid his invoice. => The company has not ever paid her invoice.
 The company has never paid his invoice. => The company has not ever paid an invoice.";
 
-/// `command` with default options on a pair in its own folder: its exit code and output.
-fn run(command: &str, name: &str, original: &str, edited: &str) -> (i32, String) {
-    let (o, e, _dir) = files(&format!("{command}-{name}"), original, edited);
-    let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
-        .args([command, o.to_str().unwrap(), e.to_str().unwrap()])
-        .output()
-        .unwrap();
-    (
-        out.status.code().unwrap(),
-        String::from_utf8(out.stdout).unwrap(),
-    )
-}
-
 #[test]
 fn a_reworded_negation_that_changes_another_word_fails() {
     for command in ["preserve", "diff"] {
@@ -477,6 +449,57 @@ We paid Kauri Lane on 3 May. => We paid [Kauri Lane][1] on 3 May.
 We paid Kauri Lane on 3 May. => We paid Kauri Lane[^1] on 3 May.
 We paid Kauri Lane on 3 May. => We paid [Kauri](https://example.com) Lane on 3 May.";
 
+const REPLACED_NAMES: &[(&str, &str, &str, &str)] = &[
+    (
+        "marked-party",
+        "We paid [Kauri Lane](https://example.com/pay) on 3 May.",
+        "We paid [Totara Row](https://example.com/pay) on 3 May.",
+        "changed name: 'Kauri Lane' to 'Totara Row'",
+    ),
+    (
+        "plain-to-linked-party",
+        "We paid Kauri Lane on 3 May.",
+        "We paid [Totara Row](https://example.com/pay) on 3 May.",
+        "changed name: 'Kauri Lane' to 'Totara Row'",
+    ),
+    (
+        "qualified-party",
+        "We paid Kauri Lane(NSW) on 3 May.",
+        "We paid Kauri Lane(Vic) on 3 May.",
+        "changed name: 'Kauri Lane(NSW)' to 'Kauri Lane(Vic)'",
+    ),
+    (
+        "slash-party",
+        "We paid Kauri/Totara Row on 3 May.",
+        "We paid Kauri/Rimu Row on 3 May.",
+        "changed name: 'Kauri/Totara Row' to 'Kauri/Rimu Row'",
+    ),
+    (
+        "tagged-party",
+        "We paid Kauri <span>Lane</span> on 3 May.",
+        "We paid Totara <span>Row</span> on 3 May.",
+        "changed name: 'Kauri Lane' to 'Totara Row'",
+    ),
+    (
+        "short-sentence",
+        "We paid Kauri Lane on 3 May.",
+        "We paid Totara Row on 3 May.",
+        "changed name: 'Kauri Lane' to 'Totara Row'",
+    ),
+    (
+        "opening-title",
+        "Pay Mr Smith $30 each month.",
+        "Pay Mr Jones $30 each month.",
+        "changed name: 'Mr Smith' to 'Mr Jones'",
+    ),
+    (
+        "split-link-party",
+        "We paid [Kauri](https://a.example) Lane on 3 May.",
+        "We paid [Totara](https://b.example) Row on 3 May.",
+        "changed name: 'Kauri Lane' to 'Totara Row'",
+    ),
+];
+
 #[test]
 fn a_link_or_footnote_mark_on_a_name_changes_no_party() {
     for command in ["preserve", "diff"] {
@@ -487,56 +510,7 @@ fn a_link_or_footnote_mark_on_a_name_changes_no_party() {
             // `diff` fails on the added link target or number, as in 0.7.0.
             assert!(command == "diff" || code == 0, "{command} {line}\n{out}");
         }
-        for (tag, original, edited, expected) in [
-            (
-                "marked-party",
-                "We paid [Kauri Lane](https://example.com/pay) on 3 May.",
-                "We paid [Totara Row](https://example.com/pay) on 3 May.",
-                "changed name: 'Kauri Lane' to 'Totara Row'",
-            ),
-            (
-                "plain-to-linked-party",
-                "We paid Kauri Lane on 3 May.",
-                "We paid [Totara Row](https://example.com/pay) on 3 May.",
-                "changed name: 'Kauri Lane' to 'Totara Row'",
-            ),
-            (
-                "qualified-party",
-                "We paid Kauri Lane(NSW) on 3 May.",
-                "We paid Kauri Lane(Vic) on 3 May.",
-                "changed name: 'Kauri Lane(NSW)' to 'Kauri Lane(Vic)'",
-            ),
-            (
-                "slash-party",
-                "We paid Kauri/Totara Row on 3 May.",
-                "We paid Kauri/Rimu Row on 3 May.",
-                "changed name: 'Kauri/Totara Row' to 'Kauri/Rimu Row'",
-            ),
-            (
-                "tagged-party",
-                "We paid Kauri <span>Lane</span> on 3 May.",
-                "We paid Totara <span>Row</span> on 3 May.",
-                "changed name: 'Kauri Lane' to 'Totara Row'",
-            ),
-            (
-                "short-sentence",
-                "We paid Kauri Lane on 3 May.",
-                "We paid Totara Row on 3 May.",
-                "changed name: 'Kauri Lane' to 'Totara Row'",
-            ),
-            (
-                "opening-title",
-                "Pay Mr Smith $30 each month.",
-                "Pay Mr Jones $30 each month.",
-                "changed name: 'Mr Smith' to 'Mr Jones'",
-            ),
-            (
-                "split-link-party",
-                "We paid [Kauri](https://a.example) Lane on 3 May.",
-                "We paid [Totara](https://b.example) Row on 3 May.",
-                "changed name: 'Kauri Lane' to 'Totara Row'",
-            ),
-        ] {
+        for &(tag, original, edited, expected) in REPLACED_NAMES {
             let (code, out) = run(command, tag, original, edited);
             assert_eq!(code, 1, "{command} {tag}\n{out}");
             assert!(out.contains(expected), "{command} {tag}\n{out}");

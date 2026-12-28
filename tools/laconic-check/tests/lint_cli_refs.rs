@@ -3,40 +3,9 @@
 
 //! End-to-end CLI checks for the opt-in `reference-shape` rule.
 
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Command;
+mod common;
 
-fn folder(name: &str, files: &[(&str, &str)]) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "laconic-check-refs-cli-{}-{name}",
-        std::process::id()
-    ));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    for (file, content) in files {
-        let path = dir.join(file);
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, content).unwrap();
-    }
-    dir
-}
-
-fn lint(dir: &Path, args: &[&str]) -> (i32, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
-        .current_dir(dir)
-        .arg("lint")
-        .args(args)
-        .output()
-        .unwrap();
-    (
-        out.status.code().unwrap_or(-1),
-        String::from_utf8(out.stdout).unwrap(),
-        String::from_utf8(out.stderr).unwrap(),
-    )
-}
+use common::{folder, lint};
 
 #[test]
 fn reference_shape_flags_invalid_isbn_and_arxiv_only_when_enabled() {
@@ -80,8 +49,6 @@ fn reference_shape_flags_invalid_isbn_and_arxiv_only_when_enabled() {
         assert_eq!((code, err.as_str()), (0, ""), "{profile}: {out}");
         assert!(!out.contains("reference-shape:"), "{profile}: {out}");
     }
-
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -105,5 +72,4 @@ fn reference_shape_honours_protect_and_suppressions() {
     );
     let (code, out, err) = lint(&dir, &["doc.md"]);
     assert_eq!((code, out.as_str(), err.as_str()), (0, "", ""));
-    let _ = fs::remove_dir_all(&dir);
 }

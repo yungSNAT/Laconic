@@ -64,6 +64,21 @@ pub fn folder(name: &str, files: &[(&str, &str)]) -> TestDir {
     dir
 }
 
+/// Runs a command with default options on a pair in its own folder.
+pub fn run(command: &str, name: &str, original: &str, edited: &str) -> (i32, String) {
+    let (o, e, _dir) = files(name, original, edited);
+    let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
+        .arg(command)
+        .arg(o)
+        .arg(e)
+        .output()
+        .unwrap();
+    (
+        out.status.code().unwrap(),
+        String::from_utf8(out.stdout).unwrap(),
+    )
+}
+
 /// Runs `lint` in `dir` and returns its exit status, standard output and standard error.
 pub fn lint(dir: &Path, args: &[&str]) -> (i32, String, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))

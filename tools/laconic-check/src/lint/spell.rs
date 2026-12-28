@@ -47,25 +47,22 @@ fn contains(word: &str) -> bool {
         Err(idx) => {
             let start = block_offset(&offsets[idx - 1]);
             let end = offsets.get(idx).map_or(WORDS.len(), block_offset);
-            scan_block(start, end, target)
+            scan_block(&WORDS[start..end], target)
         }
     }
 }
 
-fn scan_block(start: usize, end: usize, target: &[u8]) -> bool {
+fn scan_block(mut block: &[u8], target: &[u8]) -> bool {
     let mut buf = [0u8; MAX_WORD_LEN];
-    let mut pos = start;
-    while pos < end {
-        let prefix = usize::from(WORDS[pos]);
-        let suffix_len = usize::from(WORDS[pos + 1]);
-        let suffix_start = pos + 2;
-        let suffix_end = suffix_start + suffix_len;
-        let len = prefix + suffix_len;
-        buf[prefix..len].copy_from_slice(&WORDS[suffix_start..suffix_end]);
+    while let [prefix, suffix_len, tail @ ..] = block {
+        let (suffix, rest) = tail.split_at(usize::from(*suffix_len));
+        let prefix = usize::from(*prefix);
+        let len = prefix + suffix.len();
+        buf[prefix..len].copy_from_slice(suffix);
         match buf[..len].cmp(target) {
             Ordering::Equal => return true,
             Ordering::Greater => return false,
-            Ordering::Less => pos = suffix_end,
+            Ordering::Less => block = rest,
         }
     }
     false

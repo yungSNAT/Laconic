@@ -306,12 +306,10 @@ fn run_lint_to(options: &Options, out: &mut impl Write) -> ExitCode {
         .then(|| lint::Workspace::new(std::path::Path::new(".")))
         .flatten();
     for file in &options.files {
-        // Flush stdout before reporting an unreadable file so merged pipes keep exact order.
         let text = match read_raw(file) {
             Ok(t) if options.commit_msg => commit_message(&t),
             Ok(t) => t,
             Err(e) => {
-                out.flush();
                 eprintln!("{file}: {e}");
                 unread = true;
                 continue;
@@ -396,6 +394,8 @@ fn run_lint_to(options: &Options, out: &mut impl Write) -> ExitCode {
                 ));
             }
         }
+        // A caller may wait for these findings before writing to stdin or a pipe.
+        out.flush();
     }
     // Most findings first; a tie keeps the rules' alphabetical order.
     let mut counts: Vec<(String, usize)> = counts.into_iter().collect();

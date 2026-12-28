@@ -98,6 +98,8 @@ fn the_command_line_adds_rules_to_the_project_file_and_overrides_its_count() {
     let missing = dir.join("missing");
     let error = options(&args(&["--config", missing.to_str().unwrap()])).unwrap_err();
     assert!(error.starts_with(missing.to_str().unwrap()), "{error}");
+    fs::remove_file(config).unwrap();
+    fs::remove_dir(dir).unwrap();
 }
 
 #[test]

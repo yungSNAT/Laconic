@@ -755,6 +755,40 @@ fn sample_counts_every_kept_finding_of_every_rule() {
 }
 
 #[test]
+fn prints_findings_before_waiting_for_standard_input() {
+    use std::io::{BufRead, BufReader};
+    use std::process::{Command, Stdio};
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let dir = folder("stdin-order", &[("note.md", "The color is red.\n")]);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
+        .current_dir(&dir)
+        .args(["lint", "--only", "us-spelling", "note.md", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let stdout = child.stdout.take().unwrap();
+    let (send, receive) = mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        let _ = send.send(BufReader::new(stdout).lines().next());
+    });
+    // Keep stdin open until we see the first result. Waiting then closes it even on timeout.
+    let first = receive.recv_timeout(Duration::from_secs(10));
+    let status = child.wait().unwrap();
+    reader.join().unwrap();
+    std::fs::remove_file(dir.join("note.md")).unwrap();
+    std::fs::remove_dir(dir).unwrap();
+    let line = first
+        .expect("no finding before stdin closed")
+        .unwrap()
+        .unwrap();
+    assert!(line.starts_with("note.md:1:5: us-spelling: "), "{line}");
+    assert_eq!(status.code(), Some(1));
+}
+
+#[test]
 fn broken_pipe_does_not_panic_and_keeps_exit_status() {
     use std::io::Read;
     use std::process::{Command, Stdio};

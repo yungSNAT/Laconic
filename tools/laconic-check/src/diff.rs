@@ -1051,8 +1051,12 @@ mod tests {
 
     #[test]
     fn an_added_value_belongs_to_the_hunk_that_changes_its_unit() {
-        let line = "The original paragraph finishes with the ordinary word that represents thirty\n";
-        assert_matches_full_doc(&format!("{line}per cent\n"), &format!("Start.\n{line}done\n"));
+        let line =
+            "The original paragraph finishes with the ordinary word that represents thirty\n";
+        assert_matches_full_doc(
+            &format!("{line}per cent\n"),
+            &format!("Start.\n{line}done\n"),
+        );
     }
 
     #[test]

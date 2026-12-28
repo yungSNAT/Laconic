@@ -36,7 +36,19 @@ impl AsRef<Path> for TestDir {
 
 impl Drop for TestDir {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        if let Err(e) = std::fs::remove_dir_all(&self.0) {
+            // Some tests remove the directory themselves.
+            if e.kind() == std::io::ErrorKind::NotFound {
+                return;
+            }
+            let message = format!("cannot remove {}: {e}", self.0.display());
+            if !std::thread::panicking() {
+                panic!("{message}");
+            }
+            // Even a closed stderr must not cause a second panic.
+            use std::io::Write;
+            let _ = writeln!(std::io::stderr(), "{message}");
+        }
     }
 }
 

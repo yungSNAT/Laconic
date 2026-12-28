@@ -10,7 +10,10 @@ use std::process::Command;
 use common::{files, folder};
 
 fn diff_with(extra: &[&str], name: &str, original: &str, edited: &str) -> (i32, String, String) {
-    let (o, e, _dir) = files(name, original, edited);
+    diff_pair(extra, &files(name, original, edited))
+}
+
+fn diff_pair(extra: &[&str], (o, e, _): &common::FilePair) -> (i32, String, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
         .arg("diff")
         .args(extra)
@@ -44,12 +47,13 @@ fn receipt_markdown_clean_edit_exits_0() {
 
 #[test]
 fn receipt_markdown_lists_placed_multiline_and_unplaced_items() {
-    let (code, out, _) = diff_with(
-        &["--receipt=markdown"],
+    let pair = files(
         "rcpt-md",
         "5\nkeep\n5\nmid\nalpha\nbeta `a|b`\nend\n",
         "keep\nmid\nalpha2\nbeta2 `c`\nend\nIt costs 9.\n",
     );
+    let receipt = || diff_pair(&["--receipt=markdown"], &pair);
+    let (code, out, _) = receipt();
     assert_eq!(code, 1);
     assert!(
         out.contains("- Summary: 4 hunks, 2 marked, 1 unplaced\n"),
@@ -75,13 +79,7 @@ fn receipt_markdown_lists_placed_multiline_and_unplaced_items() {
             && added_num_pos < unplaced_pos,
         "{out}"
     );
-    let (_, out2, _) = diff_with(
-        &["--receipt=markdown"],
-        "rcpt-md",
-        "5\nkeep\n5\nmid\nalpha\nbeta `a|b`\nend\n",
-        "keep\nmid\nalpha2\nbeta2 `c`\nend\nIt costs 9.\n",
-    );
-    assert_eq!(out, out2);
+    assert_eq!(out, receipt().1);
 }
 
 #[test]

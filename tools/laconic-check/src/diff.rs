@@ -706,10 +706,16 @@ fn local_hunk_entries(
                 .or_insert_with(|| local_edit.key_counts(kind))
                 .get(&key)
                 .unwrap_or(&0);
-            if ctx.orig_counts[kind].get(&key) == Some(&lo_c) && le_c == 0 && qty_ok(true) {
+            // The same clipped value may occur on both sides of a window edge.
+            // Only the net loss counts against the whole document.
+            if let Some(&total) = ctx.orig_counts[kind].get(&key)
+                && lo_c.checked_sub(le_c) == Some(total)
+                && qty_ok(true)
+            {
                 out.push((*verb, *kind, item.clone()));
             }
         } else if let Some(at) = local_edit.item_position(kind, item)
+            && !ctx.orig_counts[kind].contains_key(&item_key(kind, item))
             && qty_ok(false)
         {
             // A clipped unit can look new at a window edge. Repeated values can also
@@ -1062,6 +1068,23 @@ mod tests {
     #[test]
     fn repeated_additions_follow_the_order_in_each_hunk() {
         assert_matches_full_doc("Anchor.\n", "5 days.\nAnchor.\n12 hours and 5 days.\n");
+    }
+
+    #[test]
+    fn a_percentage_across_the_window_edge_cannot_hide_a_dropped_number() {
+        let text =
+            "The unchanged paragraph deliberately finishes with the percentage thirty\nper cent\n";
+        assert_matches_full_doc(&format!("30\n{text}"), text);
+    }
+
+    #[test]
+    fn currency_in_another_hunk_does_not_make_a_repeated_number_new() {
+        let gap =
+            "An entire unchanged paragraph separates these edits to the original document.\n";
+        assert_matches_full_doc(
+            &format!("5 pounds.\n{gap}"),
+            &format!("£5 for 5 pounds.\n{gap}5 days.\n"),
+        );
     }
 
     #[test]

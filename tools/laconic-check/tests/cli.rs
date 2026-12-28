@@ -11,6 +11,15 @@ use std::process::Command;
 use common::{files, folder};
 
 #[test]
+fn a_late_drop_leaves_the_new_pair_intact() {
+    let first = folder("early", &[]);
+    std::fs::remove_dir(&first).unwrap();
+    let second = files("early", "second", "edited");
+    drop(first);
+    assert_eq!(std::fs::read_to_string(&second.0).unwrap(), "second");
+}
+
+#[test]
 fn repeated_names_keep_separate_files_until_each_pair_is_dropped() {
     let first = files("lifetime", "first", "edited");
     let first_dir = first.0.parent().unwrap().to_owned();

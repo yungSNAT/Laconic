@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use laconic_check::mcp::Json;
 
@@ -54,9 +55,11 @@ impl Drop for TestDir {
 
 /// Never reuse or remove a directory left by another test or process.
 pub fn folder(name: &str, files: &[(&str, &str)]) -> TestDir {
+    // A guard can outlive its directory. Give every attempt a fresh name.
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
     let pid = std::process::id();
-    let mut index = 0;
     let dir = loop {
+        let index = NEXT.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!("laconic-check-{pid}-{name}-{index}"));
         #[cfg(unix)]
         let created =
@@ -66,7 +69,7 @@ pub fn folder(name: &str, files: &[(&str, &str)]) -> TestDir {
         let created = std::fs::create_dir(&path);
         match created {
             Ok(()) => break TestDir(path),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => index += 1,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => panic!("cannot create {}: {e}", path.display()),
         }
     };

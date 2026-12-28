@@ -2,7 +2,7 @@ name: Pull request mutation
 
 # Mutation tests the lines a pull request changes in tools/laconic-check/src/.
 # The plan job counts discovered candidate mutants and shards large diffs
-# round-robin across up to 4 parallel 45-minute jobs. For 25 or fewer mutants
+# round-robin across up to 12 parallel 45-minute jobs. For 25 or fewer mutants
 # the planner runs the tests itself. Misses and timeouts fail the run, as does a failing
 # baseline, a tool error or a run cut off before every mutant was tested.
 # Unviable mutants (ones that do not build) pass. Plain pull_request with
@@ -102,8 +102,8 @@ jobs:
             echo "Testing $n candidate mutant(s) on this runner." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          if [ "$shards" -gt 4 ]; then
-            shards=4
+          if [ "$shards" -gt 12 ]; then
+            shards=12
           fi
           entries='[]'
           for (( s = 0; s < shards; s++ )); do

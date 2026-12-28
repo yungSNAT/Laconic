@@ -4,6 +4,9 @@
 use super::*;
 use crate::lint::lint_all;
 
+const AFF: &str = include_str!("en_AU.aff");
+const DIC: &str = include_str!("en_AU.dic");
+
 fn typos(text: &str) -> Vec<String> {
     lint_all(text)
         .into_iter()
@@ -12,9 +15,31 @@ fn typos(text: &str) -> Vec<String> {
         .collect()
 }
 
+fn decode_all() -> Vec<String> {
+    let (offsets, _) = OFFSETS.as_chunks::<4>();
+    let mut out = Vec::new();
+    let mut buf = [0u8; MAX_WORD_LEN];
+    for (block, entry) in offsets.iter().enumerate() {
+        let start = block_offset(entry);
+        let end = offsets.get(block + 1).map_or(WORDS.len(), block_offset);
+        assert!(start < end && end <= WORDS.len(), "invalid block {block}");
+        let mut pos = start;
+        while pos < end {
+            let prefix = usize::from(WORDS[pos]);
+            let suffix_len = usize::from(WORDS[pos + 1]);
+            let suffix_start = pos + 2;
+            let suffix_end = suffix_start + suffix_len;
+            let len = prefix + suffix_len;
+            buf[prefix..len].copy_from_slice(&WORDS[suffix_start..suffix_end]);
+            out.push(std::str::from_utf8(&buf[..len]).unwrap().to_owned());
+            pos = suffix_end;
+        }
+    }
+    out
+}
+
 #[test]
 fn the_affix_rules_expand_the_entries() {
-    let known = dictionary();
     for word in [
         "ledger",
         "ledgers",
@@ -26,37 +51,71 @@ fn the_affix_rules_expand_the_entries() {
         "happiness",
         "company's",
     ] {
-        assert!(known.contains(word), "{word}");
+        assert!(contains(word), "{word}");
     }
     for word in ["ledgrs", "color", "organization", "Sydney"] {
-        assert!(!known.contains(word), "{word}");
+        assert!(!contains(word), "{word}");
     }
+}
+
+#[test]
+fn compiled_dictionary_matches_hunspell_expansion_and_handles_boundaries() {
+    let expected = affixes::expand(AFF, DIC);
+    let decoded = decode_all();
+    assert_eq!(decoded.len(), expected.len());
+    for word in &decoded {
+        assert!(expected.contains(word), "extra word in table: {word}");
+        assert!(contains(word), "lookup missed word: {word}");
+    }
+    for window in decoded.windows(2) {
+        assert!(window[0] < window[1], "table not sorted: {:?}", window);
+    }
+    assert!(!contains(""));
+    assert!(!contains(&"a".repeat(MAX_WORD_LEN + 1)));
+    assert!(!contains("0"));
+    assert!(!contains("zzzzzzzzzz"));
+    // First word of block 0 and block 1 hit the binary-search Ok branch.
+    let (offsets, _) = OFFSETS.as_chunks::<4>();
+    let first0 = std::str::from_utf8(first_word(block_offset(&offsets[0]))).unwrap();
+    let first1 = std::str::from_utf8(first_word(block_offset(&offsets[1]))).unwrap();
+    assert!(contains(first0));
+    assert!(contains(first1));
+    // A word sorting past the last entry of a block exercises the scan-exhaustion return.
+    let last = decoded.last().unwrap();
+    assert!(!contains(&format!("{last}~")));
+    // A word sorting just between two adjacent blocks exercises the Greater branch in scan_block.
+    let end_block0 = &decoded[31];
+    assert!(!contains(&format!("{end_block0}~")));
 }
 
 #[test]
 fn conditions_follow_hunspell() {
-    let affix = |strip, add, test| Affix {
-        strip,
-        add,
-        condition: condition(test),
-    };
-    assert_eq!(
-        affix("y", "ies", "[^aeiou]y").suffixed("party").as_deref(),
-        Some("parties")
-    );
-    assert_eq!(affix("y", "ies", "[^aeiou]y").suffixed("day"), None);
-    assert_eq!(
-        affix("", "es", "[sxzh]").suffixed("box").as_deref(),
-        Some("boxes")
-    );
-    assert_eq!(affix("", "s", ".").suffixed("x").as_deref(), Some("xs"));
-    assert_eq!(affix("", "able", "ee").suffixed("e"), None);
-    assert_eq!(affix("", "re", ".").prefixed("do").as_deref(), Some("redo"));
-    assert_eq!(affix("", "re", "ab").prefixed("a"), None);
+    let rules = "SFX S Y 3\nSFX S y ies [^aeiou]y\nSFX S 0 es [sxzh]\nSFX S 0 s .\n\
+                 SFX E N 1\nSFX E 0 able ee\nPFX R Y 1\nPFX R 0 re .\nPFX A N 1\nPFX A 0 re ab";
+    let words = affixes::expand(rules, "party/S\nday/S\nbox/S\nx/S\ne/E\ndo/RS\na/A\nsee/RE");
+    for word in [
+        "parties", "boxes", "xs", "redo", "redos", "seeable", "resee",
+    ] {
+        assert!(words.contains(word), "{word}");
+    }
+    for word in ["daies", "eable", "rea", "reseeable"] {
+        assert!(!words.contains(word), "{word}");
+    }
+}
+
+#[test]
+fn suffixes_preserve_the_stem_boundary() {
+    // Check the derivation directly. A whole word in the dictionary skips this step.
+    for word in ["dropped", "swimming", "valuable", "easier"] {
+        assert!(derived(word), "{word}");
+    }
+    // A doubled final letter must leave a stem of at least 3 letters.
+    assert!(!derived("abbing"));
 }
 
 #[test]
 fn one_restored_or_swapped_letter_is_a_slip() {
+    assert_eq!(correction(&"a".repeat(MAX_WORD_LEN + 1)), None);
     assert_eq!(correction("ledgrs").as_deref(), Some("ledgers"));
     assert_eq!(correction("amphibius").as_deref(), Some("amphibious"));
     assert_eq!(correction("liabilites").as_deref(), Some("liabilities"));

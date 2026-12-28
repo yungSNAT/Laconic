@@ -340,10 +340,10 @@ fn name_word(token: &str) -> Cow<'_, str> {
 /// without closing marks or what follows a mark inside it, as in 'Nair's' and 'Nair-Smith'.
 /// A run does not span a word that ends in a mark, such as 'Priya,'.
 fn word_runs(text: &str) -> HashSet<String> {
-    let open = |word: &str| {
-        word.trim_start_matches(|c: char| !c.is_alphanumeric())
-            .to_owned()
-    };
+    fn initial(word: &str) -> Option<&str> {
+        let word = word.trim_start_matches(|c: char| !c.is_alphanumeric());
+        word.starts_with(char::is_uppercase).then_some(word)
+    }
     let words: Vec<&str> = text.split_whitespace().collect();
     let mut runs = HashSet::new();
     for (i, last) in words.iter().enumerate() {
@@ -358,21 +358,15 @@ fn word_runs(text: &str) -> HashSet<String> {
             .unwrap_or(whole);
         // A new qualifier still keeps the original stem. Losing one drops the qualified name.
         let lasts = [whole, stem, possessive];
-        if i >= 1
-            && words[i - 1]
-                .trim_start_matches(|c: char| !c.is_alphanumeric())
-                .starts_with(char::is_uppercase)
+        if let [.., word] = &words[..i]
+            && let Some(first) = initial(word)
         {
-            let first = open(words[i - 1]);
             runs.extend(lasts.map(|end| format!("{first} {end}")));
         }
-        if i >= 2
-            && words[i - 2]
-                .trim_start_matches(|c: char| !c.is_alphanumeric())
-                .starts_with(char::is_uppercase)
+        if let [.., word, middle] = &words[..i]
+            && let Some(first) = initial(word)
         {
-            let first = format!("{} {}", open(words[i - 2]), words[i - 1]);
-            runs.extend(lasts.map(|end| format!("{first} {end}")));
+            runs.extend(lasts.map(|end| format!("{first} {middle} {end}")));
         }
     }
     runs
@@ -1493,19 +1487,16 @@ fn number_word(w: &str) -> Option<&'static str> {
 /// text outside code spans. As in Markdown, a span opens and closes with the same number of
 /// backticks, and an unmatched run is literal text.
 pub(crate) fn split_code_with_meta(text: &str) -> (Vec<String>, Vec<(usize, usize)>, bool, String) {
-    let bytes = text.as_bytes();
-    let Some(first) = text.find('`') else {
-        return (Vec::new(), Vec::new(), false, text.to_string());
-    };
     let mut runs: Vec<(usize, usize)> = Vec::new();
     let mut by_len: HashMap<usize, VecDeque<usize>> = HashMap::new();
-    let mut i = first;
-    while let Some(rel) = text[i..].find('`') {
-        let start = i + rel;
-        let len = bytes[start..].iter().take_while(|&&b| b == b'`').count();
+    let mut ticks = text.match_indices('`').map(|(at, _)| at).peekable();
+    while let Some(start) = ticks.next() {
+        let mut len = 1;
+        while ticks.next_if_eq(&(start + len)).is_some() {
+            len += 1;
+        }
         runs.push((start, len));
         by_len.entry(len).or_default().push_back(start);
-        i = start + len;
     }
     let (mut spans, mut ranges, mut outside) =
         (Vec::new(), Vec::new(), String::with_capacity(text.len()));
@@ -1799,6 +1790,11 @@ mod tests {
         assert!(runs.contains("Priya Devi Nair"));
         assert!(runs.contains("Devi Nair"));
         assert!(!runs.contains("three Priya"));
+        let runs = word_runs("meet Emma de Witt.");
+        assert!(runs.contains("Emma de Witt"));
+        assert!(runs.contains("Emma de"));
+        assert!(!runs.contains("meet Emma"));
+        assert!(!runs.contains("de Witt"));
         assert_eq!(name_runs("Priya `sample` Nair"), ["Priya Nair"]);
         assert_eq!(name_runs("Priya https://example.org Nair"), ["Priya Nair"]);
     }
@@ -2966,6 +2962,12 @@ Priya said.",
         assert_eq!(ranges, [(2, 9), (12, 15)]);
         assert!(!unmatched);
         assert_eq!(outside, "a   b   c");
+
+        let (spans, ranges, unmatched, outside) = split_code_with_meta("é ``α`` and `β");
+        assert_eq!(spans, ["α"]);
+        assert_eq!(ranges, [(3, 9)]);
+        assert!(unmatched);
+        assert_eq!(outside, "é   and `β");
     }
 
     #[test]

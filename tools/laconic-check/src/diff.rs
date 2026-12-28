@@ -648,7 +648,6 @@ fn local_hunk_entries(
     local_orig: &Extracted<'_>,
     local_edit: &Extracted<'_>,
 ) -> Option<Vec<Entry>> {
-    let mut last_added = None;
     let mut local_orig_keys: HashMap<&'static str, HashMap<String, usize>> = HashMap::new();
     let mut local_edit_keys: HashMap<&'static str, HashMap<String, usize>> = HashMap::new();
     let mut local_orig_unsigned: Option<HashMap<String, usize>> = None;
@@ -675,6 +674,7 @@ fn local_hunk_entries(
                     *verb,
                     *kind,
                     format!("'{word}' ({full_before} before, {full_after} after)"),
+                    0,
                 ));
             }
             continue;
@@ -712,24 +712,28 @@ fn local_hunk_entries(
                 && lo_c.checked_sub(le_c) == Some(total)
                 && qty_ok(true)
             {
-                out.push((*verb, *kind, item.clone()));
+                out.push((*verb, *kind, item.clone(), 0));
             }
         } else if let Some(at) = local_edit.item_position(kind, item)
             && !ctx.orig_counts[kind].contains_key(&item_key(kind, item))
             && qty_ok(false)
         {
-            // A clipped unit can look new at a window edge. Repeated values can also
-            // appear in a different order when this hunk is applied on its own.
-            if local_orig.item_position(kind, item).is_some()
-                || last_added.is_some_and(|(k, pos)| k == *kind && pos > at)
-            {
+            // A clipped unit can look new at a window edge.
+            if local_orig.item_position(kind, item).is_some() {
                 return None;
             }
-            last_added = Some((*kind, at));
-            out.push((*verb, *kind, item.clone()));
+            out.push((*verb, *kind, item.clone(), at));
         }
     }
-    Some(out)
+    // Keep drops first and preserve their order. An earlier hunk can introduce
+    // the same additions in a different order. Use their first positions here
+    // instead of extracting the whole document again.
+    out.sort_by_key(|&(verb, kind, _, at)| (verb == "added", kind, at));
+    Some(
+        out.into_iter()
+            .map(|(verb, kind, item, _)| (verb, kind, item))
+            .collect(),
+    )
 }
 
 /// Index pairs of equal lines in a shortest edit script (Myers), ascending, or none when the
@@ -1067,7 +1071,20 @@ mod tests {
 
     #[test]
     fn repeated_additions_follow_the_order_in_each_hunk() {
-        assert_matches_full_doc("Anchor.\n", "5 days.\nAnchor.\n12 hours and 5 days.\n");
+        let original = "Anchor.\n";
+        let edited = "5 days.\nAnchor.\n12 hours and 5 days.\n";
+        assert_matches_full_doc(original, edited);
+
+        let orig = Extracted::new(original);
+        let global: Vec<_> =
+            entries("added", added_extracted(&orig, &Extracted::new(edited))).collect();
+        let a = [original];
+        let b = ["5 days.\n", original, "12 hours and 5 days.\n"];
+        let ctx = LocalContext::new(original, &a, &b, &orig, &global);
+        let local = Extracted::new("Anchor.\n12 hours and 5 days.\n");
+        let expected: Vec<_> = entries("added", added_extracted(&orig, &local)).collect();
+        assert_ne!(global, expected);
+        assert_eq!(local_hunk_entries(&ctx, &orig, &local), Some(expected));
     }
 
     #[test]

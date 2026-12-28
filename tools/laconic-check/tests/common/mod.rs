@@ -57,9 +57,11 @@ pub fn folder(name: &str, files: &[(&str, &str)]) -> TestDir {
     // Give each attempt a fresh name, even after an earlier test has finished.
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     let pid = std::process::id();
+    let root = std::env::temp_dir();
+    std::fs::create_dir_all(&root).unwrap();
     let dir = loop {
         let index = NEXT.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("laconic-check-{pid}-{name}-{index}"));
+        let path = root.join(format!("laconic-check-{pid}-{name}-{index}"));
         #[cfg(unix)]
         let created =
             std::os::unix::fs::DirBuilderExt::mode(&mut std::fs::DirBuilder::new(), 0o700)

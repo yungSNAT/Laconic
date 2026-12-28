@@ -4,7 +4,41 @@
 //! Top-level options: `--version` and `--help` succeed on standard output; anything else
 //! unknown is a usage error on standard error. Also `lsp`'s and `hook`'s exit statuses.
 
+mod common;
+
 use std::process::Command;
+
+use common::{files, folder};
+
+#[test]
+fn closing_a_folder_leaves_a_replacement_at_the_same_path_alone() {
+    let path = {
+        let first = folder("early", &[]);
+        let path = first.to_path_buf();
+        drop(first);
+        std::fs::create_dir(&path).unwrap();
+        path
+    };
+    std::fs::remove_dir(&path).unwrap();
+    let second = files("early", "second", "edited");
+    assert_ne!(second.0.parent(), Some(path.as_path()));
+    assert_eq!(std::fs::read_to_string(&second.0).unwrap(), "second");
+}
+
+#[test]
+fn repeated_names_keep_separate_files_until_each_pair_is_dropped() {
+    let first = files("lifetime", "first", "edited");
+    let first_dir = first.0.parent().unwrap().to_owned();
+    let second = files("lifetime", "second", "edited");
+    let second_dir = second.0.parent().unwrap().to_owned();
+    assert_ne!(first_dir, second_dir);
+    assert_eq!(std::fs::read_to_string(&second.0).unwrap(), "second");
+    drop(second);
+    assert!(!second_dir.exists());
+    assert_eq!(std::fs::read_to_string(&first.0).unwrap(), "first");
+    drop(first);
+    assert!(!first_dir.exists());
+}
 
 fn run(args: &[&str]) -> (i32, String, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
@@ -53,8 +87,7 @@ fn hook_is_silent_once_a_turn_continued_or_outside_a_repository_and_fails_on_bad
     use std::process::Stdio;
     // Git's ceiling stops it looking above the temporary directory, which may be in a repository.
     let ceiling = std::env::temp_dir();
-    let outside = ceiling.join(format!("laconic-cli-outside-{}", std::process::id()));
-    std::fs::create_dir_all(&outside).unwrap();
+    let outside = folder("outside", &[]);
     // Debug quoting escapes the backslashes and quotation marks JSON escapes too.
     let event = format!(r#"{{"cwd":{:?}}}"#, outside.to_str().unwrap());
     for (input, code, out, err) in [
@@ -86,7 +119,6 @@ fn hook_is_silent_once_a_turn_continued_or_outside_a_repository_and_fails_on_bad
         assert_eq!(String::from_utf8(done.stdout).unwrap(), out, "{input}");
         assert_eq!(String::from_utf8(done.stderr).unwrap(), err, "{input}");
     }
-    let _ = std::fs::remove_dir_all(&outside);
 }
 
 /// `lsp` exits 0 after `shutdown` and `exit`, 1 for `exit` alone, and 2 on a broken header.
@@ -226,8 +258,8 @@ fn lint_with_options_but_no_file_and_preserve_of_a_missing_file_fail() {
     let (code, out, err) = run(&["lint", "--warn"]);
     assert_eq!((code, out.as_str()), (2, ""));
     assert!(err.starts_with("usage:\n"), "{err}");
-    let missing =
-        std::env::temp_dir().join(format!("laconic-cli-missing-{}.md", std::process::id()));
+    let dir = folder("missing", &[]);
+    let missing = dir.join("absent.md");
     let missing = missing.to_str().unwrap();
     let (code, out, err) = run(&["preserve", missing, missing]);
     assert_eq!((code, out.as_str()), (2, ""));
@@ -237,18 +269,14 @@ fn lint_with_options_but_no_file_and_preserve_of_a_missing_file_fail() {
 /// Without a `cwd`, `hook` checks the repository it runs in, and prints its block decision.
 #[test]
 fn hook_without_a_cwd_checks_its_own_directory_and_prints_the_decision() {
-    let dir = std::env::temp_dir().join(format!("laconic-cli-hook-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = folder("hook", &[("a.md", "The color is red.\n")]);
     let ok = Command::new("git")
-        .arg("-C")
-        .arg(&dir)
+        .current_dir(&dir)
         .args(["init", "-q"])
         .status()
         .unwrap()
         .success();
     assert!(ok);
-    std::fs::write(dir.join("a.md"), "The color is red.\n").unwrap();
     let (code, out, err) = run_in(&["hook"], r#"{"hook_event_name":"Stop"}"#, &dir, None);
     assert_eq!((code, err.as_str()), (0, ""));
     assert!(out.contains(r#""decision":"block""#), "{out}");
@@ -257,18 +285,24 @@ fn hook_without_a_cwd_checks_its_own_directory_and_prints_the_decision() {
     let (code, out, err) = run_in(&["hook"], r#"{"hook_event_name":"Stop"}"#, &dir, Some(""));
     assert_eq!((code, out.as_str()), (1, ""));
     assert!(err.starts_with("laconic-check hook: git: "), "{err}");
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
-/// A standard input that cannot be read, here a directory, fails `hook` and `mcp` with the
-/// system's message.
-#[cfg(unix)]
+/// Both commands report the system error if standard input cannot be read.
 #[test]
 fn hook_and_mcp_fail_when_standard_input_cannot_be_read() {
+    let dir = folder("stdin", &[]);
     for (command, prefix) in [("hook", "laconic-check hook: "), ("mcp", "mcp: ")] {
+        // Windows cannot open a directory as a file. Use a write-only handle there.
+        let mut input = if cfg!(windows) {
+            std::fs::File::create(dir.join("write-only"))
+        } else {
+            std::fs::File::open(&dir)
+        }
+        .unwrap();
+        let reason = std::io::Read::read(&mut input, &mut [0]).unwrap_err();
         let out = Command::new(env!("CARGO_BIN_EXE_laconic-check"))
             .arg(command)
-            .stdin(std::fs::File::open(std::env::temp_dir()).unwrap())
+            .stdin(input)
             .output()
             .unwrap();
         let err = String::from_utf8(out.stderr).unwrap();
@@ -276,8 +310,7 @@ fn hook_and_mcp_fail_when_standard_input_cannot_be_read() {
             out.status.code(),
             Some(if command == "hook" { 1 } else { 2 })
         );
-        assert!(err.starts_with(prefix), "{err}");
-        assert!(err.contains("directory"), "{err}");
+        assert_eq!(err, format!("{prefix}{reason}\n"));
     }
 }
 

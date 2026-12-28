@@ -389,3 +389,56 @@ fn a_long_paragraph_of_links_is_checked_about_as_fast_as_its_lines_apart() {
         joined.as_secs_f64() / apart.as_secs_f64()
     );
 }
+
+#[test]
+fn sentence_breaks_and_anchor_cache_handle_boundaries_and_reuse() {
+    let raw: Vec<char> =
+        "First 2.5x fast [1]. Second saves thousands of hours and thousands of hours! Third?"
+            .chars()
+            .collect();
+    let breaks = super::sentence_breaks(&raw);
+    assert_eq!(breaks, [19, 75]);
+    assert_eq!(super::sentence_span(&breaks, raw.len(), 0), (0, 20));
+    assert_eq!(super::sentence_span(&breaks, raw.len(), 1), (21, 76));
+    assert_eq!(super::sentence_span(&breaks, raw.len(), 2), (77, raw.len()));
+
+    // Direct boundary check at `col_idx == break` kills `<` -> `<=` in partition_point:
+    // sentence 0 is anchored by `[1]` (true), sentence 1 is unanchored (false).
+    let raw_str: String = raw.iter().collect();
+    let view = super::ParagraphView {
+        masked: &raw,
+        lower: super::lower_exact(&raw_str),
+        lower_chars: super::lower_exact(&raw_str).chars().collect(),
+        raw: &raw,
+        raw_lower: super::lower_exact(&raw_str).chars().collect(),
+        lined: &raw,
+        breaks,
+    };
+    let mut cache = super::AnchorCache::new(view.breaks.len() + 1);
+    assert!(cache.is_anchored(&view, 19, super::AnchorKind::Magnitude));
+    // Cached hit for sentence 0 (true) and sentence 1 (false).
+    assert!(cache.is_anchored(&view, 0, super::AnchorKind::Magnitude));
+    assert!(!cache.is_anchored(&view, 25, super::AnchorKind::Magnitude));
+    assert!(!cache.is_anchored(&view, 40, super::AnchorKind::Magnitude));
+    assert!(!cache.is_anchored(&view, raw.len(), super::AnchorKind::Magnitude));
+
+    // Repeated same-kind phrases inside one anchored sentence hit the true cache path.
+    assert!(
+        !rules_of("It saves thousands of hours and thousands of hours per year.")
+            .contains(&"unanchored-magnitude")
+    );
+    // Repeated unanchored phrases in one sentence keep exact columns and hit the false cache path.
+    let repeated: Vec<usize> = lint_all("It saves thousands of hours and thousands of hours.")
+        .into_iter()
+        .filter(|f| f.rule.house() == Some(RuleId::UnanchoredMagnitude))
+        .map(|f| f.column)
+        .collect();
+    assert_eq!(repeated, [10, 33]);
+    // Multi-byte UTF-8 before repeated bracket placeholders keeps incremental columns exact.
+    let placeholders: Vec<usize> = lint_all("Caf\u{e9} [insert a] and [insert b].")
+        .into_iter()
+        .filter(|f| f.rule.house() == Some(RuleId::AiPlaceholder))
+        .map(|f| f.column)
+        .collect();
+    assert_eq!(placeholders, [6, 21]);
+}

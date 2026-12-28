@@ -1079,8 +1079,7 @@ mod tests {
 
     #[test]
     fn currency_in_another_hunk_does_not_make_a_repeated_number_new() {
-        let gap =
-            "An entire unchanged paragraph separates these edits to the original document.\n";
+        let gap = "An entire unchanged paragraph separates these edits to the original document.\n";
         assert_matches_full_doc(
             &format!("5 pounds.\n{gap}"),
             &format!("£5 for 5 pounds.\n{gap}5 days.\n"),

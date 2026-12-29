@@ -9,8 +9,21 @@
 
 <div align="center">
 
-[![tests](https://github.com/yungSNAT/Laconic/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/tests.yml) [![Codecov](https://codecov.io/gh/yungSNAT/Laconic/graph/badge.svg)](https://codecov.io/gh/yungSNAT/Laconic) [![ミューテーションスコア（テキスト差分）](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FyungSNAT%2FLaconic%2Fmain%2F.github%2Fmutation-score%2Fbadge.json)](.github/mutation-score/report.md) [![SonarCloud](https://sonarcloud.io/api/project_badges/measure?project=EquityBot_Laconic&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=EquityBot_Laconic) [![Codacy code quality](https://app.codacy.com/project/badge/Grade/623f5ab312d4497c9e8161e547c95f44)](https://app.codacy.com/gh/yungSNAT/Laconic/dashboard) [![CodeQL](https://github.com/yungSNAT/Laconic/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/codeql.yml) [![OSV-Scanner](https://github.com/yungSNAT/Laconic/actions/workflows/osv-scanner.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/osv-scanner.yml) [![依存関係（laconic-check）](https://deps.rs/repo/github/yungSNAT/Laconic/status.svg?path=tools/laconic-check)](https://deps.rs/repo/github/yungSNAT/Laconic?path=tools/laconic-check) [![依存関係（laconic-tools）](https://deps.rs/repo/github/yungSNAT/Laconic/status.svg?path=tools/laconic-tools)](https://deps.rs/repo/github/yungSNAT/Laconic?path=tools/laconic-tools) [![OpenSSF Scorecard](https://raw.githubusercontent.com/ryanduguid/.github/badges/yungSNAT/Laconic.svg)](https://scorecard.dev/viewer/?uri=github.com/yungSNAT/Laconic) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16132/badge)](https://www.bestpractices.dev/projects/16132)<br>
-[![SLSA ビルド来歴](.github/assets/badges/slsa.svg)](https://github.com/yungSNAT/Laconic/attestations) [![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/yungSNAT/Laconic/releases/latest) [![release](https://img.shields.io/github/v/release/yungSNAT/Laconic?filter=laconic-check-v*&color=66023C&labelColor=000000&style=flat)](https://github.com/yungSNAT/Laconic/releases?q=laconic-check-v&expanded=true) [![licence: Apache-2.0](.github/assets/badges/licence.svg)](LICENSE)
+[![tests](https://github.com/yungSNAT/Laconic/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/tests.yml)
+[![Codecov](https://codecov.io/gh/yungSNAT/Laconic/graph/badge.svg)](https://codecov.io/gh/yungSNAT/Laconic)
+[![ミューテーションスコア（テキスト差分）](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FyungSNAT%2FLaconic%2Fmain%2F.github%2Fmutation-score%2Fbadge.json)](.github/mutation-score/report.md)
+[![SonarCloud](https://sonarcloud.io/api/project_badges/measure?project=EquityBot_Laconic&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=EquityBot_Laconic)
+[![Codacy code quality](https://app.codacy.com/project/badge/Grade/623f5ab312d4497c9e8161e547c95f44)](https://app.codacy.com/gh/yungSNAT/Laconic/dashboard)<br>
+[![SLSA ビルド来歴](.github/assets/badges/slsa.svg)](https://github.com/yungSNAT/Laconic/attestations)
+[![OpenSSF Scorecard](https://raw.githubusercontent.com/ryanduguid/.github/badges/yungSNAT/Laconic.svg)](https://scorecard.dev/viewer/?uri=github.com/yungSNAT/Laconic)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16132/badge)](https://www.bestpractices.dev/projects/16132)
+[![CodeQL](https://github.com/yungSNAT/Laconic/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/codeql.yml)
+[![OSV-Scanner](https://github.com/yungSNAT/Laconic/actions/workflows/osv-scanner.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/osv-scanner.yml)
+[![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/yungSNAT/Laconic/releases/latest)
+[![依存関係（laconic-check）](https://deps.rs/repo/github/yungSNAT/Laconic/status.svg?path=tools/laconic-check)](https://deps.rs/repo/github/yungSNAT/Laconic?path=tools/laconic-check)
+[![依存関係（laconic-tools）](https://deps.rs/repo/github/yungSNAT/Laconic/status.svg?path=tools/laconic-tools)](https://deps.rs/repo/github/yungSNAT/Laconic?path=tools/laconic-tools)<br>
+[![release](https://img.shields.io/github/v/release/yungSNAT/Laconic?filter=laconic-check-v*&color=66023C&labelColor=000000&style=flat)](https://github.com/yungSNAT/Laconic/releases?q=laconic-check-v&expanded=true)
+[![licence: Apache-2.0](.github/assets/badges/licence.svg)](LICENSE)
 
 [インストール](#install) · [使い方](#use) · [何が変わるか](#what-changes) · [評価](#evaluation) · [チェッカー](#checker) · [常時オン](#always-on) · [開発](#development) · [クレジット](#credits) · [ライセンス](#licence)
 
@@ -18,9 +31,13 @@
 
 </div>
 
-Laconic は、コーディングエージェントとチャットアシスタント向けの AI「ヒューマナイザー」（humanizer）であり、「no AI slop」（AI っぽい水増しをなくす）スキルです。モデルに答えを先に述べさせ、未確認の点を明示させ、答え終えたら止めさせます。また、読み手に必要な事実、手順、注意点をすべて残すよう指示します。すべてのオリジナルの文を Australian Government Style Manual に従って書き、スキルに記載された独自ルールで上書きするよう指示します。
+Laconic は、Claude Code、Codex、Antigravity、Hermes Agent などのコーディングエージェントとチャットアシスタント向けの、無料の AI「ヒューマナイザー」（humanizer）であり、「no AI slop」（AI っぽい水増しをなくす）スキルです。水増しのない率直な回答がほしい人のためのものです。モデルに答えを先に述べさせ、未確認の点を明示させ、答え終えたら止めさせます。また、読み手に必要な事実、手順、注意点をすべて残すよう指示します。すべてのオリジナルの文を Australian Government Style Manual に従って書き、スキルに記載された独自ルールで上書きするよう指示します。
 
-AI が書いた文章を人が書いたように直すには、エージェントにヒューマナイズを頼んでください。散文スキルは AI の文章パターンを取り除き、事実、数値、注意点をすべて残すように書かれており、演出された個性で水増しせず文章を短くします。この約束を検証する[事実保持ベンチマーク](evals/README.md#fact-survival-benchmark)はまだ結果が出ていません。
+- AI が書いた文章を人が書いたように直すには、エージェントにヒューマナイズを頼んでください。散文スキルは AI の文章パターンを取り除き、演出された個性で水増しせず文章を短くします。
+- 付属のチェッカーは、編集で抜け落ちた事実や変わった事実を指摘します。モデルを呼び出さず、実行時依存もありません。
+- プラグインまたはスキルとしてインストールでき、Apache ライセンスで提供されます。
+
+事実をすべて残すことはモデルへの指示であり、まだ測定された結果ではありません（「評価」の限界を参照してください）。
 
 <table>
 <tr>
@@ -29,6 +46,14 @@ AI が書いた文章を人が書いたように直すには、エージェン�
 </table>
 
 この数値は 2026 年 10 月 20 日に Laconic 独自の評価ハーネスで、生成モデル 1 つを使って得たものです。限界と再実行のコマンドは[評価](#evaluation)にあります。
+
+## Laconic が向いている場合
+
+Laconic は、すでに使っているエージェントから率直な答えと平易なオーストラリア英語を得たい場合に向いています。次の場合は別のものを選んでください。
+
+- アメリカ英語やほかの言語で書く場合。ルールとチェッカーはオーストラリアの用法に従い、なければイギリスの用法に従います
+- くだけた話し好きな調子がほしい場合。Laconic はそれを取り除きます
+- 編集で意味が保たれたことの証明が必要な場合。チェッカーで問題が出なくても意味は確認されていないため、人が読む必要があります
 
 <a id="install"></a>
 ## インストール
@@ -170,6 +195,8 @@ Laconic は単純な指示より加重で 0.56 上回ります。変更は審査
 
 </details>
 
+散文スキルは、事実、数値、注意点をすべて残すように書かれています。この約束を検証する[事実保持ベンチマーク](evals/README.md#fact-survival-benchmark)はまだ結果が出ていません。
+
 限界: 生成モデル 1 つによる構成あたり 18〜90 件の回答です。ケースは `evals/cases.jsonl`、ルーブリックは `evals/rubric.md` にあります。これらのケースはルールの文言の調整にも使ったため、スコアはホールドアウトのテストではありません。シリアルカンマが今も最も多いミスです。
 
 ケースカタログ自体はプルリクエストごとに検査されます。2026 年 12 月 6 日、`laconic-evals validate` は '56 evaluation cases are valid, 18 with regex checks.' と報告しました。各ケースのフィールドと、各正規表現チェックが良い回答例を受け入れ、悪い回答例を拒否することを確かめます。モデルは呼び出さないため、測るのはカタログであり、回答の質ではありません。リポジトリのルートから再実行するには次のようにします。
@@ -230,6 +257,24 @@ touch ~/.claude/.laconic-always
 ```
 
 セッションモードをオフにするにはファイルを削除します。どちらか一方を選んでください。セッションモードにはすでにコンパクトルールが含まれているため、両方を読み込むとセッションごとに約 240 語が重複します。その他のエージェントについては [INSTALL.md](INSTALL.md) を参照してください。
+
+## よくある質問
+
+### Claude Code や Codex が AI っぽい水増し文を書くのを止めるには？
+
+Laconic をインストールし、「使い方」に示すとおりセッションモードをオンにします。答えを先に述べ、未確認の点を明示し、前置きと締めの申し出を省くようモデルに指示します。
+
+### 事実を失わずに AI が書いた文章をヒューマナイズするには？
+
+散文スキルで文章をヒューマナイズするようエージェントに頼み、付属のチェッカーで原文と編集後の文章を比べます。抜け落ちたり変わったりした数値、引用、否定、日付、リンクを指摘します。見逃す変更も誤検出もあるため、編集後の文章も読んでください。
+
+### Laconic は、簡潔に答えるようモデルに指示するより優れていますか？
+
+はい。Laconic 独自の評価では、'Answer concisely.' より高いスコアで、ブロッキング指摘も少なくなりました。回答の作成と採点は同じモデルが行い、ケースはルールの作成にも使われたため、ホールドアウトテストではありません。
+
+### チェッカーは文章を AI モデルに送信しますか？
+
+いいえ。モデルを呼び出さない決定的なコマンドラインツールです。
 
 <a id="development"></a>
 ## 開発

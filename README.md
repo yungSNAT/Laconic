@@ -9,8 +9,21 @@
 
 <div align="center">
 
-[![tests](https://github.com/yungSNAT/Laconic/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/tests.yml) [![Codecov](https://codecov.io/gh/yungSNAT/Laconic/graph/badge.svg)](https://codecov.io/gh/yungSNAT/Laconic) [![Mutation score (text diffs)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FyungSNAT%2FLaconic%2Fmain%2F.github%2Fmutation-score%2Fbadge.json)](.github/mutation-score/report.md) [![SonarCloud](https://sonarcloud.io/api/project_badges/measure?project=EquityBot_Laconic&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=EquityBot_Laconic) [![Codacy code quality](https://app.codacy.com/project/badge/Grade/623f5ab312d4497c9e8161e547c95f44)](https://app.codacy.com/gh/yungSNAT/Laconic/dashboard) [![CodeQL](https://github.com/yungSNAT/Laconic/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/codeql.yml) [![OSV-Scanner](https://github.com/yungSNAT/Laconic/actions/workflows/osv-scanner.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/osv-scanner.yml) [![dependencies (laconic-check)](https://deps.rs/repo/github/yungSNAT/Laconic/status.svg?path=tools/laconic-check)](https://deps.rs/repo/github/yungSNAT/Laconic?path=tools/laconic-check) [![dependencies (laconic-tools)](https://deps.rs/repo/github/yungSNAT/Laconic/status.svg?path=tools/laconic-tools)](https://deps.rs/repo/github/yungSNAT/Laconic?path=tools/laconic-tools) [![OpenSSF Scorecard](https://raw.githubusercontent.com/ryanduguid/.github/badges/yungSNAT/Laconic.svg)](https://scorecard.dev/viewer/?uri=github.com/yungSNAT/Laconic) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16132/badge)](https://www.bestpractices.dev/projects/16132)<br>
-[![SLSA build provenance](.github/assets/badges/slsa.svg)](https://github.com/yungSNAT/Laconic/attestations) [![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/yungSNAT/Laconic/releases/latest) [![release](https://img.shields.io/github/v/release/yungSNAT/Laconic?filter=laconic-check-v*&color=66023C&labelColor=000000&style=flat)](https://github.com/yungSNAT/Laconic/releases?q=laconic-check-v&expanded=true) [![licence: Apache-2.0](.github/assets/badges/licence.svg)](LICENSE)
+[![tests](https://github.com/yungSNAT/Laconic/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/tests.yml)
+[![Codecov](https://codecov.io/gh/yungSNAT/Laconic/graph/badge.svg)](https://codecov.io/gh/yungSNAT/Laconic)
+[![Mutation score (text diffs)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FyungSNAT%2FLaconic%2Fmain%2F.github%2Fmutation-score%2Fbadge.json)](.github/mutation-score/report.md)
+[![SonarCloud](https://sonarcloud.io/api/project_badges/measure?project=EquityBot_Laconic&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=EquityBot_Laconic)
+[![Codacy code quality](https://app.codacy.com/project/badge/Grade/623f5ab312d4497c9e8161e547c95f44)](https://app.codacy.com/gh/yungSNAT/Laconic/dashboard)<br>
+[![SLSA build provenance](.github/assets/badges/slsa.svg)](https://github.com/yungSNAT/Laconic/attestations)
+[![OpenSSF Scorecard](https://raw.githubusercontent.com/ryanduguid/.github/badges/yungSNAT/Laconic.svg)](https://scorecard.dev/viewer/?uri=github.com/yungSNAT/Laconic)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16132/badge)](https://www.bestpractices.dev/projects/16132)
+[![CodeQL](https://github.com/yungSNAT/Laconic/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/codeql.yml)
+[![OSV-Scanner](https://github.com/yungSNAT/Laconic/actions/workflows/osv-scanner.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/osv-scanner.yml)
+[![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/yungSNAT/Laconic/releases/latest)
+[![dependencies (laconic-check)](https://deps.rs/repo/github/yungSNAT/Laconic/status.svg?path=tools/laconic-check)](https://deps.rs/repo/github/yungSNAT/Laconic?path=tools/laconic-check)
+[![dependencies (laconic-tools)](https://deps.rs/repo/github/yungSNAT/Laconic/status.svg?path=tools/laconic-tools)](https://deps.rs/repo/github/yungSNAT/Laconic?path=tools/laconic-tools)<br>
+[![release](https://img.shields.io/github/v/release/yungSNAT/Laconic?filter=laconic-check-v*&color=66023C&labelColor=000000&style=flat)](https://github.com/yungSNAT/Laconic/releases?q=laconic-check-v&expanded=true)
+[![licence: Apache-2.0](.github/assets/badges/licence.svg)](LICENSE)
 
 [Install](#install) · [Use](#use) · [What changes](#what-changes) · [Evaluation](#evaluation) · [Checker](#checker) · [Always on](#always-on) · [Development](#development) · [Credits](#credits) · [Licence](#licence)
 
@@ -18,9 +31,13 @@ English · [Español](README.es.md) · [한국어](README.ko.md) · [简体中�
 
 </div>
 
-Laconic is an AI 'humanizer' (humaniser) and 'no AI slop' skill for coding agents and chat assistants. It makes the model lead with the answer, mark what it has not verified and stop when the answer is complete, and tells it to keep every fact, step and caveat the reader needs. It instructs the model to write every original sentence to the Australian Government Style Manual, with the house overrides listed in the skill.
+Laconic is a free AI 'humanizer' (humaniser) and 'no AI slop' skill for Claude Code, Codex, Antigravity, Hermes Agent and other coding agents and chat assistants. It is for people who want direct replies without filler. It makes the model lead with the answer, mark what it has not verified and stop when the answer is complete, and tells it to keep every fact, step and caveat the reader needs. It instructs the model to write every original sentence to the Australian Government Style Manual, with the house overrides listed in the skill.
 
-To humanise AI-written text, ask the agent to humanise it. The prose skill removes AI writing patterns, is written to keep every fact, number and caveat, and leaves the text shorter, not padded with performed personality. The [fact-survival benchmark](evals/README.md#fact-survival-benchmark) that tests this promise has not reported yet.
+- To humanise AI-written text, ask the agent to humanise it. The prose skill removes AI writing patterns and leaves the text shorter, not padded with performed personality.
+- The bundled checker flags dropped or altered facts in an edit. It makes no model call and has no runtime dependencies.
+- It installs as a plugin or skill, under the Apache licence.
+
+Keeping every fact is an instruction to the model, not yet a measured result (see the limits under Evaluation).
 
 <table>
 <tr>
@@ -29,6 +46,14 @@ To humanise AI-written text, ask the agent to humanise it. The prose skill remov
 </table>
 
 It comes from Laconic's own harness on 20 October 2026, with one generating model. [Evaluation](#evaluation) gives the limits and the commands to rerun them.
+
+## When Laconic fits
+
+Laconic fits when you want direct answers and plain Australian English from an agent you already use. Choose something else when:
+
+- you write in American English or another language, because the rules and the checker follow Australian usage, falling back to British
+- you want a chatty tone, which Laconic takes out
+- you need proof that an edit kept its meaning. A clean checker result does not check meaning, so a person still has to read it.
 
 ## Install
 
@@ -163,6 +188,8 @@ Laconic beats the plain instruction by 0.56 weighted. The changes are neutral on
 
 </details>
 
+The prose skill is written to keep every fact, number and caveat. The [fact-survival benchmark](evals/README.md#fact-survival-benchmark) that tests this promise has not reported yet.
+
 Limits: 18 to 90 answers per setup from one generating model; the cases are in `evals/cases.jsonl` and the rubric in `evals/rubric.md`. These cases also guided the rule wording, so the scores are not a held-out test. Serial commas remain the most common slip.
 
 The case catalogue itself is checked on every pull request. On 6 December 2026, `laconic-evals validate` reported '56 evaluation cases are valid, 18 with regex checks.' It checks each case's fields, and that each regex check accepts its good example answers and rejects its bad ones; it calls no model, so it measures the catalogue, not answer quality. Rerun it from the repository root:
@@ -221,6 +248,24 @@ touch ~/.claude/.laconic-always
 ```
 
 Delete the file to turn session mode off. Choose one or the other: session mode already contains the compact rules, so loading both repeats about 240 words in every session. [INSTALL.md](INSTALL.md) covers the other agents.
+
+## Frequently asked questions
+
+### How do I stop Claude Code or Codex writing AI slop?
+
+Install Laconic and turn on session mode, as shown under Use. It tells the model to answer first, mark what it has not verified and leave out preamble and closing offers.
+
+### How do I humanise AI-written text without losing facts?
+
+Ask your agent to humanise the text with the prose skill, then compare the original and the edit with the bundled checker. It flags dropped or altered numbers, quotations, negations, dates and links. It misses some changes and raises some false alarms, so read the edit too.
+
+### Is Laconic better than telling the model to be concise?
+
+Yes, in Laconic's own evaluation, where it scored higher than 'Answer concisely.' and had fewer blocking findings. One model wrote and judged the answers, and the cases also guided the rules, so it is not a held-out test.
+
+### Does the checker send my text to an AI model?
+
+No, it is a deterministic command line tool that makes no model call.
 
 ## Development
 

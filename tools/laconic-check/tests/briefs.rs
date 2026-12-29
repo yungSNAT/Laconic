@@ -7,6 +7,8 @@
 //! `docs/brief-factcheck.md` shows it, so the published figures cannot drift from what the
 //! checker does.
 
+mod common;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
@@ -73,8 +75,7 @@ fn every_held_out_pair_gives_its_recorded_outcome_and_the_docs_show_its_table() 
 /// Runs every pair of one set, checks each outcome and gap note, and checks that the docs page
 /// shows the set's class table.
 fn check_set(name: &str, text: &str, count: usize) {
-    let dir = std::env::temp_dir().join(format!("laconic-check-{name}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = common::folder(name, &[]);
     let briefs = briefs(text);
     assert_eq!(briefs.len(), count);
     // Per class: briefs, then catches and unwanted flags for `preserve`, `preserve --strict` and `diff`.
@@ -83,16 +84,13 @@ fn check_set(name: &str, text: &str, count: usize) {
     for brief in &briefs {
         let (id, class) = (&brief["id"], brief["class"].as_str());
         assert!(CLASSES.contains(&class), "{id}: unknown class {class}");
+        let check =
+            |args: &[&str], edit: &str| outcome(args, &dir, &brief["original"], &brief[edit]);
         let got = [
-            outcome(&["preserve"], &dir, &brief["original"], &brief["meaning"]),
-            outcome(&["diff"], &dir, &brief["original"], &brief["meaning"]),
-            outcome(
-                &["preserve"],
-                &dir,
-                &brief["original"],
-                &brief["paraphrase"],
-            ),
-            outcome(&["diff"], &dir, &brief["original"], &brief["paraphrase"]),
+            check(&["preserve"], "meaning"),
+            check(&["diff"], "meaning"),
+            check(&["preserve"], "paraphrase"),
+            check(&["diff"], "paraphrase"),
         ];
         assert_eq!(got.join(" "), brief["expect"], "brief {id}");
         // A gap note explains exactly the outcomes short of ideal: a missed edit or a flagged
@@ -106,72 +104,44 @@ fn check_set(name: &str, text: &str, count: usize) {
         }
         let strict_row = strict_table.entry(class).or_default();
         strict_row[0] += 1;
-        strict_row[1] += usize::from(
-            outcome(
-                &["preserve", "--strict"],
-                &dir,
-                &brief["original"],
-                &brief["meaning"],
-            ) == "flag",
-        );
-        strict_row[2] += usize::from(
-            outcome(
-                &["preserve", "--strict"],
-                &dir,
-                &brief["original"],
-                &brief["paraphrase"],
-            ) == "flag",
-        );
+        for (count, edit) in strict_row[1..].iter_mut().zip(["meaning", "paraphrase"]) {
+            *count += usize::from(check(&["preserve", "--strict"], edit) == "flag");
+        }
     }
-    let mut total = [0; 5];
-    let mut lines = vec![
-        "| Class | Briefs | `preserve` catches | `diff` catches | `preserve` unwanted flags | `diff` unwanted flags |".to_string(),
-        "| --- | --- | --- | --- | --- | --- |".to_string(),
-    ];
-    for class in CLASSES {
-        let row = table[class];
-        total.iter_mut().zip(row).for_each(|(t, n)| *t += n);
-        lines.push(row_line(&(class[..1].to_uppercase() + &class[1..]), row));
-    }
-    lines.push(row_line("Total", total));
-    let mut strict_total = [0; 3];
-    let mut strict_lines = vec![
-        "| Class | Briefs | `preserve --strict` catches | `preserve --strict` unwanted flags |"
-            .to_string(),
-        "| --- | --- | --- | --- |".to_string(),
-    ];
-    for class in CLASSES {
-        let row = strict_table[class];
-        strict_total.iter_mut().zip(row).for_each(|(t, n)| *t += n);
-        strict_lines.push(strict_row_line(
-            &(class[..1].to_uppercase() + &class[1..]),
-            row,
-        ));
-    }
-    strict_lines.push(strict_row_line("Total", strict_total));
     let docs = std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/brief-factcheck.md"),
     )
     .unwrap()
     .replace("\r\n", "\n");
+    check_table(
+        &docs,
+        "| Class | Briefs | `preserve` catches | `diff` catches | `preserve` unwanted flags | `diff` unwanted flags |",
+        table,
+    );
+    check_table(
+        &docs,
+        "| Class | Briefs | `preserve --strict` catches | `preserve --strict` unwanted flags |",
+        strict_table,
+    );
+}
+
+fn check_table<const N: usize>(docs: &str, header: &str, rows: BTreeMap<&str, [usize; N]>) {
+    let mut total = [0; N];
+    let mut lines = vec![header.to_owned(), format!("|{}", " --- |".repeat(N + 1))];
+    for class in CLASSES {
+        let row = rows[class];
+        total.iter_mut().zip(row).for_each(|(t, n)| *t += n);
+        lines.push(row_line(&(class[..1].to_uppercase() + &class[1..]), &row));
+    }
+    lines.push(row_line("Total", &total));
     let table = lines.join("\n");
     assert!(
         docs.contains(&table),
         "docs table differs; expected:\n{table}"
     );
-    let strict_doc = strict_lines.join("\n");
-    assert!(
-        docs.contains(&strict_doc),
-        "docs strict table differs; expected:\n{strict_doc}"
-    );
 }
 
-fn row_line(name: &str, row: [usize; 5]) -> String {
-    let cells: Vec<String> = row.iter().map(usize::to_string).collect();
-    format!("| {name} | {} |", cells.join(" | "))
-}
-
-fn strict_row_line(name: &str, row: [usize; 3]) -> String {
+fn row_line(name: &str, row: &[usize]) -> String {
     let cells: Vec<String> = row.iter().map(usize::to_string).collect();
     format!("| {name} | {} |", cells.join(" | "))
 }

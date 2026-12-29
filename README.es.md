@@ -9,8 +9,21 @@
 
 <div align="center">
 
-[![tests](https://github.com/yungSNAT/Laconic/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/tests.yml) [![Codecov](https://codecov.io/gh/yungSNAT/Laconic/graph/badge.svg)](https://codecov.io/gh/yungSNAT/Laconic) [![Puntuación de mutación (diferencias de texto)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FyungSNAT%2FLaconic%2Fmain%2F.github%2Fmutation-score%2Fbadge.json)](.github/mutation-score/report.md) [![SonarCloud](https://sonarcloud.io/api/project_badges/measure?project=EquityBot_Laconic&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=EquityBot_Laconic) [![Codacy code quality](https://app.codacy.com/project/badge/Grade/623f5ab312d4497c9e8161e547c95f44)](https://app.codacy.com/gh/yungSNAT/Laconic/dashboard) [![CodeQL](https://github.com/yungSNAT/Laconic/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/codeql.yml) [![OSV-Scanner](https://github.com/yungSNAT/Laconic/actions/workflows/osv-scanner.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/osv-scanner.yml) [![dependencias (laconic-check)](https://deps.rs/repo/github/yungSNAT/Laconic/status.svg?path=tools/laconic-check)](https://deps.rs/repo/github/yungSNAT/Laconic?path=tools/laconic-check) [![dependencias (laconic-tools)](https://deps.rs/repo/github/yungSNAT/Laconic/status.svg?path=tools/laconic-tools)](https://deps.rs/repo/github/yungSNAT/Laconic?path=tools/laconic-tools) [![OpenSSF Scorecard](https://raw.githubusercontent.com/ryanduguid/.github/badges/yungSNAT/Laconic.svg)](https://scorecard.dev/viewer/?uri=github.com/yungSNAT/Laconic) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16132/badge)](https://www.bestpractices.dev/projects/16132)<br>
-[![Procedencia de compilación SLSA](.github/assets/badges/slsa.svg)](https://github.com/yungSNAT/Laconic/attestations) [![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/yungSNAT/Laconic/releases/latest) [![release](https://img.shields.io/github/v/release/yungSNAT/Laconic?filter=laconic-check-v*&color=66023C&labelColor=000000&style=flat)](https://github.com/yungSNAT/Laconic/releases?q=laconic-check-v&expanded=true) [![licence: Apache-2.0](.github/assets/badges/licence.svg)](LICENSE)
+[![tests](https://github.com/yungSNAT/Laconic/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/tests.yml)
+[![Codecov](https://codecov.io/gh/yungSNAT/Laconic/graph/badge.svg)](https://codecov.io/gh/yungSNAT/Laconic)
+[![Puntuación de mutación (diferencias de texto)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FyungSNAT%2FLaconic%2Fmain%2F.github%2Fmutation-score%2Fbadge.json)](.github/mutation-score/report.md)
+[![SonarCloud](https://sonarcloud.io/api/project_badges/measure?project=EquityBot_Laconic&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=EquityBot_Laconic)
+[![Codacy code quality](https://app.codacy.com/project/badge/Grade/623f5ab312d4497c9e8161e547c95f44)](https://app.codacy.com/gh/yungSNAT/Laconic/dashboard)<br>
+[![Procedencia de compilación SLSA](.github/assets/badges/slsa.svg)](https://github.com/yungSNAT/Laconic/attestations)
+[![OpenSSF Scorecard](https://raw.githubusercontent.com/ryanduguid/.github/badges/yungSNAT/Laconic.svg)](https://scorecard.dev/viewer/?uri=github.com/yungSNAT/Laconic)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16132/badge)](https://www.bestpractices.dev/projects/16132)
+[![CodeQL](https://github.com/yungSNAT/Laconic/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/codeql.yml)
+[![OSV-Scanner](https://github.com/yungSNAT/Laconic/actions/workflows/osv-scanner.yml/badge.svg?branch=main)](https://github.com/yungSNAT/Laconic/actions/workflows/osv-scanner.yml)
+[![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/yungSNAT/Laconic/releases/latest)
+[![dependencias (laconic-check)](https://deps.rs/repo/github/yungSNAT/Laconic/status.svg?path=tools/laconic-check)](https://deps.rs/repo/github/yungSNAT/Laconic?path=tools/laconic-check)
+[![dependencias (laconic-tools)](https://deps.rs/repo/github/yungSNAT/Laconic/status.svg?path=tools/laconic-tools)](https://deps.rs/repo/github/yungSNAT/Laconic?path=tools/laconic-tools)<br>
+[![release](https://img.shields.io/github/v/release/yungSNAT/Laconic?filter=laconic-check-v*&color=66023C&labelColor=000000&style=flat)](https://github.com/yungSNAT/Laconic/releases?q=laconic-check-v&expanded=true)
+[![licence: Apache-2.0](.github/assets/badges/licence.svg)](LICENSE)
 
 [Instalación](#install) · [Uso](#use) · [Qué cambia](#what-changes) · [Evaluación](#evaluation) · [Comprobador](#checker) · [Siempre activo](#always-on) · [Desarrollo](#development) · [Créditos](#credits) · [Licencia](#licence)
 
@@ -18,9 +31,13 @@
 
 </div>
 
-Laconic es un 'humanizador' de IA y una skill 'sin relleno de IA' (no AI slop) para agentes de programación y asistentes de chat. Hace que el modelo dé primero la respuesta, marque lo que no ha verificado y se detenga cuando la respuesta está completa, y le indica que conserve cada hecho, paso y salvedad que el lector necesita. Le indica que escriba cada frase original según el Australian Government Style Manual, con las excepciones de la casa que enumera la skill.
+Laconic es un 'humanizador' de IA y una skill 'sin relleno de IA' (no AI slop), gratuita, para Claude Code, Codex, Antigravity, Hermes Agent y otros agentes de programación y asistentes de chat. Es para quienes quieren respuestas directas y sin relleno. Hace que el modelo dé primero la respuesta, marque lo que no ha verificado y se detenga cuando la respuesta está completa, y le indica que conserve cada hecho, paso y salvedad que el lector necesita. Le indica que escriba cada frase original según el Australian Government Style Manual, con las excepciones de la casa que enumera la skill.
 
-Para humanizar un texto escrito por IA, pide al agente que lo humanice. La skill de prosa elimina los patrones de escritura de IA, está escrita para conservar cada hecho, número y salvedad, y deja el texto más corto, sin rellenarlo con una personalidad impostada. El [benchmark de supervivencia de hechos](evals/README.md#fact-survival-benchmark) que pone a prueba esta promesa aún no tiene resultados.
+- Para humanizar un texto escrito por IA, pide al agente que lo humanice. La skill de prosa elimina los patrones de escritura de IA y deja el texto más corto, sin rellenarlo con una personalidad impostada.
+- El comprobador incluido señala los hechos omitidos o alterados en una edición. No llama a ningún modelo y no tiene dependencias de ejecución.
+- Se instala como plugin o skill, con licencia Apache.
+
+Conservar cada hecho es una instrucción para el modelo, todavía no un resultado medido (consulta los límites en Evaluación).
 
 <table>
 <tr>
@@ -29,6 +46,14 @@ Para humanizar un texto escrito por IA, pide al agente que lo humanice. La skill
 </table>
 
 La cifra viene del propio arnés de Laconic el 20 de octubre de 2026, con un único modelo generador. [Evaluación](#evaluation) da los límites y los comandos para repetirla.
+
+## Cuándo conviene Laconic
+
+Laconic conviene cuando quieres respuestas directas e inglés australiano sencillo de un agente que ya usas. Elige otra cosa cuando:
+
+- escribes en inglés estadounidense o en otro idioma, porque las reglas y el comprobador siguen el uso australiano y, en su defecto, el británico
+- quieres un tono conversador, que Laconic elimina
+- necesitas una prueba de que una edición conservó su significado. Un resultado limpio del comprobador no verifica el significado, así que una persona todavía tiene que leerla.
 
 <a id="install"></a>
 ## Instalación
@@ -170,6 +195,8 @@ Laconic supera a la instrucción simple por 0.56 ponderado. Los cambios son neut
 
 </details>
 
+La skill de prosa está escrita para conservar cada hecho, número y salvedad. El [benchmark de supervivencia de hechos](evals/README.md#fact-survival-benchmark) que pone a prueba esta promesa aún no tiene resultados.
+
 Límites: de 18 a 90 respuestas por configuración de un único modelo generador; los casos están en `evals/cases.jsonl` y la rúbrica en `evals/rubric.md`. Estos casos también orientaron la redacción de las reglas, así que las puntuaciones no son una prueba con datos reservados. Las comas seriales siguen siendo el desliz más común.
 
 El propio catálogo de casos se comprueba en cada pull request. El 6 de diciembre de 2026, `laconic-evals validate` informó '56 evaluation cases are valid, 18 with regex checks.' Comprueba los campos de cada caso y que cada comprobación regex acepte sus respuestas de ejemplo buenas y rechace las malas; no llama a ningún modelo, así que mide el catálogo, no la calidad de las respuestas. Para repetirlo desde la raíz del repositorio:
@@ -230,6 +257,24 @@ touch ~/.claude/.laconic-always
 ```
 
 Borra el archivo para desactivar el modo sesión. Elige uno u otro: el modo sesión ya contiene las reglas compactas, así que cargar ambos repite unas 240 palabras en cada sesión. [INSTALL.md](INSTALL.md) cubre los demás agentes.
+
+## Preguntas frecuentes
+
+### ¿Cómo evito que Claude Code o Codex escriban relleno de IA?
+
+Instala Laconic y activa el modo sesión, como se muestra en Uso. Le indica al modelo que responda primero, marque lo que no ha verificado y omita los preámbulos y las ofertas de cierre.
+
+### ¿Cómo humanizo un texto escrito por IA sin perder hechos?
+
+Pide a tu agente que humanice el texto con la skill de prosa y luego compara el original y la edición con el comprobador incluido. Señala números, citas, negaciones, fechas y enlaces omitidos o alterados. Pasa por alto algunos cambios y da algunas falsas alarmas, así que lee también la edición.
+
+### ¿Es Laconic mejor que pedirle al modelo que sea conciso?
+
+Sí, en la propia evaluación de Laconic, donde obtuvo una puntuación más alta que 'Answer concisely.' y tuvo menos hallazgos bloqueantes. Un solo modelo escribió y juzgó las respuestas, y los casos también guiaron las reglas, así que no es una prueba con datos reservados.
+
+### ¿El comprobador envía mi texto a un modelo de IA?
+
+No, es una herramienta determinista de línea de comandos que no llama a ningún modelo.
 
 <a id="development"></a>
 ## Desarrollo

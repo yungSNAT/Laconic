@@ -24,6 +24,7 @@ fn scan_segment(raw: &[char], start: usize, limit: usize, findings: &mut Vec<Fin
         let boundary = i == 0 || !raw[i - 1].is_alphanumeric();
         if boundary {
             if let Some(next) = scan_isbn(raw, i, limit, findings) {
+                debug_assert!(next > i);
                 i = next;
                 continue;
             }

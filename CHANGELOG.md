@@ -2,7 +2,7 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's declare plugin 0.6.3, so a build from `main` carries that version plus any Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1`, `laconic-check-v0.15.0`, `laconic-check-v0.15.1` and `laconic-check-v0.15.2` are tagged. No plugin version has a tag or release.
+The manifests other than Claude Code's declare plugin 0.6.3, so a build from `main` carries that version plus any Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1`, `laconic-check-v0.15.0`, `laconic-check-v0.15.1` and `laconic-check-v0.15.2` are tagged. This change prepares `laconic-check-v0.15.3` for tagging after merge. No plugin version has a tag or release.
 
 ## [Unreleased]
 
@@ -12,12 +12,16 @@ The manifests other than Claude Code's declare plugin 0.6.3, so a build from `ma
 - The directory edition gathers source links in the listing and shares one Apache licence across both skills. The build rejects web addresses outside the allowed locations.
 - The directory build checks tool permissions regardless of the case of the key and reads the whole list across blank lines and comments.
 
+## [laconic-check 0.15.3] - 2026-12-30
+
 ### `laconic-check`: changed
 
-- `preserve` indexes sentences when matching edits and checking for reversals. The linter also narrows the project phrases it checks at each position.
+- `preserve` indexes sentences when matching edits and checking for reversals. The linter also narrows the project phrases it checks at each position (#360).
 - `preserve` and `diff` reuse the numbers, code spans and phrases they find in each document. For small edits, `diff` can check nearby lines instead of reading the whole document again (#349).
-- The crate includes its licence and third-party notices. Its manifest allows publication only on crates.io.
-- `lint` reuses sentence boundaries and column counts and buffers its output. The build now expands the Australian English dictionary once for all runs.
+- The crate includes its licence and third-party notices. Its manifest allows publication only on crates.io (#382).
+- `lint` reuses sentence boundaries and column counts and buffers its output. The build now expands the Australian English dictionary once for all runs (#352).
+- `lint` matches ISBN separators inline with no change in behaviour (#387).
+- The composite Action defaults to 0.15.3.
 
 ## [plugin 0.6.3] - 2026-12-27
 

@@ -1755,6 +1755,12 @@ mod tests {
             assert!(without_list_markers(&list).1);
             assert_eq!(numbers(&list, &HashSet::new()), ["5%"]);
         }
+        assert_eq!(
+            without_list_markers("100. Item"),
+            ("100. Item".into(), false)
+        );
+        assert_eq!(without_list_markers("99. Item"), ("Item".into(), true));
+        assert_eq!(strip_urls("hello world"), "hello world");
     }
 
     #[test]

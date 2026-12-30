@@ -2,9 +2,16 @@
 
 This file follows the shape of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and is built from `git log`. The plugin and `laconic-check` are versioned separately. Dates are commit dates. Numbers in brackets are pull requests.
 
-The manifests other than Claude Code's declare plugin 0.6.3, so a build from `main` carries that version plus any Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1`, `laconic-check-v0.15.0`, `laconic-check-v0.15.1` and `laconic-check-v0.15.2` are tagged. This change prepares `laconic-check-v0.15.3` for tagging after merge. No plugin version has a tag or release.
+The manifests other than Claude Code's declare plugin 0.6.4, so a build from `main` carries that version plus any Unreleased changes. `laconic-check-v0.1.0`, `laconic-check-v0.2.0`, `laconic-check-v0.3.0`, `laconic-check-v0.4.0`, `laconic-check-v0.5.0`, `laconic-check-v0.6.0`, `laconic-check-v0.6.1`, `laconic-check-v0.7.0`, `laconic-check-v0.8.0`, `laconic-check-v0.9.0`, `laconic-check-v0.10.0`, `laconic-check-v0.11.0`, `laconic-check-v0.12.0`, `laconic-check-v0.12.1`, `laconic-check-v0.13.0`, `laconic-check-v0.14.0`, `laconic-check-v0.14.1`, `laconic-check-v0.15.0`, `laconic-check-v0.15.1` and `laconic-check-v0.15.2` are tagged. This change prepares `laconic-check-v0.15.3` for tagging after merge. No plugin version has a tag or release.
 
 ## [Unreleased]
+
+## [plugin 0.6.4] - 2026-12-30
+
+### Plugin: changed
+
+- The prose skill checks for invented reader reactions and objections. It distinguishes product claims from examples and keeps the context of customer quotations.
+- The code comment guidance identifies narration and vague TODOs whilst preserving constraints, warnings, directives and public documentation.
 
 ### Plugin: fixed
 

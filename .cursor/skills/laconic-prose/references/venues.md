@@ -31,6 +31,17 @@ For briefs, setup or contributor guides, READMEs, `CONTRIBUTING.md`, `SECURITY.m
 - Give the cause the facts support and the fix, in the order the user acts.
 - No restated question, no closing summary, no offer of more help.
 
+## Product copy
+
+- Say who can do what and under which conditions. Check each promise against the evidence for that particular action. A preview does not establish that a report can be sent.
+- Distinguish a customer's words from an endorsement and a trial result from a typical outcome. Keep the speaker, scope and date attached. Never turn a paraphrase into a quotation or sample figures into results. Flag missing support in an edit or audit. Use labelled examples when the brief calls for them.
+
+## Code comments
+
+- Read the surrounding code. Explain a constraint, a surprising choice or what would break if it changed. Drop narration, repeated signatures and change history that explains no current behaviour. Keep enough detail to make a workaround safe to maintain.
+- A vague TODO needs a known task or an open question. Flag a missing detail instead of inventing a reason, issue number or deadline.
+- Preserve directives, licences, public documentation, doctests and warnings. A comment edit leaves executable code and unrelated comments alone. Report a mismatch between the code and the comment if the intended behaviour is unclear.
+
 ## Social post
 
 - First line: the news, result or point itself, with its figure or date. No one-line hook that withholds it ('I almost quit.').

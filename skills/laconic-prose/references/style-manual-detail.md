@@ -1,6 +1,6 @@
 # Australian Government Style Manual: editing rules
 
-Restated in Laconic's own words from the seventh edition of the Australian Government Style Manual at https://www.stylemanual.gov.au/ (copyright Commonwealth of Australia), as it stood on 13 September 2026. The manual is not published under an open licence, and Laconic includes no copy of it. When this page does not cover a rule, say so and leave the choice to the user.
+Restated in Laconic's own words from the seventh edition of the Australian Government Style Manual (copyright Commonwealth of Australia), as it stood on 13 September 2026. The manual is not published under an open licence, and Laconic includes no copy of it. When this page does not cover a rule, say so and leave the choice to the user.
 
 For citing Australian legislation, cases, ATO rulings and explanatory memoranda, read [aglc4-citation.md](aglc4-citation.md) instead. AGLC governs inside a citation; this page governs the prose around it.
 
@@ -140,7 +140,7 @@ Numbered lists are for order that matters. Avoid in-line numbered lists ('the fa
 - Front-load keywords and link only the keywords.
 - Put links at the end of sentences so the reader finishes the sentence first.
 - Linking to a file: give the document title (not the file name), the file type and the size, for example '*Australia in brief* [PDF 13 MB]'. Prefer linking to the landing page over the file.
-- Deep-link to the page the user needs, not the homepage. Link to a source rather than duplicating it.
+- Link directly to the page the user needs. Link to a source rather than duplicating it.
 - Use the email address itself as link text, not the person's name.
 - Open links in the same tab by default. No exit modals.
 

@@ -2,7 +2,7 @@
 
 Read this for PR and issue replies, code review comments, discussion responses, changelogs, GitHub Releases and version announcements. The core rules in [SKILL.md](../SKILL.md) still govern meaning, voice and Australian English. A repository's own PR template or contribution rules win over any rule here.
 
-Adapted from the dev-replies and release-notes references in [Sepia](https://github.com/Nanako0129/sepia) (MIT, copyright 2026 Nanako Tsai).
+Adapted from the dev-replies and release-notes references in Sepia (MIT, copyright 2026 Nanako Tsai).
 
 ## Replies and review comments
 
@@ -30,7 +30,7 @@ Rules:
 
 ## Release notes and changelogs
 
-The reader is deciding whether to take the new version and what will break. Conventional structure, such as Keep a Changelog categories or the repository's own headings, is expected and is not a defect.
+The reader is deciding whether to take the new version and what will break. Conventional structure, such as standard release categories or the repository's own headings, is expected and is not a defect.
 
 | Pattern | Repair |
 | --- | --- |

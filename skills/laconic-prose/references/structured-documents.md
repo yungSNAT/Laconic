@@ -1,6 +1,6 @@
 # Structured documents
 
-Read this when drafting or revising a brief, setup or contributor guide, README, `CONTRIBUTING.md`, `SECURITY.md` or status document. Apply the fidelity, voice and Australian English rules in [SKILL.md](../SKILL.md) first, then the document rules below. A short email or message written from notes stays on the standard workflow even if the user calls it a brief.
+Read this when drafting or revising a brief, setup or contributor guide, project overview, `CONTRIBUTING.md`, `SECURITY.md` or status document. Apply the fidelity, voice and Australian English rules in [SKILL.md](../SKILL.md) first, then the document rules below. A short email or message written from notes stays on the standard workflow even if the user calls it a brief.
 
 ## Source authority and evidence
 
@@ -56,7 +56,7 @@ Optimise for a first successful run. Open on the outcome or verified environment
 
 Use a neutral project voice unless the source establishes a personal author.
 
-- **README:** open with what the project does and who it is for, in literal words. State current status and main limits, verified prerequisites and first working commands, normal use versus development and testing, material privacy or security facts, and links to `CONTRIBUTING.md`, `SECURITY.md` and `LICENSE` rather than duplicating them. Do not invent target users, clone URLs, badges, screenshots, output examples, coverage figures or contribution policies from repository layout.
+- **Project overview:** open with what the project does and who it is for, in literal words. State current status and main limits, verified prerequisites and first working commands, normal use versus development and testing, material privacy or security facts, and links to `CONTRIBUTING.md`, `SECURITY.md` and the licence terms rather than duplicating them. Do not invent target users, clone URLs, badges, screenshots, output examples, coverage figures or contribution policies from repository layout.
 - **CONTRIBUTING:** document verified setup, canonical edit locations, available checks and established review expectations. Separate available commands from mandatory workflow gates; proximity to pull-request notes does not make a check mandatory.
 - **SECURITY:** state supported versions, private reporting routes, confidentiality commitments and disclosure timelines only when the project supplies them. Never invent monitored addresses or response times.
 - **Status and roadmap:** separate current behaviour from planned work. An open issue is not a commitment, a possibility is not a roadmap item and an estimate is not a release date.

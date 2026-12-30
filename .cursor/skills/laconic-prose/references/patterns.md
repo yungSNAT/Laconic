@@ -98,6 +98,10 @@ Business jargon stands in for a plain verb: navigate (a problem), unpack, lean i
 
 **Contradicted status.** A closing 'Ready for review', 'Done' or 'All checks pass' when the content shows a gap. Replace it with the true status ('Not ready for review: checks not run are not listed'). Keep a status the evidence supports.
 
+**Assumptions about the reader.** 'We all dread the month-end close. You're probably wondering how to speed it up.' Start with the supported action or result. Keep a reader's actual question, a writer's account of their own experience and conditions that affect the next step ('If you close the books monthly, select March').
+
+**Invented objections.** 'Most people think a refund cancels the invoice.' If no one raised that belief, explain what a refund does using the supplied facts. Keep a correction when the reader asked about it or the source documents the misunderstanding.
+
 **False ranges.** 'Whether you're a sole trader or a large organisation', 'from startups to enterprises'. Name who it is for, or cut the phrase. Keep a range that states real limits ('for files from 1 KB to 2 GB').
 
 **Gutted drafts.** After cutting slop, a piece can be left with no point, a dangling pointer ('Details below.', 'See how it works 👇') or no answer. Rebuild it from the facts the draft supplies, remove any pointer whose target is not supplied and list the facts the piece needs before it can go out. Never pad it back with new claims.

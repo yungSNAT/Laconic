@@ -1461,6 +1461,7 @@ fn scan_body(
             && columns < item + 4
             && is_setext_underline(trimmed);
         let single_line = trimmed.starts_with('#')
+            || is_atx_heading(opener)
             || trimmed.starts_with('|')
             || (trimmed.starts_with('<') && !awaits_target)
             || is_break_line(trimmed)
@@ -1508,6 +1509,7 @@ fn scan_body(
             // list already open. Indented code defines nothing.
             let in_html = html_end.is_some() || html_to_blank;
             paragraph.can_define = !code_line && (fresh || (list_item && !in_html && opens));
+            paragraph.heading = is_atx_heading(opener);
             paragraph.in_alert = alert;
             paragraph.continues_break = after_hard_break;
             after_hard_break = false;
@@ -2111,7 +2113,7 @@ struct Paragraph {
     lines: Vec<(usize, Vec<char>)>,
     /// Whether a link reference definition may open the first line.
     can_define: bool,
-    /// Whether a setext underline closed this paragraph as a heading.
+    /// Whether this paragraph is an ATX or setext heading.
     heading: bool,
     /// Whether this paragraph opened inside a GitHub alert.
     in_alert: bool,
@@ -2969,11 +2971,83 @@ fn phrase_positions(text: &str, phrase: &str) -> impl Iterator<Item = (usize, us
     })
 }
 
+/// Short articles, conjunctions and prepositions kept lower-case in title-case headings.
+const TITLE_MINOR_WORDS: &[&str] = &[
+    "a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into", "nor", "of", "on",
+    "or", "the", "to", "with",
+];
+
+/// True when a leading token before 'Delve' is a Markdown or list-item marker rather than a prose
+/// word (for example `#`, `-`, `[x]`, `1)`, `(1)`, `a)`, `(a)`, `iv)` or `**a.**`).
+fn is_lead_marker(token: &[char]) -> bool {
+    !token.iter().any(|c| c.is_alphabetic())
+        || matches!(token, ['[', 'x' | 'X', ']'])
+        || matches!(
+            token.iter().rev().find(|c| !matches!(c, '*' | '_')),
+            Some(')' | '.')
+        )
+}
+
+/// True when the alphabetic word in `token` is a short function word kept lower-case in title case.
+fn is_title_minor_word(token: &[char]) -> bool {
+    let letters = token
+        .iter()
+        .copied()
+        .skip_while(|c| !c.is_alphabetic())
+        .take_while(|c| c.is_alphabetic());
+    TITLE_MINOR_WORDS
+        .iter()
+        .any(|minor| letters.clone().eq(minor.chars()))
+}
+
+/// True when 'Delve' at `rel_col` in `sentence` is capitalised as a proper name (such as the
+/// Go debugger) rather than a sentence opening, list item or title-case heading.
+fn is_delve_name(sentence: &[char], rel_col: usize, heading: bool) -> bool {
+    if sentence.get(rel_col..rel_col + 5) != Some(&['D', 'e', 'l', 'v', 'e']) {
+        return false;
+    }
+    let prefix = &sentence[..rel_col];
+    let before = &prefix[..prefix.iter().rposition(|c| c.is_whitespace()).unwrap_or(0)];
+    let mut prev = before
+        .split(|c| c.is_whitespace())
+        .skip_while(|w| is_lead_marker(w));
+    if prev.next().is_none()
+        || prefix
+            .iter()
+            .rev()
+            .find(|c| !(c.is_whitespace() || matches!(c, '*' | '_')))
+            == Some(&':')
+    {
+        return false;
+    }
+    let tail = &sentence[rel_col..];
+    let after = tail
+        .iter()
+        .position(|c| c.is_whitespace())
+        .map_or(&[][..], |i| &tail[i..]);
+    let (mut has_upper, mut has_lower, mut has_lower_content) = (false, false, false);
+    let other_tokens = prev.chain(after.split(|c| c.is_whitespace()));
+    for token in other_tokens {
+        if let Some(first) = token.iter().copied().find(|c| c.is_alphabetic()) {
+            if first.is_uppercase() {
+                has_upper = true;
+            } else {
+                has_lower = true;
+                if !is_title_minor_word(token) {
+                    has_lower_content = true;
+                }
+            }
+        }
+    }
+    !has_upper || has_lower_content || (!heading && has_lower)
+}
+
 fn check_ai_vocabulary(
     masked: &[char],
     plain: &str,
     ends: &[(usize, usize)],
     line: usize,
+    heading: bool,
     findings: &mut Vec<Finding>,
 ) {
     for &(phrase, next, literal) in AI_VOCABULARY {
@@ -3001,7 +3075,10 @@ fn check_ai_vocabulary(
             };
             let idx = sentence_at(ends, column, &mut sent_idx);
             let (start_char, start_byte) = idx.checked_sub(1).map_or((0, 0), |i| ends[i]);
-            let end_byte = ends.get(idx).map_or(plain.len(), |&(_, b)| b);
+            let (end_char, end_byte) = ends
+                .get(idx)
+                .copied()
+                .unwrap_or((masked.len(), plain.len()));
             if idx != cached_sent {
                 cached_sent = idx;
                 cached_literal = None;
@@ -3011,12 +3088,9 @@ fn check_ai_vocabulary(
                     let sentence = &plain[start_byte..end_byte];
                     literal.iter().any(|word| has_word(sentence, word))
                 });
-            // 'Delve' capitalised after a sentence's first word is a name, such as a debugger's.
-            let name = phrase.starts_with("delv")
-                && masked[column].is_uppercase()
-                && masked[start_char..column]
-                    .iter()
-                    .any(|c| c.is_alphanumeric());
+            // 'Delve' capitalised as a mid-sentence proper name (such as the Go debugger) passes.
+            let name = phrase == "delve"
+                && is_delve_name(&masked[start_char..end_char], column - start_char, heading);
             if !is_literal && !name {
                 findings.push(Finding {
                     line,
@@ -3103,7 +3177,7 @@ fn check_line(masked: &[char], line: usize, heading: bool, findings: &mut Vec<Fi
             }
         }
     }
-    check_ai_vocabulary(masked, &plain, &ends, line, findings);
+    check_ai_vocabulary(masked, &plain, &ends, line, heading, findings);
     for (hyphenated, house, suffixes) in HYPHENATED_FORMS {
         for (at, column) in phrase_positions(&plain, hyphenated) {
             if plain[..at].ends_with(|c: char| c.is_alphanumeric() || c == '-') {
@@ -3502,7 +3576,7 @@ fn check_structure(masked: &[char], plain: &str, line: usize, findings: &mut Vec
         let stop = sentence_end(&chars, start);
         let sentence: String = chars[start..stop].iter().collect();
         let lead = sentence.len() - sentence.trim_start_matches([' ', '-', '*', '#']).len();
-        if let Some((at, message)) = staged_contrast(&sentence, lead) {
+        if let Some((at, message)) = staged_contrast(&sentence, &masked[start..stop], lead) {
             findings.push(Finding {
                 line,
                 column: start + sentence[..at].chars().count() + 1,
@@ -3549,12 +3623,19 @@ fn check_structure(masked: &[char], plain: &str, line: usize, findings: &mut Vec
 /// Openers beginning 'it's not' or 'this is not' count only at the start of the sentence and
 /// only with an 'it's' turn, so 'If it is not listed, it is excluded' and 'This is not
 /// a firm rule, but one example' are not findings.
-fn staged_contrast(sentence: &str, lead: usize) -> Option<(usize, &'static str)> {
+fn staged_contrast(
+    sentence: &str,
+    original: &[char],
+    lead: usize,
+) -> Option<(usize, &'static str)> {
     // Negative listing: a sentence that opens 'Not X', lists a second negation ('Not a hobby,
     // not a job, but a calling') or an alternative to a noun phrase ('Not a fee, or a levy, but
-    // a tax'), then turns with 'but'. For ', or ', the turn after ' but ' must also open a noun
-    // phrase so asides like 'Not the first time, or the last, but it hurt.' stay clean.
-    if let Some(rest) = sentence[lead..].strip_prefix("not ")
+    // a tax'), then turns with 'but'. Requiring a capital 'N' keeps lowercased continuations
+    // after an abbreviation's full stop ('capital, i.e. not deductible, not even over time, but
+    // ...') from reading as sentence openings. For ', or ', the turn after ' but ' must also open
+    // a noun phrase so asides like 'Not the first time, or the last, but it hurt.' stay clean.
+    if original.get(lead) == Some(&'N')
+        && let Some(rest) = sentence[lead..].strip_prefix("not ")
         && !rest.starts_with("only ")
         && let Some((before_but, after_but)) = rest.split_once(" but ")
         && (before_but.contains(", not ")
@@ -5513,6 +5594,87 @@ mod tests {
         ] {
             assert!(rules(clean).is_empty(), "{clean}: {:?}", rules(clean));
         }
+    }
+
+    #[test]
+    fn staged_contrast_requires_capital_not_at_sentence_start() {
+        for clean in [
+            "The outlay is capital, i.e. not deductible, not even over time, but added to the cost base.",
+            "See s. 8-1, e.g. not a fee, or a levy, but a tax.",
+        ] {
+            assert!(
+                of(RuleId::StagedContrast, clean).is_empty(),
+                "{clean}: {:?}",
+                of(RuleId::StagedContrast, clean)
+            );
+        }
+        assert_eq!(
+            of(
+                RuleId::StagedContrast,
+                "- Not a hobby, not a job, but a calling."
+            )
+            .len(),
+            1
+        );
+        let after_non_ascii = of(
+            RuleId::StagedContrast,
+            "Caf\u{e9}. Not a hobby, not a job, but a calling.",
+        );
+        assert_eq!(after_non_ascii.len(), 1);
+        assert_eq!(after_non_ascii[0].1, 7);
+    }
+
+    #[test]
+    fn delve_name_exemption_flags_headings_list_items_and_non_names() {
+        let found = |text: &str| of(RuleId::AiVocabulary, text);
+        for flagged in [
+            "## Let Us Delve Into The Details",
+            "## Let Us Delve into the Details",
+            "- ## Let Us Delve into the Details",
+            "Let Us Delve Into The Details\n=============================",
+            "Let Us Delve into the Details\n=============================",
+            "a) Delve into the logs.",
+            "(a) Delve into the logs.",
+            "1) Delve into the logs.",
+            "- **a)** Delve into the logs.",
+            "- **a.** Delve into the logs.",
+            "**a.** Delve into the logs.",
+            "- [x] Delve into the logs.",
+            "- [X] Delve into the logs.",
+            "Step 1: Delve into the logs.",
+            "- **Next:** Delve into the logs.",
+            "WE DELVE INTO THE LOGS.",
+            "We Delved into the details.",
+            "**Let Us Delve Into The Details**",
+            "(Delve) into the logs.",
+        ] {
+            assert_eq!(found(flagged).len(), 1, "{flagged}: {:?}", found(flagged));
+        }
+        for exempt in [
+            "Attach Delve to the running process.",
+            "Ready. Attach Delve to the running process.",
+            "Run Delve on Linux.",
+            "Use Microsoft Delve on Windows.",
+            "Try Delve.",
+            "a) Attach Delve to the running process.",
+            "- [x] Attach Delve to the running process.",
+            "- **a.** Attach Delve to the running process.",
+            "## How to attach Delve to a running process",
+            "## Attach Delve to a Go process",
+            "## How to attach Delve to a Go process",
+            "## Use Microsoft Delve to search files",
+            "## Debug Go using Delve",
+            "- ## Quick Start\n  Run Delve on Linux.",
+            "`code` # Run Delve on Linux.",
+            "Use Delve's breakpoints to pause execution.",
+            "The debugger (Delve) attaches to Go processes.",
+        ] {
+            assert!(found(exempt).is_empty(), "{exempt}: {:?}", found(exempt));
+        }
+        assert_eq!(
+            of(RuleId::Date, "- ## Quick Start\n  31/12/2026 was the date.").len(),
+            1
+        );
     }
 
     #[test]

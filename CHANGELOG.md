@@ -6,6 +6,11 @@ The manifests other than Claude Code's declare plugin 0.6.4, so a build from `ma
 
 ## [Unreleased]
 
+### `laconic-check`: fixed
+
+- `staged-contrast` requires a capital `N` on the original text before flagging a negative-listing opener, so lowercased continuations after an abbreviation full stop stay clean.
+- `ai-vocabulary` exempts `Delve` only as a mid-sentence proper name, flagging title-case headings, list-item openings, colon-opened clauses, all-caps text and verb inflections.
+
 ## [plugin 0.6.4] - 2026-12-30
 
 ### Plugin: changed

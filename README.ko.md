@@ -48,6 +48,8 @@ Laconic은 Claude Code, Codex, Antigravity, Hermes Agent를 비롯한 코딩 에
 이 수치는 2026년 10월 20일 Laconic 자체 평가 도구에서 생성 모델 하나로 얻었습니다. 한계와 재실행 명령은 [평가](#evaluation)에 있습니다.
 
 ## Laconic이 맞는 경우
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-yungsnat-laconic-4e65be91/badge.svg)](https://www.tensorblock.co/mcp/servers/github-yungsnat-laconic-4e65be91)
+
 
 Laconic은 이미 쓰고 있는 에이전트에서 바로 나오는 답과 쉬운 호주 영어를 원할 때 맞습니다. 다음과 같은 경우에는 다른 것을 고르세요.
 

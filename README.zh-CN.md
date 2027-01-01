@@ -48,6 +48,8 @@ Laconic 是一项免费的 AI“去 AI 味”（humanizer）与“no AI slop”�
 该数据来自 Laconic 自带的评测框架，测于 2026 年 10 月 20 日，使用单一生成模型。[评估](#evaluation)一节给出了局限和复现命令。
 
 ## Laconic 适合什么情况
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-yungsnat-laconic-4e65be91/badge.svg)](https://www.tensorblock.co/mcp/servers/github-yungsnat-laconic-4e65be91)
+
 
 如果你想让正在使用的智能体给出直接的答案和平实的澳大利亚英语，Laconic 就很合适。遇到以下情况，请选择其他工具：
 

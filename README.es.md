@@ -48,6 +48,8 @@ Conservar cada hecho es una instrucción para el modelo, todavía no un resultad
 La cifra viene del propio arnés de Laconic el 20 de octubre de 2026, con un único modelo generador. [Evaluación](#evaluation) da los límites y los comandos para repetirla.
 
 ## Cuándo conviene Laconic
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-yungsnat-laconic-4e65be91/badge.svg)](https://www.tensorblock.co/mcp/servers/github-yungsnat-laconic-4e65be91)
+
 
 Laconic conviene cuando quieres respuestas directas e inglés australiano sencillo de un agente que ya usas. Elige otra cosa cuando:
 

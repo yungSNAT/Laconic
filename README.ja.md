@@ -48,6 +48,8 @@ Laconic は、Claude Code、Codex、Antigravity、Hermes Agent などのコー�
 この数値は 2026 年 10 月 20 日に Laconic 独自の評価ハーネスで、生成モデル 1 つを使って得たものです。限界と再実行のコマンドは[評価](#evaluation)にあります。
 
 ## Laconic が向いている場合
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-yungsnat-laconic-4e65be91/badge.svg)](https://www.tensorblock.co/mcp/servers/github-yungsnat-laconic-4e65be91)
+
 
 Laconic は、すでに使っているエージェントから率直な答えと平易なオーストラリア英語を得たい場合に向いています。次の場合は別のものを選んでください。
 

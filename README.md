@@ -48,6 +48,8 @@ Keeping every fact is an instruction to the model, not yet a measured result (se
 It comes from Laconic's own harness on 20 October 2026, with one generating model. [Evaluation](#evaluation) gives the limits and the commands to rerun them.
 
 ## When Laconic fits
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-yungsnat-laconic-4e65be91/badge.svg)](https://www.tensorblock.co/mcp/servers/github-yungsnat-laconic-4e65be91)
+
 
 Laconic fits when you want direct answers and plain Australian English from an agent you already use. Choose something else when:
 
